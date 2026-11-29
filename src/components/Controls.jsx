@@ -1,0 +1,554 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ICON_CATALOG, ICON_GROUPS } from '../constants';
+import { playQuickChip, playTabSwitch } from '../sounds';
+
+export function BrandLogo({ className = 'w-16 h-16' }) {
+  return (
+    <svg
+      viewBox="70 50 375 415"
+      className={`${className} shrink-0 select-none`}
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <rect x="108" y="224" width="316" height="220" rx="44" fill="#111110" />
+      <rect x="164" y="144" width="56" height="116" rx="14" fill="#F26B5B" stroke="#111110" strokeWidth="10" />
+      <rect x="236" y="106" width="56" height="154" rx="14" fill="#52B788" stroke="#111110" strokeWidth="10" />
+      <rect x="308" y="68" width="56" height="192" rx="14" fill="#F4B942" stroke="#111110" strokeWidth="10" />
+      <rect x="96" y="212" width="316" height="216" rx="44" fill="#D8CBB3" stroke="#111110" strokeWidth="11" />
+      <rect x="324" y="290" width="102" height="64" rx="32" fill="#282825" stroke="#111110" strokeWidth="10" />
+      <circle cx="358" cy="322" r="13" fill="#F4B942" stroke="#111110" strokeWidth="7" />
+    </svg>
+  );
+}
+
+export function NavIcon({ id, active }) {
+  const sizeClass = 'w-[21px] h-[21px]';
+
+  if (id === 'pad') {
+    const r = active ? '2.4' : '1.9';
+    return (
+      <svg className={sizeClass} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        {[4.5, 10, 15.5].flatMap((cy) =>
+          [6.5, 12, 17.5].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />)
+        )}
+        <circle cx="12" cy="20.5" r={r} />
+      </svg>
+    );
+  }
+
+  if (id === 'wallets') {
+    return (
+      <svg
+        className={sizeClass}
+        fill={active ? 'currentColor' : 'none'}
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={active ? '1.6' : '2.2'}
+        aria-hidden="true"
+      >
+        <rect x="2.5" y="4.5" width="19" height="15" rx="3.5" />
+        <path
+          strokeLinecap="round"
+          stroke={active ? '#1e1e1c' : 'currentColor'}
+          strokeWidth="2.2"
+          d="M2.5 9.5h19M6.5 14.5h4"
+        />
+      </svg>
+    );
+  }
+
+  if (id === 'analytics') {
+    return (
+      <svg
+        className={sizeClass}
+        fill={active ? 'currentColor' : 'none'}
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        aria-hidden="true"
+      >
+        <rect x="3.5" y="12" width="4.2" height="8.5" rx="1.8" />
+        <rect x="9.9" y="7.5" width="4.2" height="13" rx="1.8" />
+        <rect x="16.3" y="3.5" width="4.2" height="17" rx="1.8" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      className={sizeClass}
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={active ? '2.4' : '2.1'}
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 0 1 1.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.559.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.894.149c-.424.07-.764.383-.929.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 0 1-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.398.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 0 1-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.506-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 0 1 .12-1.45l.773-.773a1.125 1.125 0 0 1 1.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894Z"
+      />
+      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2.2" />
+    </svg>
+  );
+}
+
+export function SegmentedControl({
+  theme,
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  variant = 'fluid',
+  soundMode = 'tab',
+  className = ''
+}) {
+  const activeIndex = Math.max(0, options.findIndex((item) => item.id === value));
+  const triggerChange = (nextValue) => {
+    if (value !== nextValue) {
+      if (soundMode === 'chip') playQuickChip();
+      else if (soundMode === 'tab') playTabSwitch();
+    }
+    onChange(nextValue);
+  };
+
+  if (variant === 'compact') {
+    return (
+      <div className={`flex p-1 rounded-full shrink-0 ${theme.segmentedBg} ${className}`}>
+        {options.map((opt) => {
+          const isSelected = value === opt.id;
+          return (
+            <button
+              key={String(opt.id)}
+              type="button"
+              aria-label={opt.ariaLabel}
+              aria-pressed={isSelected}
+              onClick={() => triggerChange(opt.id)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold transition-all duration-200 ${
+                isSelected ? `${theme.segmentedThumb} ${theme.segmentedTextActive}` : theme.textSecondary
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      className={`relative grid p-1 rounded-full ${theme.segmentedBg} ${className}`}
+    >
+      <div
+        aria-hidden="true"
+        className={`absolute top-1 bottom-1 left-1 rounded-full transition-transform duration-300 spring-ease ${theme.segmentedThumb}`}
+        style={{
+          width: `calc(${100 / options.length}% - ${8 / options.length}px)`,
+          transform: `translate3d(${activeIndex * 100}%, 0, 0)`
+        }}
+      />
+      {options.map((opt) => {
+        const isSelected = value === opt.id;
+        return (
+          <button
+            key={String(opt.id)}
+            type="button"
+            role="tab"
+            aria-selected={isSelected}
+            onClick={() => triggerChange(opt.id)}
+            className={`relative z-10 py-1.5 text-xs font-display rounded-full transition-colors duration-200 ${
+              isSelected ? theme.segmentedTextActive : `${theme.textSecondary} font-semibold`
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SelectionChip({ theme, active, accentColor, onClick, children }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      style={active && accentColor ? { backgroundColor: accentColor, color: '#1e1e1c' } : undefined}
+      className={`px-3 py-1.5 rounded-full text-xs font-display font-bold flex items-center gap-1.5 shrink-0 transition-all duration-150 tactile-press ${
+        active ? (accentColor ? theme.pillSelectedBorder : theme.pillActive) : theme.pillIdle
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function ProgressBar({ theme, percentage, fillColor, heightClass = 'h-3' }) {
+  const resolvedClass =
+    fillColor ||
+    (percentage >= 100 ? 'bg-[#F26B5B]' : percentage >= 80 ? 'bg-[#F4B942]' : 'bg-[#52B788]');
+
+  return (
+    <div className={`w-full ${heightClass} rounded-full overflow-hidden p-0.5 ${theme.trackBg}`}>
+      <div
+        className={`h-full rounded-full transition-all duration-500 spring-ease ${fillColor ? '' : resolvedClass}`}
+        style={{
+          width: `${percentage > 0 ? Math.min(100, Math.max(6, percentage)) : 0}%`,
+          ...(fillColor ? { backgroundColor: fillColor } : {})
+        }}
+      />
+    </div>
+  );
+}
+
+export function EmptyState({ theme, icon, title, subtitle }) {
+  return (
+    <div className={`p-6 rounded-3xl flex flex-col items-center text-center space-y-2 ${theme.card}`}>
+      <span
+        className={`w-12 h-12 rounded-2xl bg-[#D8CBB3] text-[#1e1e1c] flex items-center justify-center text-2xl ${theme.iconBadge}`}
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+      <p className={`text-sm font-display font-bold ${theme.textPrimary}`}>{title}</p>
+      <p className={`text-xs font-medium max-w-[240px] leading-relaxed ${theme.textMuted}`}>
+        {subtitle}
+      </p>
+    </div>
+  );
+}
+
+export function ColorSwatchPicker({ theme, label = 'Accent Color', colors, value, onChange }) {
+  const isCustomHex = !colors.some((hex) => hex.toLowerCase() === String(value || '').toLowerCase());
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+          {label}
+        </label>
+        <span className={`text-[11px] font-mono font-bold uppercase ${theme.textMuted}`}>{value}</span>
+      </div>
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5">
+        {colors.map((hex) => {
+          const selected = String(value || '').toLowerCase() === hex.toLowerCase();
+          return (
+            <button
+              type="button"
+              key={hex}
+              aria-label={`Select color ${hex}`}
+              aria-pressed={selected}
+              onClick={() => {
+                playQuickChip();
+                onChange(hex);
+              }}
+              style={{ backgroundColor: hex }}
+              className={`w-8 h-8 rounded-full border-2 shrink-0 transition-transform tactile-press ${theme.badgeBorder} ${
+                selected ? 'scale-110 ring-2 ring-current' : 'opacity-80'
+              }`}
+            />
+          );
+        })}
+        <label
+          title="Custom hex color"
+          className={`relative w-8 h-8 rounded-full border-2 shrink-0 flex items-center justify-center cursor-pointer tactile-press ${
+            theme.badgeBorder
+          } ${isCustomHex ? 'scale-110 ring-2 ring-current' : ''}`}
+          style={{
+            background: isCustomHex
+              ? value
+              : 'conic-gradient(from 0deg, #F26B5B, #F4B942, #52B788, #5C9EAD, #9B7EDE, #F26B5B)'
+          }}
+        >
+          <span
+            className={`w-3.5 h-3.5 rounded-full border text-[10px] font-bold flex items-center justify-center bg-[#FAF6EE] text-[#1e1e1c] ${theme.badgeBorder}`}
+            aria-hidden="true"
+          >
+            +
+          </span>
+          <input
+            type="color"
+            aria-label="Custom hex color"
+            value={value || colors[0]}
+            onChange={(e) => onChange(e.target.value)}
+            className="sr-only"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function IconPicker({ selectedIcon, onSelectIcon, theme, defaultGroup = 'All' }) {
+  const [activeGroup, setActiveGroup] = useState(defaultGroup);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredIcons = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return ICON_CATALOG.filter((entry) => {
+      if (activeGroup !== 'All' && entry.group !== activeGroup && !query) return false;
+      if (!query) return true;
+      return entry.tags.includes(query) || entry.group.toLowerCase().includes(query) || entry.icon.includes(query);
+    });
+  }, [activeGroup, searchQuery]);
+
+  const handleCustomEmoji = (event) => {
+    const raw = event.target.value.trim();
+    if (!raw) return;
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      const segments = Array.from(new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(raw));
+      if (segments.length > 0) {
+        onSelectIcon(segments[segments.length - 1].segment);
+        return;
+      }
+    }
+    const characters = Array.from(raw);
+    if (characters.length > 0) onSelectIcon(characters[characters.length - 1]);
+  };
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+          Icon ({ICON_CATALOG.length}+ or custom emoji)
+        </label>
+        <div className="flex items-center gap-1.5">
+          <span className={`text-[11px] font-semibold ${theme.textSecondary}`}>Custom:</span>
+          <input
+            type="text"
+            value={selectedIcon}
+            onChange={handleCustomEmoji}
+            placeholder="😀"
+            aria-label="Custom emoji"
+            className={`w-12 h-10 text-center rounded-2xl text-[16px] font-bold focus:outline-none ${theme.input}`}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <div className={`flex items-center gap-2 px-3.5 py-2 rounded-full ${theme.input}`}>
+          <span className="text-sm opacity-65" aria-hidden="true">🔍</span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search icons (coffee, fuel, gym)..."
+            aria-label="Search icons"
+            className="w-full bg-transparent text-[16px] leading-snug font-medium focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear icon search"
+              className={`p-1 text-xs font-bold rounded-full ${theme.textMuted}`}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1.5 pt-0.5">
+          {ICON_GROUPS.map((group) => {
+            const active = activeGroup === group && !searchQuery;
+            return (
+              <SelectionChip
+                key={group}
+                theme={theme}
+                active={active}
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveGroup(group);
+                }}
+              >
+                {group}
+              </SelectionChip>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className={`grid grid-cols-7 gap-1.5 max-h-36 overflow-y-auto custom-scroll p-2 rounded-3xl ${theme.cardSubtle}`}>
+        {filteredIcons.length === 0 ? (
+          <div className={`col-span-7 py-4 text-center text-xs font-display ${theme.textMuted}`}>
+            No matches. Enter any emoji in the custom field above.
+          </div>
+        ) : (
+          filteredIcons.map((item, index) => {
+            const selected = selectedIcon === item.icon;
+            return (
+              <button
+                key={`${item.icon}-${index}`}
+                type="button"
+                aria-label={`Select ${item.icon} icon`}
+                aria-pressed={selected}
+                onClick={() => onSelectIcon(item.icon)}
+                className={`h-10 rounded-2xl flex items-center justify-center text-lg transition-colors tactile-press ${
+                  selected ? theme.pillActive : 'hover:bg-current/10'
+                }`}
+              >
+                {item.icon}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function BottomSheet({
+  theme,
+  title,
+  headerIcon,
+  headerIconBg,
+  capitalizeTitle = false,
+  onClose,
+  onSubmit,
+  busy,
+  children
+}) {
+  const [entered, setEntered] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const isDraggingRef = useRef(false);
+  const dragStartYRef = useRef(0);
+  const dragStartTimeRef = useRef(0);
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => setEntered(true));
+    return () => {
+      cancelAnimationFrame(frameId);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const dismissSheet = useCallback(() => {
+    if (closing || busy) return;
+    setClosing(true);
+    setEntered(false);
+    closeTimerRef.current = setTimeout(onClose, 210);
+  }, [busy, closing, onClose]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') dismissSheet();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dismissSheet]);
+
+  const startDrag = (clientY) => {
+    dragStartYRef.current = clientY;
+    dragStartTimeRef.current = Date.now();
+    isDraggingRef.current = true;
+    setIsDragging(true);
+  };
+
+  const moveDrag = (clientY) => {
+    if (!isDraggingRef.current) return;
+    setDragOffsetY(Math.max(0, clientY - dragStartYRef.current));
+  };
+
+  const finishDrag = () => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    const elapsedMs = Math.max(1, Date.now() - dragStartTimeRef.current);
+    const velocity = dragOffsetY / elapsedMs;
+    setIsDragging(false);
+
+    if (dragOffsetY > 85 || velocity > 0.55) dismissSheet();
+    else setDragOffsetY(0);
+  };
+
+  const transform = !entered
+    ? 'translate3d(0, 100%, 0)'
+    : dragOffsetY > 0
+    ? `translate3d(0, ${dragOffsetY}px, 0)`
+    : 'translate3d(0, 0, 0)';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={dismissSheet}
+      className={`fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end justify-center p-3 transition-opacity duration-200 ${
+        entered && !closing ? 'opacity-100' : 'opacity-0'
+      }`}
+    >
+      <form
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={onSubmit}
+        aria-busy={busy}
+        className={`w-full max-w-md max-h-[88dvh] overflow-y-auto custom-scroll rounded-[32px] p-5 pt-2.5 space-y-3.5 ${theme.sheetBg}`}
+        style={{
+          paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)',
+          transform,
+          transition: isDragging ? 'none' : 'transform 250ms cubic-bezier(0.32, 0.72, 0, 1)'
+        }}
+      >
+        <div
+          onTouchStart={(e) => startDrag(e.touches[0].clientY)}
+          onTouchMove={(e) => moveDrag(e.touches[0].clientY)}
+          onTouchEnd={finishDrag}
+          onTouchCancel={finishDrag}
+          onPointerDown={(e) => {
+            if (e.pointerType !== 'touch') {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              startDrag(e.clientY);
+            }
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType !== 'touch' && isDraggingRef.current) moveDrag(e.clientY);
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType !== 'touch') finishDrag();
+          }}
+          className="pt-1 pb-2 -mx-5 px-5 flex justify-center cursor-grab active:cursor-grabbing touch-none"
+          aria-label="Swipe down to close"
+        >
+          <div className={`w-12 h-1.5 rounded-full ${theme.sheetHandle}`} />
+        </div>
+
+        <fieldset disabled={busy || closing} className="min-w-0 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {headerIcon && (
+                <span
+                  className={`w-9 h-9 rounded-2xl flex items-center justify-center text-base shrink-0 ${theme.iconBadge}`}
+                  style={{ backgroundColor: headerIconBg || '#D8CBB3' }}
+                >
+                  {headerIcon}
+                </span>
+              )}
+              <h3
+                className={`text-base font-display font-bold truncate ${
+                  capitalizeTitle ? 'capitalize' : ''
+                } ${theme.textPrimary}`}
+              >
+                {title}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={dismissSheet}
+              aria-label="Close dialog"
+              className={`text-xs font-display font-bold px-3 py-1.5 rounded-full shrink-0 tactile-press ${theme.pillIdle}`}
+            >
+              Close
+            </button>
+          </div>
+          {children}
+        </fieldset>
+      </form>
+    </div>
+  );
+}

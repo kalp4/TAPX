@@ -1,9 +1,9 @@
 export const SHARED_ICLOUD_SHORTCUT_URL =
   'https://www.icloud.com/shortcuts/dbde4b0b294c4fbca2ba72264897c13a';
 
-export const WALLET_TYPES = ['UPI / Wallet', 'Cash', 'Bank', 'Card', 'Savings'];
+export const ACCOUNT_TYPES = ['UPI / Wallet', 'Cash', 'Bank', 'Card', 'Savings'];
 
-export const WALLET_COLORS = [
+export const ACCOUNT_COLORS = [
   '#E07A5F',
   '#52B788',
   '#F4B942',
@@ -18,6 +18,9 @@ export const WALLET_COLORS = [
   '#B5838D'
 ];
 
+// Keep named alias for shared analytics module compatibility.
+export const WALLET_COLORS = ACCOUNT_COLORS;
+
 export const CHART_COLORS = [
   '#F26B5B',
   '#52B788',
@@ -29,7 +32,7 @@ export const CHART_COLORS = [
   '#D8CBB3'
 ];
 
-export const DEFAULT_WALLETS_TEMPLATE = [
+export const DEFAULT_ACCOUNTS_TEMPLATE = [
   { name: 'UPI', type: 'UPI / Wallet', balance: 0, color: '#5C9EAD', icon: '⚡' },
   { name: 'Cash', type: 'Cash', balance: 0, color: '#52B788', icon: '💵' }
 ];
@@ -63,7 +66,7 @@ export const OFFLINE_QUEUE_KEY = 'tapx_offline_queue_v1';
 export const ICON_GROUPS = ['All', 'Money', 'Food', 'Travel', 'Shop', 'Fun', 'Health', 'Life'];
 
 export const ICON_CATALOG = [
-  // Money, Banking & Wallets
+  // Finance & Banking
   { icon: '💳', group: 'Money', tags: 'card credit debit bank visa mastercard' },
   { icon: '💵', group: 'Money', tags: 'cash dollar bill notes paper money' },
   { icon: '🏦', group: 'Money', tags: 'bank account savings vault' },
@@ -85,7 +88,7 @@ export const ICON_CATALOG = [
   { icon: '🪪', group: 'Money', tags: 'id card membership pan aadhar' },
   { icon: '🤝', group: 'Money', tags: 'split lend borrow deal' },
 
-  // Food & Drinks
+  // Food & Dining
   { icon: '🍔', group: 'Food', tags: 'burger fast food dining restaurant snack' },
   { icon: '🍕', group: 'Food', tags: 'pizza slice cheese party' },
   { icon: '☕', group: 'Food', tags: 'coffee tea cafe chai latte starbucks' },
@@ -131,7 +134,7 @@ export const ICON_CATALOG = [
   { icon: '🛠️', group: 'Travel', tags: 'repair service mechanic garage' },
   { icon: '🗺️', group: 'Travel', tags: 'map tour guide explore' },
 
-  // Shopping, Style & Personal
+  // Retail & Personal Care
   { icon: '🛍️', group: 'Shop', tags: 'shopping bags mall retail amazon flipkart' },
   { icon: '👕', group: 'Shop', tags: 'clothes shirt fashion apparel' },
   { icon: '👟', group: 'Shop', tags: 'shoes sneakers footwear kicks' },
@@ -147,7 +150,7 @@ export const ICON_CATALOG = [
   { icon: '💍', group: 'Shop', tags: 'jewelry ring gold silver' },
   { icon: '🧴', group: 'Shop', tags: 'personal care toiletries lotion' },
 
-  // Entertainment, Gaming & Fun
+  // Media & Recreation
   { icon: '🎬', group: 'Fun', tags: 'movies cinema theatre pvr netflix' },
   { icon: '🎮', group: 'Fun', tags: 'gaming playstation steam xbox valorant' },
   { icon: '🎧', group: 'Fun', tags: 'music spotify apple music audio concert' },
@@ -163,7 +166,7 @@ export const ICON_CATALOG = [
   { icon: '📺', group: 'Fun', tags: 'tv streaming ott youtube premium' },
   { icon: '🎪', group: 'Fun', tags: 'festival fair carnival event' },
 
-  // Health, Sports & Fitness
+  // Health & Sports
   { icon: '💊', group: 'Health', tags: 'medicine pharmacy doctor pills medical' },
   { icon: '🏋️', group: 'Health', tags: 'gym workout fitness weights protein' },
   { icon: '🏥', group: 'Health', tags: 'hospital clinic checkup dentist' },
@@ -177,7 +180,7 @@ export const ICON_CATALOG = [
   { icon: '👓', group: 'Health', tags: 'glasses optical lens eye' },
   { icon: '🩹', group: 'Health', tags: 'first aid bandage pharmacy' },
 
-  // Tech, Bills, Study & Home
+  // Utilities, Education & Home
   { icon: '📚', group: 'Life', tags: 'books education study college school tuition' },
   { icon: '💻', group: 'Life', tags: 'laptop macbook computer coding software' },
   { icon: '🏠', group: 'Life', tags: 'home rent house hostel pg room' },
@@ -198,26 +201,24 @@ export const ICON_CATALOG = [
   { icon: '🔥', group: 'Life', tags: 'fire hot streak urgent' }
 ];
 
-export function getUiTheme(isDark) {
+export function getThemeTokens(isDark) {
   if (isDark) {
     return {
       bg: 'bg-[#1e1e1c] text-[#F5EFE6]',
       appFrame: 'sm:border-x sm:border-[#34342F]/55 sm:shadow-[0_12px_48px_rgba(0,0,0,0.45)]',
-      ambientGlow: 'tapx-ambient-dark',
-      dockScrim: 'tapx-dock-scrim-dark',
+      surfaceHalo: 'surface-halo-dark',
+      dockScrim: 'dock-scrim-dark',
       sheetBg: 'bg-[#262623] border-2 border-[#D8CBB3]/30 text-[#F5EFE6] shadow-[0_8px_0_#111110]',
       sheetHandle: 'bg-[#D8CBB3]/35',
-      // Hero surfaces: chunky tactile outline + subtle top sheen
       heroCard:
-        'bg-[#282825] hero-sheen-dark border-2 border-[#D8CBB3]/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_5px_0_#111110]',
+        'bg-[#282825] surface-sheen-dark border-2 border-[#D8CBB3]/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_5px_0_#111110]',
       heroCardIncome:
-        'bg-[#282825] hero-sheen-dark border-2 border-[#52B788]/60 shadow-[inset_0_1px_0_rgba(82,183,136,0.16),0_5px_0_#111110]',
+        'bg-[#282825] surface-sheen-dark border-2 border-[#52B788]/60 shadow-[inset_0_1px_0_rgba(82,183,136,0.16),0_5px_0_#111110]',
       heroCardTransfer:
-        'bg-[#282825] hero-sheen-dark border-2 border-[#F4B942]/60 shadow-[inset_0_1px_0_rgba(244,185,66,0.16),0_5px_0_#111110]',
+        'bg-[#282825] surface-sheen-dark border-2 border-[#F4B942]/60 shadow-[inset_0_1px_0_rgba(244,185,66,0.16),0_5px_0_#111110]',
       heroCardWarning:
-        'bg-[#282825] hero-sheen-dark border-2 border-[#F26B5B]/75 shadow-[inset_0_1px_0_rgba(242,107,91,0.18),0_5px_0_#111110]',
-      walletCardHero: 'wallet-sheen border-2 border-[#111110] shadow-[0_4px_0_#111110]',
-      // Secondary containers: softer borders & lighter elevation
+        'bg-[#282825] surface-sheen-dark border-2 border-[#F26B5B]/75 shadow-[inset_0_1px_0_rgba(242,107,91,0.18),0_5px_0_#111110]',
+      accountCardHero: 'account-sheen border-2 border-[#111110] shadow-[0_4px_0_#111110]',
       card: 'bg-[#262623] border border-[#3A3934]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_2px_0_#141412]',
       cardElevated:
         'bg-[#30302c] border-[1.5px] border-[#4A473E] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_3px_0_#111110] active:shadow-[0_1px_0_#111110]',
@@ -240,14 +241,13 @@ export function getUiTheme(isDark) {
         'bg-[#33312C] border-[1.5px] border-[#111110] text-[#D8CBB3] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_3px_0_#111110] active:shadow-[0_1px_0_#111110]',
       segmentedBg:
         'bg-[#161614] border border-[#32322D]/85 shadow-[inset_0_2px_0_rgba(0,0,0,0.45)]',
-      segmentedThumb: 'bg-[#D8CBB3] border-[1.5px] border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.4),0_2px_0_#111110]',
+      segmentedThumb:
+        'bg-[#D8CBB3] border-[1.5px] border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.4),0_2px_0_#111110]',
       segmentedTextActive: 'text-[#1e1e1c] font-extrabold',
       outline: 'border-[#111110]',
-      outlineSubtle: 'border-[#3A3934]',
       badgeBorder: 'border-[#111110]',
       iconBadge: 'border border-[#111110] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_0_#111110]',
       trackBg: 'bg-[#161614] border border-[#34342F]/70',
-      trackActiveBg: 'bg-[#181816] border-[1.5px] border-[#D8CBB3]/70',
       dashBorder: 'border-[#D8CBB3]/35',
       toastBg: 'bg-[#D8CBB3] text-[#1e1e1c] border-2 border-[#111110] shadow-[0_4px_0_#111110]',
       dangerBtn:
@@ -255,13 +255,13 @@ export function getUiTheme(isDark) {
       dangerSoftBtn: 'bg-[#F26B5B]/15 text-[#F26B5B] border border-[#F26B5B]/40',
       warningBanner: 'bg-[#F26B5B]/15 border border-[#F26B5B]/45 text-[#F26B5B]',
       textPrimary: 'text-[#F5EFE6]',
-      textSand: 'text-[#D8CBB3]',
+      textAccent: 'text-[#D8CBB3]',
       textSecondary: 'text-[#B8AA93]',
       textMuted: 'text-[#968C7C]',
-      islandBar: 'cartoon-dock-dark',
-      islandLens: 'cartoon-pill-lens-dark',
-      islandTextActive: 'text-[#1e1e1c]',
-      islandTextIdle: 'text-[#B8AA93]',
+      dockBar: 'nav-dock-dark',
+      dockLens: 'nav-lens-dark',
+      dockTextActive: 'text-[#1e1e1c]',
+      dockTextIdle: 'text-[#B8AA93]',
       primaryBtnExpense:
         'bg-[#D8CBB3] text-[#1e1e1c] border-2 border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.48),0_4px_0_#111110] active:shadow-[0_2px_0_#111110]',
       primaryBtnIncome:
@@ -276,19 +276,19 @@ export function getUiTheme(isDark) {
   return {
     bg: 'bg-[#EFE7DA] text-[#1e1e1c]',
     appFrame: 'sm:border-x sm:border-[#1e1e1c]/12 sm:shadow-[0_12px_48px_rgba(30,30,28,0.1)]',
-    ambientGlow: 'tapx-ambient-light',
-    dockScrim: 'tapx-dock-scrim-light',
+    surfaceHalo: 'surface-halo-light',
+    dockScrim: 'dock-scrim-light',
     sheetBg: 'bg-[#FAF6EE] border-2 border-[#1e1e1c] text-[#1e1e1c] shadow-[0_8px_0_rgba(30,30,28,0.22)]',
     sheetHandle: 'bg-[#1e1e1c]/20',
     heroCard:
-      'bg-[#FAF6EE] hero-sheen-light border-2 border-[#1e1e1c] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#1e1e1c]',
+      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#1e1e1c] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#1e1e1c]',
     heroCardIncome:
-      'bg-[#FAF6EE] hero-sheen-light border-2 border-[#52B788] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#2D7A56]',
+      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#52B788] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#2D7A56]',
     heroCardTransfer:
-      'bg-[#FAF6EE] hero-sheen-light border-2 border-[#D99B1C] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#B57D0E]',
+      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#D99B1C] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#B57D0E]',
     heroCardWarning:
-      'bg-[#FAF6EE] hero-sheen-light border-2 border-[#D94F3D] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#D94F3D]',
-    walletCardHero: 'wallet-sheen border-2 border-[#1e1e1c] shadow-[0_4px_0_#1e1e1c]',
+      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#D94F3D] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#D94F3D]',
+    accountCardHero: 'account-sheen border-2 border-[#1e1e1c] shadow-[0_4px_0_#1e1e1c]',
     card: 'bg-[#FAF6EE] border border-[#1e1e1c]/14 shadow-[inset_0_1px_0_#ffffff,0_2px_0_rgba(30,30,28,0.08)]',
     cardElevated:
       'bg-[#FFFFFF] border-[1.5px] border-[#1e1e1c]/35 shadow-[0_3px_0_rgba(30,30,28,0.16)] active:shadow-[0_1px_0_rgba(30,30,28,0.16)]',
@@ -314,11 +314,9 @@ export function getUiTheme(isDark) {
     segmentedThumb: 'bg-[#1e1e1c] border-[1.5px] border-[#1e1e1c] shadow-[0_2px_0_rgba(30,30,28,0.22)]',
     segmentedTextActive: 'text-[#D8CBB3] font-extrabold',
     outline: 'border-[#1e1e1c]',
-    outlineSubtle: 'border-[#1e1e1c]/20',
     badgeBorder: 'border-[#1e1e1c]/70',
     iconBadge: 'border border-[#1e1e1c]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_0_rgba(30,30,28,0.18)]',
     trackBg: 'bg-[#E2D9C6] border border-[#1e1e1c]/12',
-    trackActiveBg: 'bg-[#EFE7DA] border-[1.5px] border-[#1e1e1c]',
     dashBorder: 'border-[#1e1e1c]/28',
     toastBg: 'bg-[#1e1e1c] text-[#D8CBB3] border-2 border-[#1e1e1c] shadow-[0_4px_0_#6B655B]',
     dangerBtn:
@@ -326,13 +324,13 @@ export function getUiTheme(isDark) {
     dangerSoftBtn: 'bg-[#F26B5B]/15 text-[#B83224] border border-[#D94F3D]/40',
     warningBanner: 'bg-[#F26B5B]/15 border border-[#D94F3D]/45 text-[#B83224]',
     textPrimary: 'text-[#1e1e1c]',
-    textSand: 'text-[#1e1e1c]',
+    textAccent: 'text-[#1e1e1c]',
     textSecondary: 'text-[#524E46]',
     textMuted: 'text-[#6E675C]',
-    islandBar: 'cartoon-dock-light',
-    islandLens: 'cartoon-pill-lens-light',
-    islandTextActive: 'text-[#D8CBB3]',
-    islandTextIdle: 'text-[#524E46]',
+    dockBar: 'nav-dock-light',
+    dockLens: 'nav-lens-light',
+    dockTextActive: 'text-[#D8CBB3]',
+    dockTextIdle: 'text-[#524E46]',
     primaryBtnExpense:
       'bg-[#1e1e1c] text-[#D8CBB3] border-2 border-[#1e1e1c] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.16),0_4px_0_#6B655B] active:shadow-[0_2px_0_#6B655B]',
     primaryBtnIncome:

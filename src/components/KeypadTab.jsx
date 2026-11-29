@@ -1,0 +1,473 @@
+import React, { useEffect, useRef } from 'react';
+import { ACCOUNT_COLORS } from '../constants';
+import { getCategoryAccentColor } from '../analytics';
+import { playQuickChip } from '../sounds';
+import { SegmentedControl, SelectionChip } from './Controls';
+
+const ENTRY_TYPE_OPTIONS = [
+  { id: 'expense', label: '💸 Expense' },
+  { id: 'income', label: '💰 Income' },
+  { id: 'transfer', label: '⇄ Transfer' }
+];
+
+const QUICK_ADD_AMOUNTS = [50, 100, 500, 1000];
+const NUMPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL'];
+
+function formatDateChipLabel(dateStr, todayStr) {
+  if (!dateStr || dateStr === todayStr) return 'Today';
+  const [year, month, day] = dateStr.split('-').map(Number);
+  if (!year || !month || !day) return 'Today';
+  const target = new Date(year, month - 1, day);
+  const now = new Date();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (target.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return target.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    ...(target.getFullYear() !== now.getFullYear() ? { year: '2-digit' } : {})
+  });
+}
+
+export function KeypadTab({
+  theme,
+  tabTransitionClass,
+  privacyMode,
+  entryType,
+  setEntryType,
+  entryDate,
+  setEntryDate,
+  todayDateStr,
+  setSelectedCategoryId,
+  amountStr,
+  formattedDisplayAmount,
+  amountFontSizeClass,
+  isAmountAnimating,
+  currencySymbol,
+  note,
+  setNote,
+  noteInputRef,
+  recurringPresets,
+  onApplyPreset,
+  selectedAccount,
+  accounts,
+  selectedAccountId,
+  setSelectedAccountId,
+  destinationAccountId,
+  setDestinationAccountId,
+  filteredCategories,
+  selectedCategoryId,
+  onDigitPress,
+  onQuickAddAmount,
+  onSwapTransferAccounts,
+  onSubmitTransaction,
+  onOpenNewAccount,
+  onOpenNewCategory
+}) {
+  const clearHoldTimerRef = useRef(null);
+  const didLongClearRef = useRef(false);
+  const cancelClearHold = () => clearTimeout(clearHoldTimerRef.current);
+
+  useEffect(() => () => clearTimeout(clearHoldTimerRef.current), []);
+
+  const numericAmount = parseFloat(amountStr) || 0;
+  const currentBalance = Number(selectedAccount?.balance || 0);
+  const projectedBalance = entryType === 'income' ? currentBalance + numericAmount : currentBalance - numericAmount;
+  const willOverdraw = Boolean(
+    selectedAccount && numericAmount > 0 && entryType !== 'income' && projectedBalance < 0
+  );
+
+  const destinationAccount =
+    entryType === 'transfer' ? accounts.find((a) => a.id === destinationAccountId) || null : null;
+  const projectedDestinationBalance = Number(destinationAccount?.balance || 0) + numericAmount;
+
+  const [integerDisplay, decimalDisplay] = String(formattedDisplayAmount).split('.');
+  const isCustomDate = Boolean(entryDate && entryDate !== todayDateStr);
+  const dateChipLabel = formatDateChipLabel(entryDate, todayDateStr);
+
+  const primaryBtnClass =
+    entryType === 'income'
+      ? theme.primaryBtnIncome
+      : entryType === 'transfer'
+      ? theme.primaryBtnTransfer
+      : theme.primaryBtnExpense;
+
+  const heroSurfaceClass = willOverdraw
+    ? theme.heroCardWarning
+    : entryType === 'income'
+    ? theme.heroCardIncome
+    : entryType === 'transfer'
+    ? theme.heroCardTransfer
+    : theme.heroCard;
+
+  return (
+    <div
+      className={`flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar ${tabTransitionClass}`}
+      style={{ paddingBottom: 'calc(84px + max(10px, env(safe-area-inset-bottom)))' }}
+    >
+      <SegmentedControl
+        theme={theme}
+        ariaLabel="Transaction type"
+        options={ENTRY_TYPE_OPTIONS}
+        value={entryType}
+        onChange={setEntryType}
+        className="shrink-0"
+      />
+
+      {/* Primary Amount Display & Context Controls */}
+      <div
+        className={`py-2 px-3.5 rounded-3xl flex flex-col items-center justify-center relative shrink-0 overflow-hidden transition-colors duration-200 ${heroSurfaceClass}`}
+      >
+        <div className="w-full flex items-center justify-between gap-2 mb-1">
+          <label
+            className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-display font-bold cursor-pointer tactile-press ${
+              isCustomDate ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
+            }`}
+          >
+            <span aria-hidden="true">📅</span>
+            <span>{dateChipLabel}</span>
+            <input
+              type="date"
+              aria-label="Transaction date"
+              max={todayDateStr}
+              value={entryDate}
+              onChange={(e) => {
+                playQuickChip();
+                setEntryDate(e.target.value || todayDateStr);
+              }}
+              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            />
+          </label>
+
+          <div className="flex items-center gap-1.5">
+            {isCustomDate && (
+              <button
+                type="button"
+                onClick={() => {
+                  playQuickChip();
+                  setEntryDate(todayDateStr);
+                }}
+                aria-label="Reset date to today"
+                className={`px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold tactile-press ${theme.pillIdle}`}
+              >
+                Today
+              </button>
+            )}
+            {amountStr !== '0' && (
+              <button
+                type="button"
+                onClick={() => onDigitPress('CLEAR')}
+                aria-label="Reset amount"
+                className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          className={`${amountFontSizeClass} leading-none font-display font-bold tracking-tight tabular-nums transition-transform duration-100 my-0.5 ${
+            isAmountAnimating ? 'scale-[1.06] -rotate-1' : 'scale-100'
+          } ${
+            willOverdraw
+              ? 'text-[#F26B5B]'
+              : entryType === 'income'
+              ? 'text-[#52B788]'
+              : entryType === 'transfer'
+              ? 'text-[#F4B942]'
+              : theme.textAccent
+          }`}
+        >
+          <span className={`text-2xl mr-1 font-display ${theme.textMuted}`}>
+            {entryType === 'income' ? '+' : entryType === 'expense' && amountStr !== '0' ? '-' : ''}
+            {currencySymbol}
+          </span>
+          <span className={amountStr === '0' ? 'opacity-45' : ''}>{integerDisplay}</span>
+          {decimalDisplay !== undefined && <span className="text-[0.68em] opacity-85">.{decimalDisplay}</span>}
+        </div>
+
+        <div className={`mt-1.5 w-full max-w-[280px] rounded-full px-4 py-1.5 transition-colors ${theme.notePill}`}>
+          <input
+            ref={noteInputRef}
+            type="text"
+            enterKeyHint="done"
+            aria-label="Transaction note"
+            placeholder={entryType === 'transfer' ? 'Transfer note (e.g. ATM)...' : 'Add a note...'}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            className={`w-full bg-transparent text-center text-[16px] leading-snug font-medium focus:outline-none ${theme.textSecondary}`}
+          />
+        </div>
+
+        {amountStr === '0' && recurringPresets.length > 0 ? (
+          <div className="w-full flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar justify-start sm:justify-center pb-0.5">
+            {recurringPresets.map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                title={`Apply ${preset.label}`}
+                onClick={() => onApplyPreset(preset)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.chipSoft}`}
+              >
+                <span className={`text-[10px] opacity-70 ${theme.textMuted}`} aria-hidden="true">↻</span>
+                <span>{preset.icon}</span>
+                <span className="max-w-[74px] truncate">{preset.label}</span>
+                <span className={`tabular-nums ${theme.textMuted}`}>
+                  {currencySymbol}{preset.amount.toLocaleString('en-IN')}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 mt-2">
+            {QUICK_ADD_AMOUNTS.map((increment) => (
+              <button
+                key={increment}
+                type="button"
+                onClick={() => onQuickAddAmount(increment)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums tactile-press ${theme.pillIdle}`}
+              >
+                +{currencySymbol}{increment >= 1000 ? '1k' : increment}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {selectedAccount && (
+          <div
+            className={`mt-2 pt-1.5 border-t border-dashed w-full flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold ${theme.divider} ${theme.textMuted}`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full border shrink-0 ${theme.badgeBorder}`}
+              style={{ backgroundColor: selectedAccount.color || '#D8CBB3' }}
+              aria-hidden="true"
+            />
+            <span className={`font-bold ${theme.textSecondary}`}>
+              {selectedAccount.icon} {selectedAccount.name}
+            </span>
+            <span>·</span>
+            <span className="tabular-nums">
+              {privacyMode ? `${currencySymbol}••••` : `${currencySymbol}${currentBalance.toLocaleString('en-IN')}`}
+            </span>
+            {numericAmount > 0 && !privacyMode && (
+              <>
+                <span aria-hidden="true">→</span>
+                <span
+                  className={`font-display font-bold tabular-nums ${
+                    willOverdraw ? 'text-[#F26B5B]' : entryType === 'income' ? 'text-[#52B788]' : theme.textSecondary
+                  }`}
+                >
+                  {projectedBalance < 0 ? '-' : ''}
+                  {currencySymbol}
+                  {Math.abs(projectedBalance).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                </span>
+                {willOverdraw && (
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold bg-[#F26B5B]/20 text-[#F26B5B]">
+                    Negative
+                  </span>
+                )}
+                {entryType === 'transfer' && destinationAccount && (
+                  <>
+                    <span className="opacity-45">|</span>
+                    <span className={`font-bold ${theme.textSecondary}`}>
+                      {destinationAccount.icon} {destinationAccount.name}
+                    </span>
+                    <span className="font-display font-bold tabular-nums text-[#52B788]">
+                      → {currencySymbol}
+                      {projectedDestinationBalance.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </span>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Account & Category Selectors */}
+      <div className="space-y-1.5 shrink-0">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between px-0.5">
+            <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
+              {entryType === 'transfer' ? 'From Account → To Account' : 'Select Account'}
+            </span>
+            {entryType === 'transfer' && accounts.length > 1 && (
+              <button
+                type="button"
+                onClick={onSwapTransferAccounts}
+                className="text-[11px] font-display font-bold text-[#F4B942] tactile-press"
+              >
+                ⇄ Swap
+              </button>
+            )}
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1.5">
+            {accounts.length === 0 ? (
+              <SelectionChip theme={theme} active={false} onClick={onOpenNewAccount}>
+                + Add your first account
+              </SelectionChip>
+            ) : (
+              accounts.map((account, index) => {
+                const active = selectedAccountId === account.id;
+                return (
+                  <SelectionChip
+                    key={account.id}
+                    theme={theme}
+                    active={active}
+                    accentColor={account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length]}
+                    onClick={() => {
+                      playQuickChip();
+                      setSelectedAccountId(account.id);
+                    }}
+                  >
+                    <span>{account.icon}</span>
+                    <span>{account.name}</span>
+                    <span className={`text-[11px] tabular-nums ${active ? 'opacity-90 font-extrabold' : 'opacity-75'}`}>
+                      {privacyMode
+                        ? `${currencySymbol}•••`
+                        : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN')}`}
+                    </span>
+                  </SelectionChip>
+                );
+              })
+            )}
+          </div>
+
+          {entryType === 'transfer' && accounts.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto pt-0.5 pb-1.5 no-scrollbar">
+              {accounts
+                .filter((account) => account.id !== selectedAccountId)
+                .map((account, index) => {
+                  const active = destinationAccountId === account.id;
+                  return (
+                    <SelectionChip
+                      key={account.id}
+                      theme={theme}
+                      active={active}
+                      accentColor={account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length]}
+                      onClick={() => {
+                        playQuickChip();
+                        setDestinationAccountId(account.id);
+                      }}
+                    >
+                      <span>→ {account.icon}</span>
+                      <span>{account.name}</span>
+                      <span className={`text-[11px] tabular-nums ${active ? 'opacity-90 font-extrabold' : 'opacity-75'}`}>
+                        {privacyMode
+                          ? `${currencySymbol}•••`
+                          : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN')}`}
+                      </span>
+                    </SelectionChip>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+
+        {entryType !== 'transfer' && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between px-0.5">
+              <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
+                {entryType === 'income' ? 'Income Category' : 'Expense Category'}
+              </span>
+              <button
+                type="button"
+                onClick={() => onOpenNewCategory(entryType === 'income' ? 'income' : 'expense')}
+                className={`text-[11px] font-display font-bold ${theme.textSecondary} tactile-press`}
+              >
+                + Custom
+              </button>
+            </div>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1.5">
+              {filteredCategories.length === 0 ? (
+                <SelectionChip
+                  theme={theme}
+                  active={false}
+                  onClick={() => onOpenNewCategory(entryType === 'income' ? 'income' : 'expense')}
+                >
+                  + Add {entryType} category
+                </SelectionChip>
+              ) : (
+                filteredCategories.map((category, index) => (
+                  <SelectionChip
+                    key={category.id}
+                    theme={theme}
+                    active={selectedCategoryId === category.id}
+                    accentColor={getCategoryAccentColor(category, index)}
+                    onClick={() => {
+                      playQuickChip();
+                      setSelectedCategoryId(category.id);
+                    }}
+                  >
+                    <span>{category.icon}</span>
+                    <span>{category.name}</span>
+                  </SelectionChip>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Numeric Keypad */}
+      <div className="flex-1 min-h-0 flex flex-col justify-end gap-2">
+        <div className="flex-1 min-h-[164px] max-h-[296px] grid grid-cols-3 grid-rows-4 gap-2">
+          {NUMPAD_KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={key === 'DEL' ? 'Delete last digit' : key === '.' ? 'Decimal point' : `Digit ${key}`}
+              onClick={(event) => {
+                if (key !== 'DEL' || !didLongClearRef.current || event.detail === 0) onDigitPress(key);
+                didLongClearRef.current = false;
+              }}
+              onPointerDown={(event) => {
+                if (key !== 'DEL' || event.button !== 0 || !event.isPrimary) return;
+                didLongClearRef.current = false;
+                cancelClearHold();
+                clearHoldTimerRef.current = setTimeout(() => {
+                  didLongClearRef.current = true;
+                  onDigitPress('CLEAR');
+                }, 420);
+              }}
+              onContextMenu={key === 'DEL' ? (event) => event.preventDefault() : undefined}
+              onPointerUp={cancelClearHold}
+              onPointerLeave={cancelClearHold}
+              onPointerCancel={cancelClearHold}
+              className={`h-full min-h-[38px] max-h-[68px] rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
+                key === 'DEL' || key === '.' ? theme.numpadKeySpecial : theme.numpadKey
+              }`}
+            >
+              {key === 'DEL' ? (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9.75 14.25 12m0 0 2.25 2.25M14.25 12l2.25-2.25M14.25 12 12 14.25m-2.58 4.92-6.374-6.375a1.125 1.125 0 0 1 0-1.59L9.42 4.83c.21-.211.497-.33.795-.33H19.5a2.25 2.25 0 0 1 2.25 2.25v10.5a2.25 2.25 0 0 1-2.25 2.25h-9.284c-.298 0-.585-.119-.795-.33Z"
+                  />
+                </svg>
+              ) : (
+                key
+              )}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={onSubmitTransaction}
+          className={`w-full py-3 rounded-full font-display font-bold text-sm tracking-wide tactile-press shrink-0 ${primaryBtnClass} ${
+            numericAmount <= 0 ? 'opacity-70' : 'opacity-100'
+          }`}
+        >
+          Save {entryType === 'transfer' ? 'Transfer ⇄' : entryType === 'income' ? 'Income 💰' : 'Expense 💸'}
+          {isCustomDate ? ` · ${dateChipLabel}` : ''}
+        </button>
+      </div>
+    </div>
+  );
+}

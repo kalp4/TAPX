@@ -1,96 +1,116 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
-import { applyChanges, newEntryId, sendQueuedEntry, walletChanges, withPendingEntries, writeTransactionChange } from './ledger';
 import {
-  SHARED_ICLOUD_SHORTCUT_URL,
-  WALLET_COLORS,
-  CHART_COLORS,
-  DEFAULT_WALLETS_TEMPLATE,
+  applyChanges,
+  newEntryId,
+  sendQueuedEntry,
+  walletChanges,
+  withPendingEntries,
+  writeTransactionChange
+} from './ledger';
+import {
+  CACHE_KEY,
+  DEFAULT_ACCOUNTS_TEMPLATE,
   DEFAULT_CATEGORIES_TEMPLATE,
   NAV_TABS,
-  CACHE_KEY,
-  THEME_KEY,
-  SOUND_KEY,
-  PRIVACY_KEY,
-  SEEDED_KEY_PREFIX,
-  SAVED_ACCOUNTS_KEY,
   OFFLINE_QUEUE_KEY,
-  getUiTheme
+  PRIVACY_KEY,
+  SAVED_ACCOUNTS_KEY,
+  SEEDED_KEY_PREFIX,
+  SHARED_ICLOUD_SHORTCUT_URL,
+  SOUND_KEY,
+  THEME_KEY,
+  getThemeTokens
 } from './constants';
 import {
-  roundMoney,
+  cleanCategoryString,
+  computeAnalytics,
+  escapeCsvCell,
+  findMatchingCategoryObj,
+  formatDayGroupLabel,
+  formatDisplayAmount,
   getInitialSyncSession,
   hasOAuthParamsInUrl,
   parseShortcutCategoryTag,
-  cleanCategoryString,
-  findMatchingCategoryObj,
-  getCategoryAccentColor,
-  formatDisplayAmount,
-  formatDayGroupLabel,
-  escapeCsvCell,
-  computeAnalytics
+  roundMoney
 } from './analytics';
 import {
-  setSoundEnabled,
-  playKeyTap,
-  playKeyDelete,
-  playQuickChip,
-  playTabSwitch,
-  playSuccess,
+  playCopy,
   playDelete,
-  playUndo,
   playError,
+  playKeyDelete,
+  playKeyTap,
   playModalOpen,
-  playCopy
+  playQuickChip,
+  playSuccess,
+  playTabSwitch,
+  playUndo,
+  setSoundEnabled
 } from './sounds';
-import {
-  TapxLogo,
-  NavIcon,
-  LoginScreen,
-  WalletModal,
-  CategoryModal,
-  EditTransactionModal
-} from './components/Modals';
-import {
-  KeypadTab,
-  AccountsTab,
-  InsightsTab,
-  SettingsTab
-} from './components/Tabs';
+import { BrandLogo, NavIcon } from './components/Controls';
+import { AccountModal, AuthScreen, CategoryModal, TransactionModal } from './components/Modals';
+import { KeypadTab } from './components/KeypadTab';
+import { AccountsTab } from './components/AccountsTab';
+import { InsightsTab } from './components/InsightsTab';
+import { SettingsTab } from './components/SettingsTab';
 
 const FOCUS_REFETCH_COOLDOWN_MS = 15000;
 const TX_PAGE_SIZE = 500;
 const TX_MAX_ROWS = 5000;
+const ACTIVITY_PAGE_STEP = 80;
 
-function localDateString(date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+function formatLocalDate(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-');
 }
 
 function getTodayDateString() {
-  return localDateString(new Date());
+  return formatLocalDate(new Date());
 }
 
-function buildIsoForLocalDate(dateStr, referenceIso = null) {
-  const todayStr = getTodayDateString();
-  if (!dateStr || (!referenceIso && dateStr === todayStr)) {
+function buildIsoTimestampForDate(dateStr, referenceIso = null) {
+  if (!dateStr || (!referenceIso && dateStr === getTodayDateString())) {
     return new Date().toISOString();
   }
-  const refDate = referenceIso ? new Date(referenceIso) : new Date();
-  const validRef = !isNaN(refDate.getTime()) ? refDate : new Date();
-  const [y, m, d] = dateStr.split('-').map(Number);
-  if (!y || !m || !d) return new Date().toISOString();
-  const combined = new Date(
-    y,
-    m - 1,
-    d,
-    validRef.getHours(),
-    validRef.getMinutes(),
-    validRef.getSeconds(),
-    0
-  );
-  return combined.toISOString();
+  const ref = referenceIso ? new Date(referenceIso) : new Date();
+  const validRef = !isNaN(ref.getTime()) ? ref : new Date();
+  const [year, month, day] = dateStr.split('-').map(Number);
+  if (!year || !month || !day) return new Date().toISOString();
+  return new Date(year, month - 1, day, validRef.getHours(), validRef.getMinutes(), validRef.getSeconds(), 0).toISOString();
 }
 
+function readCachedWorkspace() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function clearCachedWorkspace() {
+  try {
+    localStorage.removeItem(CACHE_KEY);
+  } catch {}
+}
+
+function mergeSavedProfileList(profiles, user) {
+  if (!user?.id || !user?.email) return profiles;
+  const meta = user.user_metadata || {};
+  const entry = {
+    id: user.id,
+    email: user.email,
+    name: meta.full_name || meta.name || user.email.split('@')[0],
+    avatar: meta.avatar_url || meta.picture || ''
+  };
+  const updated = [entry, ...profiles.filter((item) => item.email.toLowerCase() !== entry.email.toLowerCase())].slice(0, 5);
+  try {
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(updated));
+  } catch {}
+  return updated;
+}
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -99,10 +119,7 @@ class ErrorBoundary extends React.Component {
   }
 
   static getDerivedStateFromError(error) {
-    return {
-      hasError: true,
-      errorMessage: String(error?.message || error || 'Unknown render error')
-    };
+    return { hasError: true, errorMessage: String(error?.message || error || 'Unexpected application error') };
   }
 
   componentDidCatch(error, errorInfo) {
@@ -113,16 +130,16 @@ class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div className="h-full w-full bg-[#1e1e1c] text-[#D8CBB3] flex flex-col items-center justify-center p-6 max-w-md mx-auto text-center space-y-4 overflow-hidden">
-          <p className="text-base font-cartoon font-bold text-[#F5EFE6]">Oops! Something tripped up</p>
+          <p className="text-base font-display font-bold text-[#F5EFE6]">Application Error</p>
           <p className="text-xs text-[#F26B5B] bg-[#282825] border border-[#3A3934] p-3 rounded-2xl font-mono break-all shadow-[0_3px_0_#111110]">
             {this.state.errorMessage}
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-5 py-2.5 rounded-2xl bg-[#D8CBB3] text-[#1e1e1c] border-2 border-[#111110] shadow-[0_4px_0_#111110] text-xs font-bold key-press"
+            className="px-5 py-2.5 rounded-full bg-[#D8CBB3] text-[#1e1e1c] border-2 border-[#111110] shadow-[0_4px_0_#111110] text-xs font-bold tactile-press"
           >
-            Reload TAPX
+            Reload Application
           </button>
         </div>
       );
@@ -131,390 +148,211 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-function readCachedData() {
-  try {
-    return JSON.parse(localStorage.getItem(CACHE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function clearCachedData() {
-  try {
-    localStorage.removeItem(CACHE_KEY);
-  } catch {}
-}
-
-function mergeSavedAccountList(prevList, user) {
-  if (!user?.id || !user?.email) return prevList;
-  const meta = user.user_metadata || {};
-  const profileEntry = {
-    id: user.id,
-    email: user.email,
-    name: meta.full_name || meta.name || user.email.split('@')[0],
-    avatar: meta.avatar_url || meta.picture || ''
-  };
-  const filtered = prevList.filter(
-    (a) => a.email.toLowerCase() !== profileEntry.email.toLowerCase()
-  );
-  const next = [profileEntry, ...filtered].slice(0, 5);
-  try {
-    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next));
-  } catch {}
-  return next;
-}
-
-function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, loginError, setLoginError }) {
+function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, loginError, setLoginError }) {
   const userId = session?.user?.id;
-  const cachedData = useMemo(() => {
-    const cache = readCachedData();
+  const cachedWorkspace = useMemo(() => {
+    const cache = readCachedWorkspace();
     return userId && cache?.userId === userId ? cache : null;
   }, [userId]);
 
-  const [savedAccounts, setSavedAccounts] = useState(() => {
+  const [savedProfiles, setSavedProfiles] = useState(() => {
     try {
-      const rows = JSON.parse(localStorage.getItem(SAVED_ACCOUNTS_KEY) || '[]');
-      const cleaned = Array.isArray(rows) ? rows.filter((item) => typeof item?.email === 'string') : [];
-      return session?.user ? mergeSavedAccountList(cleaned, session.user) : cleaned;
+      const stored = JSON.parse(localStorage.getItem(SAVED_ACCOUNTS_KEY) || '[]');
+      const cleaned = Array.isArray(stored) ? stored.filter((item) => typeof item?.email === 'string') : [];
+      return session?.user ? mergeSavedProfileList(cleaned, session.user) : cleaned;
     } catch {
       return [];
     }
   });
 
-  const readQueue = useCallback(() => {
-    const all = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
-    return Array.isArray(all) ? all : [];
+  const readOfflineQueue = useCallback(() => {
+    const entries = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
+    return Array.isArray(entries) ? entries : [];
   }, []);
-  const [offlineQueue, setQueueState] = useState(() => {
+
+  const [offlineQueue, setOfflineQueueState] = useState(() => {
     try {
-      return readQueue().filter((item) => item?.payload?.user_id === userId);
+      return readOfflineQueue().filter((item) => item?.payload?.user_id === userId);
     } catch {
       return [];
     }
   });
   const queueRef = useRef(offlineQueue);
-  const updateQueue = useCallback((update) => {
-    const all = readQueue();
-    const next = update(all.filter((item) => item?.payload?.user_id === userId));
-    // Persist before reporting success or sending an insert. Preserve other signed-in users' drafts.
-    const otherUsers = all.filter((item) => item?.payload?.user_id !== userId);
-    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify([...otherUsers, ...next]));
-    queueRef.current = next;
-    setQueueState(next);
-    return next;
-  }, [readQueue, userId]);
-  const activeEntryRef = useRef(null);
-  const syncRequestRef = useRef(null);
+
+  const mutateOfflineQueue = useCallback(
+    (transform) => {
+      const allEntries = readOfflineQueue();
+      const nextUserEntries = transform(allEntries.filter((item) => item?.payload?.user_id === userId));
+      const otherUserEntries = allEntries.filter((item) => item?.payload?.user_id !== userId);
+      // Persist queue updates prior to UI acknowledgement or network dispatch.
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify([...otherUserEntries, ...nextUserEntries]));
+      queueRef.current = nextUserEntries;
+      setOfflineQueueState(nextUserEntries);
+      return nextUserEntries;
+    },
+    [readOfflineQueue, userId]
+  );
+
+  const activeSyncItemRef = useRef(null);
+  const syncInFlightRef = useRef(false);
+  const flushingQueueRef = useRef(null);
   const dataVersionRef = useRef(0);
   const mountedRef = useRef(true);
-  const mutationRef = useRef(false);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
-  const flushingQueueRef = useRef(null);
+  const mutationLockRef = useRef(false);
+  const seedingDoneRef = useRef(false);
   const lastFetchAtRef = useRef(0);
-  const lastKnownTodayRef = useRef(getTodayDateString());
+  const lastKnownDateRef = useRef(getTodayDateString());
+
+  const [isMutating, setIsMutating] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [dbError, setDbError] = useState('');
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
   const [themePref, setThemePref] = useState(() => {
-    try {
-      return localStorage.getItem(THEME_KEY) || 'dark';
-    } catch {
-      return 'dark';
-    }
+    try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; }
   });
   const [privacyMode, setPrivacyMode] = useState(() => {
-    try {
-      return localStorage.getItem(PRIVACY_KEY) !== 'off';
-    } catch {
-      return true;
-    }
+    try { return localStorage.getItem(PRIVACY_KEY) !== 'off'; } catch { return true; }
   });
-
-  const handleTogglePrivacy = useCallback(() => {
-    playQuickChip();
-    setPrivacyMode((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(PRIVACY_KEY, next ? 'on' : 'off');
-      } catch {}
-      return next;
-    });
-  }, []);
-
   const [soundEnabled, setSoundEnabledState] = useState(() => {
-    try {
-      return localStorage.getItem(SOUND_KEY) !== 'off';
-    } catch {
-      return true;
-    }
+    try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
   });
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
+    window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true
+  );
 
   useEffect(() => {
     setSoundEnabled(soundEnabled);
   }, [soundEnabled]);
 
-  const handleToggleSound = useCallback((enabled) => {
-    setSoundEnabled(enabled);
-    setSoundEnabledState(enabled);
-    if (enabled) {
-      playSuccess('save');
-    }
-  }, []);
-
-  const [systemIsDark, setSystemIsDark] = useState(() =>
-    window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true
-  );
-
   useEffect(() => {
     if (!window.matchMedia) return;
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e) => setSystemIsDark(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
+    const onChange = (event) => setSystemPrefersDark(event.matches);
+    mediaQuery.addEventListener('change', onChange);
+    return () => mediaQuery.removeEventListener('change', onChange);
   }, []);
 
-  const isDark = themePref === 'system' ? systemIsDark : themePref === 'dark';
+  const isDark = themePref === 'system' ? systemPrefersDark : themePref === 'dark';
+  const theme = useMemo(() => getThemeTokens(isDark), [isDark]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(THEME_KEY, themePref);
-    } catch {}
+    try { localStorage.setItem(THEME_KEY, themePref); } catch {}
     const bgHex = isDark ? '#1e1e1c' : '#EFE7DA';
     document.documentElement.style.backgroundColor = bgHex;
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
     document.body.style.backgroundColor = bgHex;
-    const rootEl = document.getElementById('root');
-    if (rootEl) rootEl.style.backgroundColor = bgHex;
+    const rootNode = document.getElementById('root');
+    if (rootNode) rootNode.style.backgroundColor = bgHex;
 
-    // Replace <meta name="theme-color"> node so iOS Safari / standalone PWA repaints the status bar
-    document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
-    const freshMeta = document.createElement('meta');
-    freshMeta.id = 'theme-color-meta';
-    freshMeta.name = 'theme-color';
-    freshMeta.content = bgHex;
-    document.head.appendChild(freshMeta);
+    // Replace <meta name="theme-color"> so Safari updates status bar tinting consistently.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((node) => node.remove());
+    const meta = document.createElement('meta');
+    meta.id = 'theme-color-meta';
+    meta.name = 'theme-color';
+    meta.content = bgHex;
+    document.head.appendChild(meta);
   }, [themePref, isDark]);
 
-  const ui = useMemo(() => getUiTheme(isDark), [isDark]);
-
-  const [isSyncingBg, setIsSyncingBg] = useState(false);
-  const [dbError, setDbError] = useState('');
-  const seedingRef = useRef(false);
-
+  // Navigation Dock & Scrubbing State
   const [activeTab, setActiveTab] = useState('pad');
   const [tabDirection, setTabDirection] = useState('right');
-  const [lensBulge, setLensBulge] = useState(false);
+  const [isDockExpanded, setIsDockExpanded] = useState(false);
   const [scrubProgress, setScrubProgress] = useState(null);
   const navBarRef = useRef(null);
-  const lensTimerRef = useRef(null);
-  const isPointerDownOnNavRef = useRef(false);
-  const pointerStartXRef = useRef(0);
-  const isScrubbingRef = useRef(false);
+  const dockTimerRef = useRef(null);
+  const navPointerDownRef = useRef(false);
+  const navStartXRef = useRef(0);
+  const navScrubbingRef = useRef(false);
 
+  // Domain Data
+  const [settings, setSettings] = useState(cachedWorkspace?.settings || { currency: '₹', shortcut_token: '' });
+  const [initialLedger] = useState(() => {
+    const cachedTransactions = cachedWorkspace?.transactions || [];
+    const cachedIds = new Set(cachedTransactions.map((tx) => tx.id));
+    return withPendingEntries(
+      cachedWorkspace?.wallets || [],
+      cachedTransactions,
+      offlineQueue.filter((item) => !cachedIds.has(item.tempId))
+    );
+  });
+  const [accounts, setAccounts] = useState(initialLedger.wallets);
+  const [categories, setCategories] = useState(cachedWorkspace?.categories || []);
+  const [transactions, setTransactions] = useState(initialLedger.transactions);
+
+  // Keypad State
+  const [entryType, setEntryType] = useState('expense');
+  const [amountStr, setAmountStr] = useState('0');
+  const [entryDate, setEntryDate] = useState(() => getTodayDateString());
+  const [selectedAccountId, setSelectedAccountId] = useState(cachedWorkspace?.wallets?.[0]?.id || '');
+  const [destinationAccountId, setDestinationAccountId] = useState(cachedWorkspace?.wallets?.[1]?.id || '');
+  const [selectedCategoryId, setSelectedCategoryId] = useState(
+    cachedWorkspace?.categories?.find((c) => c.type === 'expense')?.id || ''
+  );
+  const [note, setNote] = useState('');
+  const [isAmountAnimating, setIsAmountAnimating] = useState(false);
+  const amountAnimTimerRef = useRef(null);
+  const noteInputRef = useRef(null);
+
+  // Accounts Filter & Insights Preferences
+  const [activityAccountFilter, setActivityAccountFilter] = useState('all');
+  const [activityTypeFilter, setActivityTypeFilter] = useState('all');
+  const [activitySearch, setActivitySearch] = useState('');
+  const [activityLimit, setActivityLimit] = useState(ACTIVITY_PAGE_STEP);
   const [settingsSection, setSettingsSection] = useState('shortcut');
   const [analyticsRange, setAnalyticsRange] = useState('week');
   const [customStartDate, setCustomStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(1);
-    return localDateString(d);
+    const first = new Date();
+    first.setDate(1);
+    return formatLocalDate(first);
   });
   const [customEndDate, setCustomEndDate] = useState(() => getTodayDateString());
   const [selectedBarIdx, setSelectedBarIdx] = useState(null);
   const [selectedDonutCatId, setSelectedDonutCatId] = useState(null);
-  const [amountPulse, setAmountPulse] = useState(false);
-  const pulseTimerRef = useRef(null);
-  const noteInputRef = useRef(null);
 
-  const triggerAmountPulse = useCallback(() => {
-    setAmountPulse(true);
-    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
-    pulseTimerRef.current = setTimeout(() => setAmountPulse(false), 120);
-  }, []);
-
-  const triggerLensMagnification = useCallback((duration = 280) => {
-    setLensBulge(true);
-    if (lensTimerRef.current) clearTimeout(lensTimerRef.current);
-    lensTimerRef.current = setTimeout(() => {
-      if (!isPointerDownOnNavRef.current) {
-        setLensBulge(false);
-      }
-    }, duration);
-  }, []);
-
-  const handleSelectTab = (nextTabId) => {
-    if (nextTabId === activeTab) return;
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-    triggerLensMagnification(260);
-    playTabSwitch();
-    const prevIdx = NAV_TABS.findIndex((t) => t.id === activeTab);
-    const nextIdx = NAV_TABS.findIndex((t) => t.id === nextTabId);
-    setTabDirection(nextIdx >= prevIdx ? 'right' : 'left');
-    setActiveTab(nextTabId);
-  };
-
-  const getClampedIndexFromClientX = useCallback((clientX) => {
-    if (!navBarRef.current) return 0;
-    const rect = navBarRef.current.getBoundingClientRect();
-    const pad = 6;
-    const innerWidth = rect.width - pad * 2;
-    const slotWidth = innerWidth / 4;
-    const rawIndex = (clientX - rect.left - pad - slotWidth / 2) / slotWidth;
-    return Math.max(0, Math.min(3, rawIndex));
-  }, []);
-
-  const handleNavPointerDown = (e) => {
-    isPointerDownOnNavRef.current = true;
-    isScrubbingRef.current = false;
-    pointerStartXRef.current = e.clientX;
-    if (lensTimerRef.current) clearTimeout(lensTimerRef.current);
-    setLensBulge(true);
-  };
-
-  const handleNavPointerMove = (e) => {
-    if (!isPointerDownOnNavRef.current) return;
-    if (!isScrubbingRef.current && Math.abs(e.clientX - pointerStartXRef.current) > 10) {
-      isScrubbingRef.current = true;
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {}
-    }
-
-    if (isScrubbingRef.current) {
-      const clampedIndex = getClampedIndexFromClientX(e.clientX);
-      setScrubProgress(clampedIndex);
-      const nearestIdx = Math.round(clampedIndex);
-      const targetTab = NAV_TABS[nearestIdx]?.id;
-      if (targetTab && targetTab !== activeTab) {
-        playTabSwitch();
-        const prevIdx = NAV_TABS.findIndex((t) => t.id === activeTab);
-        setTabDirection(nearestIdx >= prevIdx ? 'right' : 'left');
-        setActiveTab(targetTab);
-      }
-    }
-  };
-
-  const handleNavPointerUpOrCancel = (e) => {
-    if (!isPointerDownOnNavRef.current) return;
-    isPointerDownOnNavRef.current = false;
-
-    if (isScrubbingRef.current && e.type !== 'pointercancel') {
-      const clampedIndex = getClampedIndexFromClientX(e.clientX);
-      const nearestIdx = Math.round(clampedIndex);
-      const targetTab = NAV_TABS[nearestIdx]?.id;
-      if (targetTab) {
-        handleSelectTab(targetTab);
-      }
-    }
-    isScrubbingRef.current = false;
-
-    setScrubProgress(null);
-    if (lensTimerRef.current) clearTimeout(lensTimerRef.current);
-    lensTimerRef.current = setTimeout(() => setLensBulge(false), 220);
-  };
-
-  const activeTabIndex = Math.max(0, NAV_TABS.findIndex((t) => t.id === activeTab));
-  const visualLensIndex = scrubProgress !== null ? scrubProgress : activeTabIndex;
-  const tabAnimClass = tabDirection === 'right' ? 'animate-tab-right' : 'animate-tab-left';
-
-  // User Database State
-  const [settings, setSettings] = useState(
-    cachedData?.settings || { currency: '₹', shortcut_token: '' }
-  );
-  const [initialLedger] = useState(() => {
-    const cachedTx = cachedData?.transactions || [];
-    const cachedIds = new Set(cachedTx.map((tx) => tx.id));
-    return withPendingEntries(cachedData?.wallets || [], cachedTx,
-      offlineQueue.filter((item) => !cachedIds.has(item.tempId)));
-  });
-  const [wallets, setWallets] = useState(initialLedger.wallets);
-  const [categories, setCategories] = useState(cachedData?.categories || []);
-  const [transactions, setTransactions] = useState(initialLedger.transactions);
-
-  // Quick Pad Entry State
-  const [entryType, setEntryType] = useState('expense');
-  const [amountStr, setAmountStr] = useState('0');
-  const [entryDate, setEntryDate] = useState(() => getTodayDateString());
-  const [selectedWalletId, setSelectedWalletId] = useState(cachedData?.wallets?.[0]?.id || '');
-  const [toWalletId, setToWalletId] = useState(cachedData?.wallets?.[1]?.id || '');
-  const [selectedCategoryId, setSelectedCategoryId] = useState(
-    cachedData?.categories?.find((c) => c.type === 'expense')?.id || ''
-  );
-  const [note, setNote] = useState('');
-
+  // Toast, Modal Drafts, and Delete Confirmation State
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
-
-  const [activityWalletFilter, setActivityWalletFilter] = useState('all');
-  const [activityTypeFilter, setActivityTypeFilter] = useState('all');
-  const [activitySearch, setActivitySearch] = useState('');
-  const [activityLimit, setActivityLimit] = useState(80);
-
-  // Modal States
-  const [showWalletModal, setShowWalletModal] = useState(false);
-  const [editingWalletId, setEditingWalletId] = useState(null);
-  const [newWalletName, setNewWalletName] = useState('');
-  const [newWalletType, setNewWalletType] = useState('UPI / Wallet');
-  const originalWalletBalanceRef = useRef(null);
-  const [newWalletBalance, setNewWalletBalance] = useState('');
-  const [newWalletColor, setNewWalletColor] = useState(WALLET_COLORS[0]);
-  const [newWalletIcon, setNewWalletIcon] = useState('💳');
-
-  const [showCategoryModal, setShowCategoryModal] = useState(false);
-  const [editingCatId, setEditingCatId] = useState(null);
-  const [newCatName, setNewCatName] = useState('');
-  const [newCatType, setNewCatType] = useState('expense');
-  const [newCatIcon, setNewCatIcon] = useState('🍔');
-  const [newCatColor, setNewCatColor] = useState(CHART_COLORS[0]);
-  const [newCatBudget, setNewCatBudget] = useState('');
-
-  const [editingTx, setEditingTx] = useState(null);
-  const [editTxAmount, setEditTxAmount] = useState('');
-  const [editTxDate, setEditTxDate] = useState('');
-  const [editTxNote, setEditTxNote] = useState('');
-  const [editTxWalletId, setEditTxWalletId] = useState('');
-  const [editTxToWalletId, setEditTxToWalletId] = useState('');
-  const [editTxCategoryId, setEditTxCategoryId] = useState('');
-
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [accountDraft, setAccountDraft] = useState(null);
+  const [categoryDraft, setCategoryDraft] = useState(null);
+  const [editingTransaction, setEditingTransaction] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const deleteTimerRef = useRef(null);
   const [copiedField, setCopiedField] = useState('');
 
-  const walletById = useMemo(() => new Map(wallets.map((w) => [w.id, w])), [wallets]);
-
-  const effectiveToWalletId = useMemo(() => {
-    if (toWalletId && toWalletId !== selectedWalletId && walletById.has(toWalletId)) {
-      return toWalletId;
+  const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const effectiveDestinationAccountId = useMemo(() => {
+    if (destinationAccountId && destinationAccountId !== selectedAccountId && accountById.has(destinationAccountId)) {
+      return destinationAccountId;
     }
-    return wallets.find((w) => w.id !== selectedWalletId)?.id || '';
-  }, [toWalletId, selectedWalletId, wallets, walletById]);
+    return accounts.find((a) => a.id !== selectedAccountId)?.id || '';
+  }, [destinationAccountId, selectedAccountId, accounts, accountById]);
 
   const effectiveSelectedCategoryId = useMemo(() => {
     if (entryType === 'transfer') return '';
-    if (categories.some((c) => c.id === selectedCategoryId && c.type === entryType)) {
-      return selectedCategoryId;
-    }
+    if (categories.some((c) => c.id === selectedCategoryId && c.type === entryType)) return selectedCategoryId;
     return categories.find((c) => c.type === entryType)?.id || '';
   }, [categories, entryType, selectedCategoryId]);
 
   useEffect(() => {
     mountedRef.current = true;
-    const onStorage = (event) => {
+    const handleStorageSync = (event) => {
       if (event.key !== OFFLINE_QUEUE_KEY) return;
       try {
-        queueRef.current = readQueue().filter((item) => item?.payload?.user_id === userId);
-        setQueueState(queueRef.current);
+        queueRef.current = readOfflineQueue().filter((item) => item?.payload?.user_id === userId);
+        setOfflineQueueState(queueRef.current);
       } catch {}
     };
-    window.addEventListener('storage', onStorage);
+    window.addEventListener('storage', handleStorageSync);
     return () => {
       mountedRef.current = false;
-      window.removeEventListener('storage', onStorage);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
-      if (lensTimerRef.current) clearTimeout(lensTimerRef.current);
+      window.removeEventListener('storage', handleStorageSync);
+      clearTimeout(toastTimerRef.current);
+      clearTimeout(amountAnimTimerRef.current);
+      clearTimeout(dockTimerRef.current);
+      clearTimeout(deleteTimerRef.current);
     };
-  }, [readQueue, userId]);
+  }, [readOfflineQueue, userId]);
 
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -526,374 +364,430 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
           userEmail: session.user.email || '',
           userMetadata: session.user.user_metadata || {},
           settings,
-          wallets,
+          wallets: accounts,
           categories,
           transactions
         })
       );
     } catch {}
-  }, [
-    session?.user?.id,
-    session?.user?.email,
-    session?.user?.user_metadata,
-    settings,
-    wallets,
-    categories,
-    transactions
-  ]);
+  }, [session?.user?.id, session?.user?.email, session?.user?.user_metadata, settings, accounts, categories, transactions]);
 
-  const showToast = useCallback((message, onUndo = null, duration = 2200) => {
+  const showToast = useCallback((message, onUndo = null, durationMs = 2200) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message: String(message), onUndo });
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null);
-    }, onUndo ? 4000 : duration);
+    toastTimerRef.current = setTimeout(() => setToast(null), onUndo ? 4000 : durationMs);
   }, []);
 
-  const runMutation = async (action) => {
-    if (mutationRef.current) return;
-    mutationRef.current = true;
+  const runMutation = async (operation) => {
+    if (mutationLockRef.current) return;
+    mutationLockRef.current = true;
     dataVersionRef.current++;
-    setIsSaving(true);
+    setIsMutating(true);
     try {
-      await action();
+      await operation();
     } catch (error) {
       playError();
-      showToast(error?.message || 'Could not save. Try again.');
+      showToast(error?.message || 'Unable to save changes. Please retry.');
     } finally {
-      mutationRef.current = false;
+      mutationLockRef.current = false;
       dataVersionRef.current++;
-      setIsSaving(false);
+      setIsMutating(false);
     }
+  };
+
+  const confirmOrRunDelete = (targetId, operation) => {
+    if (pendingDeleteId !== targetId) {
+      playQuickChip();
+      setPendingDeleteId(targetId);
+      clearTimeout(deleteTimerRef.current);
+      deleteTimerRef.current = setTimeout(() => {
+        setPendingDeleteId((prev) => (prev === targetId ? null : prev));
+      }, 3000);
+      return;
+    }
+    clearTimeout(deleteTimerRef.current);
+    setPendingDeleteId(null);
+    return runMutation(operation);
   };
 
   const flushOfflineQueue = useCallback(() => {
     if (flushingQueueRef.current) return flushingQueueRef.current;
     if (!userId || !navigator.onLine || !queueRef.current.length) return Promise.resolve();
+
     const drain = async () => {
       const attempted = new Set();
-      const blockedWallets = new Set();
+      const blockedAccounts = new Set();
       let firstError;
+
       while (mountedRef.current && navigator.onLine) {
-        const item = readQueue().find((row) => row?.payload?.user_id === userId &&
-          row.action === 'insert_tx' && !attempted.has(row.tempId) &&
-          !walletChanges(row.payload).some(([id]) => blockedWallets.has(id)));
-        if (!item) break;
-        attempted.add(item.tempId);
-        activeEntryRef.current = item.tempId;
+        const nextItem = readOfflineQueue().find(
+          (row) =>
+            row?.payload?.user_id === userId &&
+            row.action === 'insert_tx' &&
+            !attempted.has(row.tempId) &&
+            !walletChanges(row.payload).some(([id]) => blockedAccounts.has(id))
+        );
+        if (!nextItem) break;
+
+        attempted.add(nextItem.tempId);
+        activeSyncItemRef.current = nextItem.tempId;
         try {
-          const row = await sendQueuedEntry(supabase, item, (saved) =>
-            updateQueue((items) => {
-              const current = items.find((old) => old.tempId === item.tempId);
-              if (!current || (JSON.stringify(current.payload) !== JSON.stringify(item.payload) &&
-                  JSON.stringify(current.payload) !== JSON.stringify(saved.payload))) {
-                throw new Error('The queued entry changed in another tab. Sync again.');
+          const persisted = await sendQueuedEntry(supabase, nextItem, (checkpointed) =>
+            mutateOfflineQueue((items) => {
+              const current = items.find((item) => item.tempId === nextItem.tempId);
+              if (
+                !current ||
+                (JSON.stringify(current.payload) !== JSON.stringify(nextItem.payload) &&
+                  JSON.stringify(current.payload) !== JSON.stringify(checkpointed.payload))
+              ) {
+                throw new Error('Queued transaction was modified in another tab. Re-sync required.');
               }
-              return items.map((old) => old.tempId === item.tempId ? saved : old);
+              return items.map((item) => (item.tempId === nextItem.tempId ? checkpointed : item));
             })
           );
-          updateQueue((items) => items.filter((old) => old.tempId !== item.tempId));
+          mutateOfflineQueue((items) => items.filter((item) => item.tempId !== nextItem.tempId));
           dataVersionRef.current++;
-          setTransactions((prev) => prev.map((tx) => tx.id === item.tempId ? row : tx));
+          setTransactions((prev) => prev.map((tx) => (tx.id === nextItem.tempId ? persisted : tx)));
         } catch (error) {
           firstError ||= error;
-          const pending = queueRef.current.find((old) => old.tempId === item.tempId);
-          if (pending?.balancesBefore) {
-            for (const [id] of walletChanges(pending.payload)) blockedWallets.add(id);
+          const entry = queueRef.current.find((item) => item.tempId === nextItem.tempId);
+          if (entry?.balancesBefore) {
+            for (const [accountId] of walletChanges(entry.payload)) blockedAccounts.add(accountId);
           }
         }
       }
+
       if (firstError) throw firstError;
     };
-    const work = navigator.locks?.request
-      ? navigator.locks.request(`tapx-sync-${userId}`, drain)
-      : drain();
-    flushingQueueRef.current = work.finally(() => {
-      activeEntryRef.current = null;
+
+    const syncWork = navigator.locks?.request ? navigator.locks.request(`tapx-sync-${userId}`, drain) : drain();
+    flushingQueueRef.current = syncWork.finally(() => {
+      activeSyncItemRef.current = null;
       flushingQueueRef.current = null;
     });
     return flushingQueueRef.current;
-  }, [userId, readQueue, updateQueue]);
+  }, [userId, readOfflineQueue, mutateOfflineQueue]);
 
-  const fetchUserData = useCallback(
-    async (userId, { force = false } = {}) => {
-      if (!userId || syncRequestRef.current || mutationRef.current) return false;
+  const fetchWorkspaceData = useCallback(
+    async (uid, { force = false } = {}) => {
+      if (!uid || syncInFlightRef.current || mutationLockRef.current) return false;
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setIsOnline(false);
         return false;
       }
 
       const nowMs = Date.now();
-      if (!force && nowMs - lastFetchAtRef.current < FOCUS_REFETCH_COOLDOWN_MS) {
-        return;
-      }
+      if (!force && nowMs - lastFetchAtRef.current < FOCUS_REFETCH_COOLDOWN_MS) return false;
       lastFetchAtRef.current = nowMs;
 
-      syncRequestRef.current = true;
-      setIsSyncingBg(true);
+      syncInFlightRef.current = true;
+      setIsSyncing(true);
       setDbError('');
+
       try {
-        let queueError;
+        let queueSyncError;
         try {
           await flushOfflineQueue();
         } catch (error) {
-          queueError = error;
+          queueSyncError = error;
         }
-        const version = dataVersionRef.current;
+
+        const snapshotVersion = dataVersionRef.current;
         if (!mountedRef.current) return false;
 
         let { data: userSettings, error: settingsError } = await supabase
           .from('user_settings')
           .select('*')
-          .eq('user_id', userId)
+          .eq('user_id', uid)
           .maybeSingle();
-
         if (settingsError) throw settingsError;
 
         if (!userSettings) {
-          const { data: insertedSettings, error: insertError } = await supabase
+          const { data: created, error: insertError } = await supabase
             .from('user_settings')
-            .insert([{ user_id: userId, currency: '₹' }])
+            .insert([{ user_id: uid, currency: '₹' }])
             .select()
             .maybeSingle();
-
           if (insertError) throw insertError;
-          userSettings = insertedSettings;
+          userSettings = created;
         }
 
-
-        const [walletsRes, categoriesRes] = await Promise.all([
-          supabase.from('wallets').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
-          supabase.from('categories').select('*').eq('user_id', userId).order('created_at', { ascending: true })
+        const [accountsRes, categoriesRes] = await Promise.all([
+          supabase.from('wallets').select('*').eq('user_id', uid).order('created_at', { ascending: true }),
+          supabase.from('categories').select('*').eq('user_id', uid).order('created_at', { ascending: true })
         ]);
-
-        if (walletsRes.error) throw walletsRes.error;
+        if (accountsRes.error) throw accountsRes.error;
         if (categoriesRes.error) throw categoriesRes.error;
 
-        // Paginate transactions past Supabase's 500/1000 row page boundary
         let fetchedTx = [];
         for (let offset = 0; offset < TX_MAX_ROWS; offset += TX_PAGE_SIZE) {
           const txRes = await supabase
             .from('transactions')
             .select('*')
-            .eq('user_id', userId)
+            .eq('user_id', uid)
             .order('created_at', { ascending: false })
             .range(offset, offset + TX_PAGE_SIZE - 1);
-
           if (txRes.error) throw txRes.error;
           const batch = Array.isArray(txRes.data) ? txRes.data : [];
           fetchedTx = fetchedTx.concat(batch);
           if (batch.length < TX_PAGE_SIZE) break;
         }
 
-        let fetchedWallets = Array.isArray(walletsRes.data) ? walletsRes.data : [];
+        let fetchedAccounts = Array.isArray(accountsRes.data) ? accountsRes.data : [];
         let fetchedCategories = Array.isArray(categoriesRes.data) ? categoriesRes.data : [];
 
-        // Seed starter wallets & categories only once for brand-new accounts (never resurrect deleted categories)
-        const seededStorageKey = `${SEEDED_KEY_PREFIX}${userId}`;
+        // Initialize starter accounts and categories exactly once per new user.
+        const seededKey = `${SEEDED_KEY_PREFIX}${uid}`;
         const alreadySeeded = (() => {
-          try {
-            return localStorage.getItem(seededStorageKey) === '1';
-          } catch {
-            return false;
-          }
+          try { return localStorage.getItem(seededKey) === '1'; } catch { return false; }
         })();
 
         if (!mountedRef.current) return false;
-        if (!seedingRef.current) {
-
-          if (!alreadySeeded && fetchedWallets.length === 0 && fetchedTx.length === 0) {
-            const starterWallets = DEFAULT_WALLETS_TEMPLATE.map((w) => ({ ...w, user_id: userId }));
-            const { data: seededWallets, error } = await supabase.from('wallets').insert(starterWallets).select();
+        if (!seedingDoneRef.current) {
+          if (!alreadySeeded && fetchedAccounts.length === 0 && fetchedTx.length === 0) {
+            const { data: seededAccounts, error } = await supabase
+              .from('wallets')
+              .insert(DEFAULT_ACCOUNTS_TEMPLATE.map((item) => ({ ...item, user_id: uid })))
+              .select();
             if (error) throw error;
-            if (Array.isArray(seededWallets) && seededWallets.length > 0) {
-              fetchedWallets = seededWallets;
-            }
+            if (Array.isArray(seededAccounts) && seededAccounts.length > 0) fetchedAccounts = seededAccounts;
           }
 
           if (!alreadySeeded && fetchedCategories.length === 0 && fetchedTx.length === 0) {
-            const starterCats = DEFAULT_CATEGORIES_TEMPLATE.map((item) => ({ ...item, user_id: userId }));
-            const { data: seededCats, error } = await supabase.from('categories').insert(starterCats).select();
+            const { data: seededCats, error } = await supabase
+              .from('categories')
+              .insert(DEFAULT_CATEGORIES_TEMPLATE.map((item) => ({ ...item, user_id: uid })))
+              .select();
             if (error) throw error;
-            if (Array.isArray(seededCats) && seededCats.length > 0) {
-              fetchedCategories = seededCats;
-            }
+            if (Array.isArray(seededCats) && seededCats.length > 0) fetchedCategories = seededCats;
           }
 
-          if (fetchedWallets.length > 0 || fetchedCategories.length > 0 || fetchedTx.length > 0) {
-            seedingRef.current = true;
-            try {
-              localStorage.setItem(seededStorageKey, '1');
-            } catch {}
+          if (fetchedAccounts.length > 0 || fetchedCategories.length > 0 || fetchedTx.length > 0) {
+            seedingDoneRef.current = true;
+            try { localStorage.setItem(seededKey, '1'); } catch {}
           }
         }
 
-        const defaultFirstCatId = fetchedCategories[0]?.id;
-        const txUpdatesToSync = [];
+        const fallbackCategoryId = fetchedCategories[0]?.id;
+        const shortcutReconciliations = [];
 
         fetchedTx = fetchedTx.map((tx) => {
           const { cleanNote, tagCategoryName } = parseShortcutCategoryTag(tx.note);
-
           if (tagCategoryName) {
-            const matchedCat = findMatchingCategoryObj(tagCategoryName, fetchedCategories);
-            const nextCatId = matchedCat ? matchedCat.id : tx.category_id;
+            const matched = findMatchingCategoryObj(tagCategoryName, fetchedCategories);
+            const nextCatId = matched ? matched.id : tx.category_id;
             if (nextCatId !== tx.category_id || cleanNote !== tx.note) {
-              txUpdatesToSync.push({ id: tx.id, category_id: nextCatId, note: cleanNote });
+              shortcutReconciliations.push({ id: tx.id, category_id: nextCatId, note: cleanNote });
               return { ...tx, category_id: nextCatId, note: cleanNote };
             }
-          } else if (tx.source === 'shortcut' && tx.category_id === defaultFirstCatId && cleanNote) {
-            const noteCatMatch = findMatchingCategoryObj(cleanNote, fetchedCategories);
-            if (noteCatMatch && noteCatMatch.id !== defaultFirstCatId) {
-              const strippedNote =
-                cleanCategoryString(cleanNote) === cleanCategoryString(noteCatMatch.name) ? '' : cleanNote;
-              txUpdatesToSync.push({ id: tx.id, category_id: noteCatMatch.id, note: strippedNote });
-              return { ...tx, category_id: noteCatMatch.id, note: strippedNote };
+          } else if (tx.source === 'shortcut' && tx.category_id === fallbackCategoryId && cleanNote) {
+            const inferred = findMatchingCategoryObj(cleanNote, fetchedCategories);
+            if (inferred && inferred.id !== fallbackCategoryId) {
+              const strippedNote = cleanCategoryString(cleanNote) === cleanCategoryString(inferred.name) ? '' : cleanNote;
+              shortcutReconciliations.push({ id: tx.id, category_id: inferred.id, note: strippedNote });
+              return { ...tx, category_id: inferred.id, note: strippedNote };
             }
           }
-
           return tx;
         });
 
-        if (txUpdatesToSync.length > 0) {
+        if (shortcutReconciliations.length > 0) {
           Promise.all(
-            txUpdatesToSync.map((u) =>
-              supabase
-                .from('transactions')
-                .update({ category_id: u.category_id, note: u.note })
-                .eq('id', u.id)
+            shortcutReconciliations.map((u) =>
+              supabase.from('transactions').update({ category_id: u.category_id, note: u.note }).eq('id', u.id)
             )
           ).catch(() => {});
         }
 
-        if (!mountedRef.current || version !== dataVersionRef.current || mutationRef.current) return false;
+        if (!mountedRef.current || snapshotVersion !== dataVersionRef.current || mutationLockRef.current) return false;
         if (userSettings) {
           setSettings({ currency: userSettings.currency || '₹', shortcut_token: userSettings.shortcut_token || '' });
         }
-        const visible = withPendingEntries(fetchedWallets, fetchedTx, queueRef.current);
-        setWallets(visible.wallets);
+
+        const reconciled = withPendingEntries(fetchedAccounts, fetchedTx, queueRef.current);
+        setAccounts(reconciled.wallets);
         setCategories(fetchedCategories);
-        setTransactions(visible.transactions);
+        setTransactions(reconciled.transactions);
+        setSelectedAccountId((prev) =>
+          prev && fetchedAccounts.some((w) => w.id === prev) ? prev : fetchedAccounts[0]?.id || ''
+        );
+        setDestinationAccountId((prev) =>
+          prev && fetchedAccounts.some((w) => w.id === prev)
+            ? prev
+            : fetchedAccounts[1]?.id || fetchedAccounts[0]?.id || ''
+        );
 
-        setSelectedWalletId((prev) => {
-          if (prev && fetchedWallets.some((w) => w.id === prev)) return prev;
-          return fetchedWallets[0]?.id || '';
-        });
-
-        setToWalletId((prev) => {
-          if (prev && fetchedWallets.some((w) => w.id === prev)) return prev;
-          return fetchedWallets[1]?.id || fetchedWallets[0]?.id || '';
-        });
-
-        if (queueError) throw queueError;
+        if (queueSyncError) throw queueSyncError;
         return queueRef.current.length === 0;
-      } catch (err) {
-        setDbError(String(err?.message || 'Database connection error'));
+      } catch (error) {
+        setDbError(String(error?.message || 'Database connection failed'));
         return false;
       } finally {
-        syncRequestRef.current = false;
-        setIsSyncingBg(false);
+        syncInFlightRef.current = false;
+        setIsSyncing(false);
       }
     },
     [flushOfflineQueue]
   );
 
   useEffect(() => {
-    const handleOnline = () => {
+    const onOnline = () => {
       setIsOnline(true);
-      if (session?.user?.id) fetchUserData(session.user.id, { force: true });
+      if (userId) fetchWorkspaceData(userId, { force: true });
     };
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
-  }, [session?.user?.id, fetchUserData]);
-
+  }, [userId, fetchWorkspaceData]);
 
   useEffect(() => {
-    const uid = session?.user?.id;
-    if (!uid) return;
+    if (!userId) return;
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) {
-        fetchUserData(uid, { force: true });
-      }
+      if (!cancelled) fetchWorkspaceData(userId, { force: true });
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [session?.user?.id, fetchUserData]);
+    return () => { cancelled = true; };
+  }, [userId, fetchWorkspaceData]);
 
   useEffect(() => {
-    if (!session?.user?.id) return;
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        // Auto-advance entryDate if the calendar day rolled over while the PWA was backgrounded
-        const currentToday = getTodayDateString();
-        if (currentToday !== lastKnownTodayRef.current) {
-          const prevToday = lastKnownTodayRef.current;
-          lastKnownTodayRef.current = currentToday;
-          setEntryDate((prev) => (prev === prevToday ? currentToday : prev));
-        }
-        fetchUserData(session.user.id);
+    if (!userId) return;
+    const onResume = () => {
+      if (document.visibilityState !== 'visible') return;
+      const currentToday = getTodayDateString();
+      if (currentToday !== lastKnownDateRef.current) {
+        const previousToday = lastKnownDateRef.current;
+        lastKnownDateRef.current = currentToday;
+        setEntryDate((prev) => (prev === previousToday ? currentToday : prev));
       }
+      fetchWorkspaceData(userId);
     };
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
     return () => {
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
     };
-  }, [session?.user?.id, fetchUserData]);
+  }, [userId, fetchWorkspaceData]);
 
+  // Navigation Handlers
+  const expandDockBriefly = useCallback((durationMs = 280) => {
+    setIsDockExpanded(true);
+    clearTimeout(dockTimerRef.current);
+    dockTimerRef.current = setTimeout(() => {
+      if (!navPointerDownRef.current) setIsDockExpanded(false);
+    }, durationMs);
+  }, []);
+
+  const selectTab = (nextTabId) => {
+    if (nextTabId === activeTab) return;
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    expandDockBriefly(260);
+    playTabSwitch();
+    const prevIdx = NAV_TABS.findIndex((t) => t.id === activeTab);
+    const nextIdx = NAV_TABS.findIndex((t) => t.id === nextTabId);
+    setTabDirection(nextIdx >= prevIdx ? 'right' : 'left');
+    setActiveTab(nextTabId);
+  };
+
+  const resolveDockSlotIndex = useCallback((clientX) => {
+    if (!navBarRef.current) return 0;
+    const rect = navBarRef.current.getBoundingClientRect();
+    const slotWidth = (rect.width - 12) / 4;
+    return Math.max(0, Math.min(3, (clientX - rect.left - 6 - slotWidth / 2) / slotWidth));
+  }, []);
+
+  const onDockPointerDown = (event) => {
+    navPointerDownRef.current = true;
+    navScrubbingRef.current = false;
+    navStartXRef.current = event.clientX;
+    clearTimeout(dockTimerRef.current);
+    setIsDockExpanded(true);
+  };
+
+  const onDockPointerMove = (event) => {
+    if (!navPointerDownRef.current) return;
+    if (!navScrubbingRef.current && Math.abs(event.clientX - navStartXRef.current) > 10) {
+      navScrubbingRef.current = true;
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+    }
+    if (!navScrubbingRef.current) return;
+
+    const index = resolveDockSlotIndex(event.clientX);
+    setScrubProgress(index);
+    const nearest = Math.round(index);
+    const targetTab = NAV_TABS[nearest]?.id;
+    if (targetTab && targetTab !== activeTab) {
+      playTabSwitch();
+      const prevIdx = NAV_TABS.findIndex((t) => t.id === activeTab);
+      setTabDirection(nearest >= prevIdx ? 'right' : 'left');
+      setActiveTab(targetTab);
+    }
+  };
+
+  const onDockPointerEnd = (event) => {
+    if (!navPointerDownRef.current) return;
+    navPointerDownRef.current = false;
+    if (navScrubbingRef.current && event.type !== 'pointercancel') {
+      const targetTab = NAV_TABS[Math.round(resolveDockSlotIndex(event.clientX))]?.id;
+      if (targetTab) selectTab(targetTab);
+    }
+    navScrubbingRef.current = false;
+    setScrubProgress(null);
+    clearTimeout(dockTimerRef.current);
+    dockTimerRef.current = setTimeout(() => setIsDockExpanded(false), 220);
+  };
+
+  // Authentication Handlers
   const handleGoogleLogin = async (loginHintEmail = '') => {
     playQuickChip();
     setLoginError('');
     setIsLoggingIn(true);
-    const queryParams = {
-      access_type: 'offline',
-      ...(loginHintEmail ? { login_hint: loginHintEmail } : { prompt: 'select_account' })
-    };
-
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin, queryParams }
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: { access_type: 'offline', ...(loginHintEmail ? { login_hint: loginHintEmail } : { prompt: 'select_account' }) }
+        }
       });
       if (error) throw error;
     } catch {
       setIsLoggingIn(false);
       playError();
-      setLoginError('Google sign-in could not start. Try again when connected.');
+      setLoginError('Unable to initiate Google sign-in. Verify connectivity and retry.');
     }
   };
 
-  const handleRemoveSavedAccount = (emailToRemove, e) => {
-    e.stopPropagation();
+  const handleRemoveSavedProfile = (emailToRemove, event) => {
+    event.stopPropagation();
     playDelete();
-    setSavedAccounts((prev) => {
-      const next = prev.filter((a) => a.email.toLowerCase() !== emailToRemove.toLowerCase());
-      try {
-        localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
+    setSavedProfiles((prev) => {
+      const updated = prev.filter((item) => item.email.toLowerCase() !== emailToRemove.toLowerCase());
+      try { localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(updated)); } catch {}
+      return updated;
     });
   };
 
-  const handleLogout = async () => {
+  const handleSignOut = async () => {
     playDelete();
     const { error } = await supabase.auth.signOut();
-    if (error) showToast('Could not sign out. Try again when connected.');
+    if (error) showToast('Sign-out failed. Please retry when online.');
   };
 
+  // Transaction Entry Handlers
+  const pulseAmountDisplay = useCallback(() => {
+    setIsAmountAnimating(true);
+    clearTimeout(amountAnimTimerRef.current);
+    amountAnimTimerRef.current = setTimeout(() => setIsAmountAnimating(false), 120);
+  }, []);
+
   const handleDigitPress = (digit) => {
-    if (noteInputRef.current && document.activeElement === noteInputRef.current) {
-      noteInputRef.current.blur();
-    }
-    triggerAmountPulse();
+    if (noteInputRef.current && document.activeElement === noteInputRef.current) noteInputRef.current.blur();
+    pulseAmountDisplay();
 
     if (digit === 'CLEAR') {
       playKeyDelete();
@@ -907,7 +801,6 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
     }
 
     playKeyTap(digit);
-
     if (digit === '.') {
       setAmountStr((prev) => (prev.includes('.') ? prev : `${prev}.`));
       return;
@@ -921,472 +814,365 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
   };
 
   const handleQuickAddAmount = (delta) => {
-    if (noteInputRef.current && document.activeElement === noteInputRef.current) {
-      noteInputRef.current.blur();
-    }
+    if (noteInputRef.current && document.activeElement === noteInputRef.current) noteInputRef.current.blur();
     playQuickChip();
-    triggerAmountPulse();
-    setAmountStr((prev) => {
-      const current = parseFloat(prev) || 0;
-      const next = Math.max(0, roundMoney(current + delta));
-      return String(next);
-    });
+    pulseAmountDisplay();
+    setAmountStr((prev) => String(Math.max(0, roundMoney((parseFloat(prev) || 0) + delta))));
   };
 
-  const handleApplySmartPreset = useCallback(
+  const handleApplyPreset = useCallback(
     (preset) => {
       if (!preset) return;
       playQuickChip();
-      triggerAmountPulse();
+      pulseAmountDisplay();
       setAmountStr(String(preset.amount));
       setNote(preset.note || '');
-      if (preset.categoryId && categories.some((c) => c.id === preset.categoryId)) {
-        setSelectedCategoryId(preset.categoryId);
-      }
-      if (preset.walletId && wallets.some((w) => w.id === preset.walletId)) {
-        setSelectedWalletId(preset.walletId);
-      }
+      if (preset.categoryId && categories.some((c) => c.id === preset.categoryId)) setSelectedCategoryId(preset.categoryId);
+      if (preset.walletId && accounts.some((a) => a.id === preset.walletId)) setSelectedAccountId(preset.walletId);
     },
-    [categories, wallets, triggerAmountPulse]
+    [categories, accounts, pulseAmountDisplay]
   );
 
-  const handleSwapTransferWallets = () => {
-    if (!selectedWalletId || !effectiveToWalletId || selectedWalletId === effectiveToWalletId) return;
+  const handleSwapTransferAccounts = () => {
+    if (!selectedAccountId || !effectiveDestinationAccountId || selectedAccountId === effectiveDestinationAccountId) return;
     playQuickChip();
-    const prevFrom = selectedWalletId;
-    setSelectedWalletId(effectiveToWalletId);
-    setToWalletId(prevFrom);
+    const prevSource = selectedAccountId;
+    setSelectedAccountId(effectiveDestinationAccountId);
+    setDestinationAccountId(prevSource);
   };
 
-  const resetWalletModal = () => {
-    setEditingWalletId(null);
-    setNewWalletName('');
-    setNewWalletBalance('');
-    setNewWalletType('UPI / Wallet');
-    setNewWalletColor(WALLET_COLORS[0]);
-    setNewWalletIcon('💳');
-    setShowWalletModal(false);
-  };
-
-  const resetCategoryModal = () => {
-    setEditingCatId(null);
-    setNewCatName('');
-    setNewCatBudget('');
-    setNewCatType('expense');
-    setNewCatIcon('🍔');
-    setNewCatColor(CHART_COLORS[0]);
-    setShowCategoryModal(false);
-  };
-
-  const handleLogTransaction = async () => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-
+  const submitTransaction = async () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const numericAmount = roundMoney(parseFloat(amountStr));
     if (!numericAmount || numericAmount <= 0) {
       playError();
-      showToast('Pop in an amount above 0!');
+      showToast('Enter an amount greater than 0.');
       return;
     }
-    if (!selectedWalletId) {
+    if (!selectedAccountId) {
       playError();
-      showToast('Create an account first!');
-      resetWalletModal();
-      setShowWalletModal(true);
+      showToast('Create an account first.');
+      setAccountDraft({ mode: 'create' });
       return;
     }
-    if (entryType === 'transfer' && (!effectiveToWalletId || effectiveToWalletId === selectedWalletId)) {
+    if (entryType === 'transfer' && (!effectiveDestinationAccountId || effectiveDestinationAccountId === selectedAccountId)) {
       playError();
-      showToast('Pick two different accounts!');
+      showToast('Select two distinct accounts.');
       return;
     }
 
-    const cleanNote = note.trim();
-    const currentType = entryType;
-    const fromId = selectedWalletId;
-    const destId = currentType === 'transfer' ? effectiveToWalletId : null;
-    const catId = currentType === 'transfer' ? null : effectiveSelectedCategoryId || null;
-
-    const createdAtIso = buildIsoForLocalDate(entryDate);
     const id = newEntryId();
     const tempId = `temp-${id}`;
     const insertPayload = {
       id,
-      user_id: session.user.id,
-      wallet_id: fromId,
-      to_wallet_id: destId,
-      category_id: catId,
-      type: currentType,
+      user_id: userId,
+      wallet_id: selectedAccountId,
+      to_wallet_id: entryType === 'transfer' ? effectiveDestinationAccountId : null,
+      category_id: entryType === 'transfer' ? null : effectiveSelectedCategoryId || null,
+      type: entryType,
       amount: numericAmount,
-      note: cleanNote,
+      note: note.trim(),
       source: 'app',
-      created_at: createdAtIso
+      created_at: buildIsoTimestampForDate(entryDate)
     };
 
-    const entry = { tempId, action: 'insert_tx', payload: insertPayload };
     try {
-      updateQueue((items) => [...items, entry]);
+      mutateOfflineQueue((items) => [...items, { tempId, action: 'insert_tx', payload: insertPayload }]);
     } catch {
-      showToast('Device storage is full or unavailable. Your entry is still on the keypad.');
+      showToast('Device storage is unavailable. Transaction remains on the keypad.');
       return;
     }
-    dataVersionRef.current++;
-    const optimisticTx = { ...insertPayload, id: tempId, pendingSync: true };
-    setTransactions((prev) =>
-      [optimisticTx, ...prev].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    );
-    setWallets((prev) => applyChanges(prev, new Map(walletChanges(insertPayload))));
 
-    const loggedOnDifferentDay = entryDate && entryDate !== getTodayDateString();
+    dataVersionRef.current++;
+    setTransactions((prev) =>
+      [{ ...insertPayload, id: tempId, pendingSync: true }, ...prev].sort(
+        (a, b) => new Date(b.created_at) - new Date(a.created_at)
+      )
+    );
+    setAccounts((prev) => applyChanges(prev, new Map(walletChanges(insertPayload))));
+
+    const backdated = entryDate && entryDate !== getTodayDateString();
     setAmountStr('0');
     setNote('');
     setEntryDate(getTodayDateString());
-    playSuccess(currentType);
+    playSuccess(entryType);
 
     if (!navigator.onLine) {
-      showToast('Saved offline · Will sync when back!');
+      showToast('Saved offline · Queued for sync');
       return;
     }
 
-    const actionPrefix = currentType === 'income' ? '+' : currentType === 'expense' ? '-' : '⇄ ';
-    const daySuffix = loggedOnDifferentDay ? ` (${formatDayGroupLabel(createdAtIso)})` : '';
-    showToast(
-      `${actionPrefix}${settings?.currency || '₹'}${numericAmount.toLocaleString('en-IN')} logged${daySuffix}!`
-    );
+    const prefix = entryType === 'income' ? '+' : entryType === 'expense' ? '-' : '⇄ ';
+    const dayTag = backdated ? ` (${formatDayGroupLabel(insertPayload.created_at)})` : '';
+    showToast(`${prefix}${settings?.currency || '₹'}${numericAmount.toLocaleString('en-IN')} logged${dayTag}`);
 
     try {
       await flushOfflineQueue();
     } catch {
-      if (queueRef.current.some((item) => item.tempId === tempId)) showToast('Saved on this device. Tap the pending count to retry sync.');
+      if (queueRef.current.some((item) => item.tempId === tempId)) {
+        showToast('Saved locally. Tap Pending to retry synchronization.');
+      }
     }
   };
 
-  const getEditableDraft = (id) => {
-    const draft = readQueue().find((item) => item?.payload?.user_id === userId && item.tempId === id);
-    if (!draft || activeEntryRef.current === id || draft.balancesBefore) {
-      throw new Error('This entry is syncing. Try again after sync finishes.');
+  const assertEditableDraft = (tempId) => {
+    const draft = readOfflineQueue().find((item) => item?.payload?.user_id === userId && item.tempId === tempId);
+    if (!draft || activeSyncItemRef.current === tempId || draft.balancesBefore) {
+      throw new Error('Transaction is currently syncing. Retry once complete.');
     }
     return draft;
   };
 
-  const handleDeleteTransaction = async (id) => {
-    const tx = transactions.find((t) => t.id === id);
-    if (!tx) return;
-    const deltas = new Map(walletChanges(tx).map(([key, value]) => [key, -value]));
-    const draft = String(id).startsWith('temp-') ? getEditableDraft(id) : null;
-    let balancesUpdated = true;
+  const deleteTransaction = async (id) => {
+    const target = transactions.find((tx) => tx.id === id);
+    if (!target) return;
+    const reversalDeltas = new Map(walletChanges(target).map(([k, v]) => [k, -v]));
+    const draft = String(id).startsWith('temp-') ? assertEditableDraft(id) : null;
+
+    let balancesSynced = true;
     if (draft) {
-      updateQueue((items) => items.filter((item) => item.tempId !== id));
+      mutateOfflineQueue((items) => items.filter((item) => item.tempId !== id));
     } else {
-      balancesUpdated = await writeTransactionChange(supabase, deltas,
-        () => supabase.from('transactions').delete().eq('id', id));
+      balancesSynced = await writeTransactionChange(supabase, reversalDeltas, () =>
+        supabase.from('transactions').delete().eq('id', id)
+      );
     }
-    setTransactions((prev) => prev.filter((t) => t.id !== id));
-    setWallets((prev) => applyChanges(prev, deltas));
-    setEditingTx(null);
+
+    setTransactions((prev) => prev.filter((tx) => tx.id !== id));
+    setAccounts((prev) => applyChanges(prev, reversalDeltas));
+    setEditingTransaction(null);
     playDelete();
-    if (!balancesUpdated) {
-      setDbError('Entry removed. Some account balances could not be updated.');
+
+    if (!balancesSynced) {
+      setDbError('Transaction deleted, but account balances could not be updated.');
       return;
     }
-    showToast('Entry popped!', async () => {
-      const { pendingSync: _pendingSync, id: _oldId, ...fields } = tx;
+
+    showToast('Transaction deleted', async () => {
+      const { pendingSync: _pending, id: _oldId, ...fields } = target;
       const payload = { ...fields, id: draft?.payload?.id || newEntryId() };
       const tempId = draft?.tempId || `temp-${payload.id}`;
       try {
-        updateQueue((items) => [...items, { action: 'insert_tx', tempId, payload }]);
+        mutateOfflineQueue((items) => [...items, { action: 'insert_tx', tempId, payload }]);
       } catch {
-        showToast('Could not restore the entry. Device storage is unavailable.');
+        showToast('Unable to restore transaction: device storage unavailable.');
         return;
       }
+
       dataVersionRef.current++;
       setTransactions((prev) =>
-        [{ ...payload, id: tempId, pendingSync: true }, ...prev].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        [{ ...payload, id: tempId, pendingSync: true }, ...prev].sort(
+          (a, b) => new Date(b.created_at) - new Date(a.created_at)
+        )
       );
-      setWallets((prev) => applyChanges(prev, new Map(walletChanges(payload))));
+      setAccounts((prev) => applyChanges(prev, new Map(walletChanges(payload))));
       playUndo();
-      showToast(navigator.onLine ? 'Entry restored!' : 'Entry restored offline!');
+      showToast(navigator.onLine ? 'Transaction restored' : 'Transaction restored offline');
       try {
         await flushOfflineQueue();
       } catch {
-        showToast('Entry restored on this device. Sync is pending.');
+        showToast('Transaction restored locally. Sync pending.');
       }
     });
   };
 
-  const openEditTransaction = (tx) => {
+  const openEditTransactionModal = (tx) => {
     if (queueRef.current.some((item) => item.payload.id === tx.id)) {
-      showToast('This entry is syncing. Try again after sync finishes.');
+      showToast('Transaction is currently syncing. Retry once complete.');
       return;
     }
     if (String(tx.id).startsWith('temp-')) {
-      try {
-        getEditableDraft(tx.id);
-      } catch (error) {
-        showToast(error.message);
-        return;
-      }
+      try { assertEditableDraft(tx.id); } catch (error) { showToast(error.message); return; }
     }
     playModalOpen();
-    const { cleanNote, tagCategoryName } = parseShortcutCategoryTag(tx.note);
-    const resolvedCat =
-      (tagCategoryName && findMatchingCategoryObj(tagCategoryName, categories)) ||
-      categories.find((c) => c.id === tx.category_id);
-
-    const txDateObj = tx.created_at ? new Date(tx.created_at) : new Date();
-    const txDateStr = !isNaN(txDateObj.getTime())
-      ? localDateString(txDateObj)
-      : getTodayDateString();
-
-    setEditingTx(tx);
-    setEditTxAmount(String(tx.amount ?? ''));
-    setEditTxDate(txDateStr);
-    setEditTxNote(cleanNote || '');
-    setEditTxWalletId(tx.wallet_id || wallets[0]?.id || '');
-    setEditTxToWalletId(tx.to_wallet_id || wallets[1]?.id || '');
-    setEditTxCategoryId(resolvedCat?.id || tx.category_id || '');
+    setPendingDeleteId(null);
+    setEditingTransaction(tx);
   };
 
-  const handleSaveEditedTransaction = async () => {
-    if (!editingTx) return;
-    const newAmt = roundMoney(parseFloat(editTxAmount));
-    if (!newAmt || newAmt <= 0) {
+  const saveEditedTransaction = async (originalTx, draft) => {
+    const newAmount = roundMoney(parseFloat(draft.amount));
+    if (!newAmount || newAmount <= 0) {
       playError();
-      showToast('Enter a valid amount');
+      showToast('Enter a valid amount greater than 0.');
       return;
     }
 
-    const oldTx = editingTx;
-    const cleanNote = editTxNote.trim();
-    const nextWalletId = editTxWalletId || oldTx.wallet_id;
-    const nextToWalletId = oldTx.type === 'transfer' ? editTxToWalletId : null;
-    const nextCategoryId = oldTx.type === 'transfer' ? null : editTxCategoryId || null;
+    const nextAccountId = draft.walletId || originalTx.wallet_id;
+    const nextDestId = originalTx.type === 'transfer' ? draft.toWalletId : null;
+    if (originalTx.type === 'transfer' && (!nextDestId || nextAccountId === nextDestId)) {
+      playError();
+      showToast('Select two distinct accounts.');
+      return;
+    }
 
-    const oldDateObj = oldTx.created_at ? new Date(oldTx.created_at) : new Date();
-    const oldDateStr = !isNaN(oldDateObj.getTime()) ? localDateString(oldDateObj) : '';
+    const origDate = originalTx.created_at ? new Date(originalTx.created_at) : new Date();
+    const origDateStr = !isNaN(origDate.getTime()) ? formatLocalDate(origDate) : '';
     const nextCreatedAt =
-      editTxDate && editTxDate !== oldDateStr
-        ? buildIsoForLocalDate(editTxDate, oldTx.created_at)
-        : oldTx.created_at;
+      draft.date && draft.date !== origDateStr
+        ? buildIsoTimestampForDate(draft.date, originalTx.created_at)
+        : originalTx.created_at;
 
-    if (oldTx.type === 'transfer' && (!nextToWalletId || nextWalletId === nextToWalletId)) {
-      playError();
-      showToast('Pick two different accounts');
-      return;
-    }
-
-    const fields = {
-      amount: newAmt, note: cleanNote, wallet_id: nextWalletId, to_wallet_id: nextToWalletId,
-      category_id: nextCategoryId, created_at: nextCreatedAt
+    const updatedFields = {
+      amount: newAmount,
+      note: draft.note.trim(),
+      wallet_id: nextAccountId,
+      to_wallet_id: nextDestId,
+      category_id: originalTx.type === 'transfer' ? null : draft.categoryId || null,
+      created_at: nextCreatedAt
     };
-    const next = { ...oldTx, ...fields };
-    const deltas = new Map(walletChanges(oldTx).map(([id, n]) => [id, -n]));
-    for (const [id, n] of walletChanges(next)) {
-      deltas.set(id, roundMoney((deltas.get(id) || 0) + n));
+
+    const nextTx = { ...originalTx, ...updatedFields };
+    const balanceDeltas = new Map(walletChanges(originalTx).map(([id, amount]) => [id, -amount]));
+    for (const [id, amount] of walletChanges(nextTx)) {
+      balanceDeltas.set(id, roundMoney((balanceDeltas.get(id) || 0) + amount));
     }
 
-    let balancesUpdated = true;
-    if (String(oldTx.id).startsWith('temp-')) {
-      getEditableDraft(oldTx.id);
-      updateQueue((items) => items.map((item) => item.tempId === oldTx.id
-        ? { ...item, payload: { ...item.payload, ...fields } }
-        : item));
+    let balancesSynced = true;
+    if (String(originalTx.id).startsWith('temp-')) {
+      assertEditableDraft(originalTx.id);
+      mutateOfflineQueue((items) =>
+        items.map((item) => (item.tempId === originalTx.id ? { ...item, payload: { ...item.payload, ...updatedFields } } : item))
+      );
     } else {
-      balancesUpdated = await writeTransactionChange(supabase, deltas,
-        () => supabase.from('transactions').update(fields).eq('id', oldTx.id));
+      balancesSynced = await writeTransactionChange(supabase, balanceDeltas, () =>
+        supabase.from('transactions').update(updatedFields).eq('id', originalTx.id)
+      );
     }
-    setWallets((prev) => applyChanges(prev, deltas));
-    setTransactions((prev) => prev.map((tx) => tx.id === oldTx.id ? next : tx)
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
-    setEditingTx(null);
-    if (!balancesUpdated) {
-      setDbError('Entry saved. Some account balances could not be updated.');
+
+    setAccounts((prev) => applyChanges(prev, balanceDeltas));
+    setTransactions((prev) =>
+      prev.map((tx) => (tx.id === originalTx.id ? nextTx : tx)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    );
+    setEditingTransaction(null);
+
+    if (!balancesSynced) {
+      setDbError('Transaction updated, but account balances could not be updated.');
       return;
     }
     playSuccess('save');
-    showToast('Transaction updated!');
+    showToast('Transaction updated');
   };
 
-  const openEditWallet = (wallet) => {
-    playModalOpen();
-    setEditingWalletId(wallet.id);
-    setNewWalletName(wallet.name || '');
-    setNewWalletType(wallet.type || 'UPI / Wallet');
-    originalWalletBalanceRef.current = Number(wallet.balance || 0);
-    setNewWalletBalance(String(wallet.balance ?? 0));
-    setNewWalletColor(wallet.color || WALLET_COLORS[0]);
-    setNewWalletIcon(wallet.icon || '💳');
-    setShowWalletModal(true);
-  };
-
-  const handleSaveWallet = async () => {
-    if (!newWalletName.trim()) return;
-
-    const fields = {
-      name: newWalletName.trim(), type: newWalletType,
-      color: newWalletColor, icon: newWalletIcon || '💳'
-    };
-    const balance = roundMoney(parseFloat(newWalletBalance) || 0);
-    // A rename or color change must not overwrite activity posted since the form opened.
-    if (!editingWalletId || balance !== originalWalletBalanceRef.current) fields.balance = balance;
-    const query = editingWalletId
-      ? supabase.from('wallets').update(fields).eq('id', editingWalletId)
+  // Account & Category Mutations
+  const saveAccount = async (fields, accountId) => {
+    const query = accountId
+      ? supabase.from('wallets').update(fields).eq('id', accountId)
       : supabase.from('wallets').insert({ ...fields, user_id: userId });
     const { data: saved, error } = await query.select().single();
     if (error) throw error;
-    setWallets((prev) => editingWalletId
-      ? prev.map((wallet) => wallet.id === saved.id ? { ...wallet, ...fields } : wallet)
-      : [...prev, saved]);
-    setSelectedWalletId((prev) => prev || saved.id);
-    resetWalletModal();
+
+    setAccounts((prev) =>
+      accountId ? prev.map((item) => (item.id === saved.id ? { ...item, ...fields } : item)) : [...prev, saved]
+    );
+    setSelectedAccountId((prev) => prev || saved.id);
+    setAccountDraft(null);
     playSuccess('save');
-    showToast(editingWalletId ? 'Account updated!' : 'Account created!');
+    showToast(accountId ? 'Account updated' : 'Account created');
   };
 
-  const handleDeleteWallet = async (id) => {
-    if (confirmDeleteId !== id) {
-      playQuickChip();
-      setConfirmDeleteId(id);
-      setTimeout(() => setConfirmDeleteId((prev) => (prev === id ? null : prev)), 3000);
-      return;
-    }
+  const deleteAccount = async (id) => {
     if (queueRef.current.some(({ payload }) => payload.wallet_id === id || payload.to_wallet_id === id)) {
-      throw new Error('Sync or remove the pending entries for this account first.');
+      throw new Error('Sync or delete pending transactions on this account first.');
     }
     const { error } = await supabase.from('wallets').delete().eq('id', id).select('id').single();
     if (error) throw error;
     playDelete();
-    setConfirmDeleteId(null);
 
-    const remainingWallets = wallets.filter((w) => w.id !== id);
-    setWallets(remainingWallets);
-    setTransactions((prev) => prev.filter((t) => t.wallet_id !== id)
-      .map((t) => t.to_wallet_id === id ? { ...t, to_wallet_id: null } : t));
+    const remaining = accounts.filter((a) => a.id !== id);
+    setAccounts(remaining);
+    setTransactions((prev) =>
+      prev.filter((tx) => tx.wallet_id !== id).map((tx) => (tx.to_wallet_id === id ? { ...tx, to_wallet_id: null } : tx))
+    );
 
-    if (selectedWalletId === id) {
-      setSelectedWalletId(remainingWallets[0]?.id || '');
+    if (selectedAccountId === id) setSelectedAccountId(remaining[0]?.id || '');
+    if (destinationAccountId === id) {
+      setDestinationAccountId((remaining.find((a) => a.id !== selectedAccountId) || remaining[0])?.id || '');
     }
-    if (toWalletId === id) {
-      const nextFallback = remainingWallets.find((w) => w.id !== selectedWalletId) || remainingWallets[0];
-      setToWalletId(nextFallback?.id || '');
-    }
-    if (activityWalletFilter === id) setActivityWalletFilter('all');
-    if (editingWalletId === id) resetWalletModal();
-
-    showToast('Account removed');
+    if (activityAccountFilter === id) setActivityAccountFilter('all');
+    if (accountDraft?.wallet?.id === id) setAccountDraft(null);
+    showToast('Account deleted');
   };
 
-  const openEditCategory = (cat) => {
-    playModalOpen();
-    setEditingCatId(cat.id);
-    setNewCatName(cat.name || '');
-    setNewCatType(cat.type || 'expense');
-    setNewCatIcon(cat.icon || '🍔');
-    setNewCatColor(getCategoryAccentColor(cat));
-    setNewCatBudget(cat.monthly_budget ? String(cat.monthly_budget) : '');
-    setShowCategoryModal(true);
-  };
-
-  const handleSaveCategory = async () => {
-    if (!newCatName.trim()) return;
-
-    const fields = {
-      name: newCatName.trim(),
-      type: newCatType,
-      icon: newCatIcon || '🍔',
-      color: newCatColor || CHART_COLORS[0],
-      monthly_budget: Number(newCatBudget) > 0 ? roundMoney(newCatBudget) : null
-    };
-    const query = editingCatId
-      ? supabase.from('categories').update(fields).eq('id', editingCatId)
+  const saveCategory = async (fields, categoryId) => {
+    const query = categoryId
+      ? supabase.from('categories').update(fields).eq('id', categoryId)
       : supabase.from('categories').insert({ ...fields, user_id: userId });
     const { data: saved, error } = await query.select().single();
     if (error) throw error;
-    setCategories((prev) => editingCatId
-      ? prev.map((cat) => cat.id === saved.id ? saved : cat)
-      : [...prev, saved]);
-    resetCategoryModal();
+
+    setCategories((prev) => (categoryId ? prev.map((item) => (item.id === saved.id ? saved : item)) : [...prev, saved]));
+    setCategoryDraft(null);
     playSuccess('save');
-    showToast(editingCatId ? 'Category updated!' : 'Category created!');
+    showToast(categoryId ? 'Category updated' : 'Category created');
   };
 
-  const handleDeleteCategory = async (id) => {
-    if (confirmDeleteId !== id) {
-      playQuickChip();
-      setConfirmDeleteId(id);
-      setTimeout(() => setConfirmDeleteId((prev) => (prev === id ? null : prev)), 3000);
-      return;
-    }
+  const deleteCategory = async (id) => {
     if (queueRef.current.some(({ payload }) => payload.category_id === id)) {
-      throw new Error('Sync or edit the pending entries in this category first.');
+      throw new Error('Sync or update pending transactions in this category first.');
     }
     const { error } = await supabase.from('categories').delete().eq('id', id).select('id').single();
     if (error) throw error;
     playDelete();
-    setConfirmDeleteId(null);
 
-    const remainingCats = categories.filter((c) => c.id !== id);
-    setCategories(remainingCats);
-    if (editingCatId === id) resetCategoryModal();
-
+    setCategories((prev) => prev.filter((c) => c.id !== id));
+    setTransactions((prev) => prev.map((tx) => (tx.category_id === id ? { ...tx, category_id: null } : tx)));
+    if (categoryDraft?.category?.id === id) setCategoryDraft(null);
     showToast('Category deleted');
-    setTransactions((prev) => prev.map((tx) => tx.category_id === id ? { ...tx, category_id: null } : tx));
   };
 
-  const handleRegenerateToken = async () => {
-    const randomHex = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-      .map((b) => b.toString(16).padStart(2, '0'))
+  const regenerateShortcutToken = async () => {
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
       .join('');
-
-    const { error } = await supabase.from('user_settings').update({ shortcut_token: randomHex })
-      .eq('user_id', userId).select('user_id').single();
+    const { error } = await supabase
+      .from('user_settings')
+      .update({ shortcut_token: token })
+      .eq('user_id', userId)
+      .select('user_id')
+      .single();
     if (error) throw error;
-    setSettings((prev) => ({ ...prev, shortcut_token: randomHex }));
+    setSettings((prev) => ({ ...prev, shortcut_token: token }));
     playSuccess('save');
-    showToast('Token refreshed!');
+    showToast('Security token rotated');
   };
 
-  const copyToClipboard = async (text, label) => {
+  const copyToClipboard = async (text, fieldKey) => {
     try {
       await navigator.clipboard.writeText(text || '');
       playCopy();
-      setCopiedField(label);
-      showToast('Copied to clipboard!');
+      setCopiedField(fieldKey);
+      showToast('Copied to clipboard');
       setTimeout(() => setCopiedField(''), 2000);
     } catch {
       playError();
-      showToast('Could not copy · Please copy manually');
+      showToast('Clipboard access blocked. Copy manually.');
     }
   };
 
-  const personalApiUrl = settings?.shortcut_token
+  const shortcutEndpointUrl = settings?.shortcut_token
     ? `${window.location.origin}/api/shortcut?token=${encodeURIComponent(settings.shortcut_token)}`
     : '';
 
-  const handleOneTapShortcut = async () => {
+  const installAppleShortcut = async () => {
     try {
-      await navigator.clipboard.writeText(personalApiUrl);
+      await navigator.clipboard.writeText(shortcutEndpointUrl);
       playCopy();
-      showToast('Personal URL copied · Opening Shortcuts');
+      showToast('Endpoint copied · Opening Shortcuts');
     } catch {
       showToast('Opening Shortcuts · Copy URL above if needed');
     }
-    setTimeout(() => {
-      window.location.href = SHARED_ICLOUD_SHORTCUT_URL;
-    }, 450);
+    setTimeout(() => { window.location.href = SHARED_ICLOUD_SHORTCUT_URL; }, 450);
   };
 
-  const totalNetWorth = useMemo(
-    () => roundMoney(wallets.reduce((acc, w) => acc + (Number(w?.balance) || 0), 0)),
-    [wallets]
+  // Derived Ledger Projections
+  const totalBalance = useMemo(
+    () => roundMoney(accounts.reduce((sum, account) => sum + (Number(account?.balance) || 0), 0)),
+    [accounts]
   );
-
-  const selectedWalletObj = useMemo(
-    () => walletById.get(selectedWalletId) || wallets[0] || null,
-    [walletById, wallets, selectedWalletId]
+  const selectedAccount = useMemo(
+    () => accountById.get(selectedAccountId) || accounts[0] || null,
+    [accountById, accounts, selectedAccountId]
   );
-
   const filteredCategories = useMemo(
     () => categories.filter((c) => c?.type === (entryType === 'income' ? 'income' : 'expense')),
     [categories, entryType]
@@ -1396,161 +1182,117 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
     (tx) => {
       const { cleanNote, tagCategoryName } = parseShortcutCategoryTag(tx?.note);
       if (tagCategoryName) {
-        const byTag = findMatchingCategoryObj(tagCategoryName, categories);
-        if (byTag) return { category: byTag, cleanNote };
+        const matched = findMatchingCategoryObj(tagCategoryName, categories);
+        if (matched) return { category: matched, cleanNote };
       }
-      const byId = categories.find((item) => item.id === tx?.category_id) || null;
-      return { category: byId, cleanNote };
+      return { category: categories.find((item) => item.id === tx?.category_id) || null, cleanNote };
     },
     [categories]
   );
 
-  // Smart Repeat Presets derived from frequent/recent entries matching current entryType
-  const smartRepeatPresets = useMemo(() => {
+  const recurringPresets = useMemo(() => {
     if (entryType === 'transfer') return [];
-    const counts = new Map();
-
+    const frequencyMap = new Map();
     transactions.slice(0, 120).forEach((tx, index) => {
       if (tx.type !== entryType) return;
-      const amt = Number(tx.amount) || 0;
-      if (amt <= 0) return;
-      const { category: c, cleanNote } = resolveTxCategory(tx);
-      const label = cleanNote || c?.name || '';
+      const amount = Number(tx.amount) || 0;
+      if (amount <= 0) return;
+      const { category, cleanNote } = resolveTxCategory(tx);
+      const label = cleanNote || category?.name || '';
       if (!label) return;
 
-      const key = `${c?.id || 'none'}|${label.toLowerCase()}|${amt}`;
-      const existing = counts.get(key);
-      const recencyBoost = Math.max(0, 1 - index / 120);
+      const key = `${category?.id || 'none'}|${label.toLowerCase()}|${amount}`;
+      const recencyWeight = Math.max(0, 1 - index / 120);
+      const existing = frequencyMap.get(key);
       if (existing) {
-        existing.count += 1;
-        existing.score += 1.4 + recencyBoost;
+        existing.score += 1.4 + recencyWeight;
       } else {
-        counts.set(key, {
+        frequencyMap.set(key, {
           key,
           label,
           note: cleanNote || '',
-          amount: amt,
-          icon: c?.icon || (entryType === 'income' ? '💰' : '💸'),
-          categoryId: c?.id || tx.category_id || '',
+          amount,
+          icon: category?.icon || (entryType === 'income' ? '💰' : '💸'),
+          categoryId: category?.id || tx.category_id || '',
           walletId: tx.wallet_id || '',
-          count: 1,
-          score: 1 + recencyBoost
+          score: 1 + recencyWeight
         });
       }
     });
-
-    return Array.from(counts.values())
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 4);
+    return Array.from(frequencyMap.values()).sort((a, b) => b.score - a.score).slice(0, 4);
   }, [transactions, entryType, resolveTxCategory]);
 
   const matchingTransactions = useMemo(() => {
-    const q = activitySearch.trim().toLowerCase();
-    return transactions
-      .filter((tx) => {
-        if (
-          activityWalletFilter !== 'all' &&
-          tx.wallet_id !== activityWalletFilter &&
-          tx.to_wallet_id !== activityWalletFilter
-        ) {
-          return false;
-        }
-        if (activityTypeFilter !== 'all' && tx.type !== activityTypeFilter) return false;
-        if (!q) return true;
-        const w = walletById.get(tx.wallet_id);
-        const toW = walletById.get(tx.to_wallet_id);
-        const { category: c, cleanNote } = resolveTxCategory(tx);
-        const haystack = [cleanNote, w?.name, toW?.name, c?.name, String(tx.amount || '')]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        return haystack.includes(q);
-      });
-  }, [transactions, activityWalletFilter, activityTypeFilter, activitySearch, walletById, resolveTxCategory]);
+    const query = activitySearch.trim().toLowerCase();
+    return transactions.filter((tx) => {
+      if (
+        activityAccountFilter !== 'all' &&
+        tx.wallet_id !== activityAccountFilter &&
+        tx.to_wallet_id !== activityAccountFilter
+      ) {
+        return false;
+      }
+      if (activityTypeFilter !== 'all' && tx.type !== activityTypeFilter) return false;
+      if (!query) return true;
+      const source = accountById.get(tx.wallet_id);
+      const dest = accountById.get(tx.to_wallet_id);
+      const { category, cleanNote } = resolveTxCategory(tx);
+      return [cleanNote, source?.name, dest?.name, category?.name, String(tx.amount || '')]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(query);
+    });
+  }, [transactions, activityAccountFilter, activityTypeFilter, activitySearch, accountById, resolveTxCategory]);
 
   const groupedTransactions = useMemo(() => {
     const groups = [];
-    const groupMap = new Map();
-
+    const byLabel = new Map();
     matchingTransactions.slice(0, activityLimit).forEach((tx) => {
       const label = formatDayGroupLabel(tx.created_at);
-      if (!groupMap.has(label)) {
-        const newGroup = { label, items: [], netSpend: 0 };
-        groupMap.set(label, newGroup);
-        groups.push(newGroup);
+      if (!byLabel.has(label)) {
+        const entry = { label, items: [], netSpend: 0 };
+        byLabel.set(label, entry);
+        groups.push(entry);
       }
-      const group = groupMap.get(label);
-      group.items.push(tx);
+      const target = byLabel.get(label);
+      target.items.push(tx);
       const amt = Number(tx.amount) || 0;
-      if (tx.type === 'expense') group.netSpend = roundMoney(group.netSpend - amt);
-      else if (tx.type === 'income') group.netSpend = roundMoney(group.netSpend + amt);
+      if (tx.type === 'expense') target.netSpend = roundMoney(target.netSpend - amt);
+      else if (tx.type === 'income') target.netSpend = roundMoney(target.netSpend + amt);
     });
-
     return groups;
   }, [matchingTransactions, activityLimit]);
 
   const analyticsData = useMemo(
-    () =>
-      computeAnalytics({
-        transactions,
-        categories,
-        wallets,
-        analyticsRange,
-        customStartDate,
-        customEndDate,
-        resolveTxCategory
-      }),
-    [
-      transactions,
-      categories,
-      wallets,
-      analyticsRange,
-      customStartDate,
-      customEndDate,
-      resolveTxCategory
-    ]
+    () => computeAnalytics({ transactions, categories, wallets: accounts, analyticsRange, customStartDate, customEndDate, resolveTxCategory }),
+    [transactions, categories, accounts, analyticsRange, customStartDate, customEndDate, resolveTxCategory]
   );
 
-  const handleExportCsv = useCallback(() => {
-    const sourceRows = analyticsData.filteredTx;
-    if (sourceRows.length === 0) {
+  const exportCsv = useCallback(() => {
+    const rows = analyticsData.filteredTx;
+    if (rows.length === 0) {
       playError();
-      showToast('No entries in this date range');
+      showToast('No transactions in the selected period.');
       return;
     }
 
-    const headers = [
-      'Date',
-      'Time',
-      'Type',
-      'Category',
-      'Account',
-      'To Account',
-      'Amount',
-      'Currency',
-      'Note',
-      'Source'
-    ];
-    const csvLines = [headers.map(escapeCsvCell).join(',')];
+    const headers = ['Date', 'Time', 'Type', 'Category', 'Account', 'To Account', 'Amount', 'Currency', 'Note', 'Source'];
+    const lines = [headers.map(escapeCsvCell).join(',')];
 
-    sourceRows.forEach((tx) => {
+    rows.forEach((tx) => {
       const d = tx.created_at ? new Date(tx.created_at) : new Date();
-      const dateStr = !isNaN(d.getTime()) ? localDateString(d) : '';
-      const timeStr = !isNaN(d.getTime())
-        ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })
-        : '';
-      const w = walletById.get(tx.wallet_id);
-      const toW = walletById.get(tx.to_wallet_id);
-      const { category: c, cleanNote } = resolveTxCategory(tx);
-
-      csvLines.push(
+      const source = accountById.get(tx.wallet_id);
+      const dest = accountById.get(tx.to_wallet_id);
+      const { category, cleanNote } = resolveTxCategory(tx);
+      lines.push(
         [
-          dateStr,
-          timeStr,
+          !isNaN(d.getTime()) ? formatLocalDate(d) : '',
+          !isNaN(d.getTime()) ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '',
           tx.type || 'expense',
-          tx.type === 'transfer' ? 'Transfer' : c?.name || 'Uncategorized',
-          w?.name || '',
-          toW?.name || '',
+          tx.type === 'transfer' ? 'Transfer' : category?.name || 'Uncategorized',
+          source?.name || '',
+          dest?.name || '',
           Number(tx.amount || 0).toFixed(2),
           settings?.currency || '₹',
           cleanNote || '',
@@ -1561,39 +1303,31 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
       );
     });
 
-    const csvString = '\uFEFF' + csvLines.join('\n');
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const now = new Date();
-    const monthTag = now.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(/\s+/g, '-');
-    const fileName = `TAPX-${analyticsRange === 'month' ? monthTag : analyticsRange.toUpperCase()}-Ledger.csv`;
-
+    const url = URL.createObjectURL(new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' }));
+    const monthTag = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(/\s+/g, '-');
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', fileName);
+    link.setAttribute('download', `TAPX-${analyticsRange === 'month' ? monthTag : analyticsRange.toUpperCase()}-Ledger.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 1500);
 
     playCopy();
-    showToast(`Exported ${sourceRows.length} entries to CSV!`);
-  }, [analyticsData.filteredTx, walletById, resolveTxCategory, settings?.currency, analyticsRange, showToast]);
+    showToast(`Exported ${rows.length} entries to CSV`);
+  }, [analyticsData.filteredTx, accountById, resolveTxCategory, settings?.currency, analyticsRange, showToast]);
 
   const currencySymbol = settings?.currency || '₹';
   const formattedDisplayAmount = useMemo(() => formatDisplayAmount(amountStr), [amountStr]);
-
   const amountFontSizeClass = useMemo(() => {
-    const len = formattedDisplayAmount.length;
-    if (len > 10) return 'text-[28px]';
-    if (len > 7) return 'text-[34px]';
-    return 'text-[42px]';
+    const length = formattedDisplayAmount.length;
+    return length > 10 ? 'text-[28px]' : length > 7 ? 'text-[34px]' : 'text-[42px]';
   }, [formattedDisplayAmount]);
 
   if ((isAuthChecking && !session) || (isLoggingIn && !session)) {
     return (
-      <div className={`h-full w-full ${ui.bg} ${ui.appFrame} flex flex-col items-center justify-center gap-4 p-6 max-w-md mx-auto overflow-hidden`}>
-        <TapxLogo className="w-20 h-20 animate-bounce" />
+      <div className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col items-center justify-center gap-4 p-6 max-w-md mx-auto overflow-hidden`}>
+        <BrandLogo className="w-20 h-20 animate-bounce" />
         <div
           className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${
             isDark ? 'border-[#D8CBB3]' : 'border-[#1e1e1c]'
@@ -1605,37 +1339,38 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
 
   if (!session) {
     return (
-      <LoginScreen
-        ui={ui}
+      <AuthScreen
+        theme={theme}
         loginError={loginError}
-        savedAccounts={savedAccounts}
+        savedAccounts={savedProfiles}
         onGoogleLogin={handleGoogleLogin}
-        onRemoveSavedAccount={handleRemoveSavedAccount}
+        onRemoveSavedAccount={handleRemoveSavedProfile}
       />
     );
   }
 
+  const activeTabIndex = Math.max(0, NAV_TABS.findIndex((t) => t.id === activeTab));
+  const visualLensIndex = scrubProgress !== null ? scrubProgress : activeTabIndex;
+  const tabTransitionClass = tabDirection === 'right' ? 'animate-tab-right' : 'animate-tab-left';
+
   return (
     <div
-      className={`h-full w-full ${ui.bg} ${ui.appFrame} flex flex-col max-w-md mx-auto overflow-hidden relative select-none`}
-      style={{
-        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 22px)'
-      }}
+      className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col max-w-md mx-auto overflow-hidden relative select-none`}
+      style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 22px)' }}
     >
-      {/* Chunky Cartoon Toast Pill */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
           style={{ top: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}
-          className={`fixed left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full text-xs font-cartoon font-bold flex items-center gap-3 animate-tab ${ui.toastBg}`}
+          className={`fixed left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
         >
           <span>{toast.message}</span>
           {toast.onUndo && (
             <button
               type="button"
               onClick={toast.onUndo}
-              className={`px-2.5 py-0.5 rounded-full bg-[#F4B942] text-[#1e1e1c] border font-bold text-[11px] key-press ${ui.badgeBorder}`}
+              className={`px-2.5 py-0.5 rounded-full bg-[#F4B942] text-[#1e1e1c] border font-bold text-[11px] tactile-press ${theme.badgeBorder}`}
             >
               Undo
             </button>
@@ -1644,87 +1379,72 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
       )}
 
       {dbError && (
-        <div
-          role="alert"
-          className={`relative z-10 mx-5 mt-1 p-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shrink-0 ${ui.warningBanner}`}
-        >
+        <div role="alert" className={`relative z-10 mx-5 mt-1 p-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shrink-0 ${theme.warningBanner}`}>
           <span className="truncate">{dbError}</span>
-          <button
-            type="button"
-            onClick={() => fetchUserData(session.user.id, { force: true })}
-            className="ml-2 underline font-extrabold shrink-0"
-          >
+          <button type="button" onClick={() => fetchWorkspaceData(userId, { force: true })} className="ml-2 underline font-extrabold shrink-0">
             Retry
           </button>
         </div>
       )}
 
-      {/* Top Header */}
       <header className="relative z-10 px-5 pt-0.5 pb-1.5 flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className={`text-[11px] font-cartoon font-bold uppercase tracking-wider ${ui.textSecondary}`}>
+            <span className={`text-[11px] font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
               Total Balance
             </span>
             {!isOnline ? (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#F4B942] text-[#1e1e1c] border flex items-center gap-1 ${ui.badgeBorder}`}
-              >
+              <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#F4B942] text-[#1e1e1c] border flex items-center gap-1 ${theme.badgeBorder}`}>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#1e1e1c]" />
                 Offline{offlineQueue.length > 0 ? ` · ${offlineQueue.length}` : ''}
               </span>
             ) : offlineQueue.length > 0 ? (
               <button
                 type="button"
-                onClick={() => fetchUserData(userId, { force: true })}
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5C9EAD] text-[#1e1e1c] border flex items-center gap-1 ${ui.badgeBorder}`}
+                onClick={() => fetchWorkspaceData(userId, { force: true })}
+                className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5C9EAD] text-[#1e1e1c] border flex items-center gap-1 ${theme.badgeBorder}`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-[#1e1e1c] animate-ping" />
-                {isSyncingBg ? 'Syncing' : 'Pending'} {offlineQueue.length}
+                {isSyncing ? 'Syncing' : 'Pending'} {offlineQueue.length}
               </button>
             ) : (
               <span
                 role="status"
-                aria-label={isSyncingBg ? 'Syncing with cloud' : 'Connected and synced'}
-                title={isSyncingBg ? 'Syncing with cloud' : 'Connected and synced'}
-                className={`w-2.5 h-2.5 rounded-full border transition-colors duration-300 ${ui.badgeBorder} ${
-                  isSyncingBg ? 'bg-[#F4B942] animate-pulse' : 'bg-[#52B788]'
+                aria-label={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
+                title={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
+                className={`w-2.5 h-2.5 rounded-full border transition-colors duration-300 ${theme.badgeBorder} ${
+                  isSyncing ? 'bg-[#F4B942] animate-pulse' : 'bg-[#52B788]'
                 }`}
               />
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            <span className={`text-[28px] leading-tight font-cartoon font-bold tracking-tight tabular-nums ${ui.textPrimary}`}>
-              {privacyMode
-                ? `${currencySymbol}•••••`
-                : `${currencySymbol}${Number(totalNetWorth || 0).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2
-                  })}`}
+            <span className={`text-[28px] leading-tight font-display font-bold tracking-tight tabular-nums ${theme.textPrimary}`}>
+              {privacyMode ? `${currencySymbol}•••••` : `${currencySymbol}${Number(totalBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
             </span>
             <button
               type="button"
-              onClick={handleTogglePrivacy}
+              onClick={() => {
+                playQuickChip();
+                setPrivacyMode((prev) => {
+                  const next = !prev;
+                  try { localStorage.setItem(PRIVACY_KEY, next ? 'on' : 'off'); } catch {}
+                  return next;
+                });
+              }}
               aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
               aria-pressed={privacyMode}
               title={privacyMode ? 'Show balances' : 'Hide balances'}
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 key-press ${ui.pillIdle}`}
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 tactile-press ${theme.pillIdle}`}
             >
               {privacyMode ? (
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
                 </svg>
               ) : (
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                 </svg>
               )}
@@ -1736,23 +1456,22 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
           type="button"
           onClick={() => {
             playModalOpen();
-            resetWalletModal();
-            setShowWalletModal(true);
+            setPendingDeleteId(null);
+            setAccountDraft({ mode: 'create' });
           }}
           aria-label="Add new account"
-          className={`px-3.5 py-2 rounded-full text-xs font-cartoon font-bold shrink-0 key-press ${ui.pillActive}`}
+          className={`px-3.5 py-2 rounded-full text-xs font-display font-bold shrink-0 tactile-press ${theme.pillActive}`}
         >
           + Account
         </button>
       </header>
 
-      {/* MAIN VIEWPORT (Edge-to-edge vertically so scrollable lists glide smoothly behind the dock) */}
       <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden px-5">
         {activeTab === 'pad' && (
           <KeypadTab
             key="tab-pad"
-            ui={ui}
-            tabAnimClass={tabAnimClass}
+            theme={theme}
+            tabTransitionClass={tabTransitionClass}
             privacyMode={privacyMode}
             entryType={entryType}
             setEntryType={setEntryType}
@@ -1763,35 +1482,34 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
             amountStr={amountStr}
             formattedDisplayAmount={formattedDisplayAmount}
             amountFontSizeClass={amountFontSizeClass}
-            amountPulse={amountPulse}
+            isAmountAnimating={isAmountAnimating}
             currencySymbol={currencySymbol}
             note={note}
             setNote={setNote}
             noteInputRef={noteInputRef}
-            smartRepeatPresets={smartRepeatPresets}
-            onApplySmartPreset={handleApplySmartPreset}
-            selectedWalletObj={selectedWalletObj}
-            wallets={wallets}
-            selectedWalletId={selectedWalletId}
-            setSelectedWalletId={setSelectedWalletId}
-            toWalletId={effectiveToWalletId}
-            setToWalletId={setToWalletId}
+            recurringPresets={recurringPresets}
+            onApplyPreset={handleApplyPreset}
+            selectedAccount={selectedAccount}
+            accounts={accounts}
+            selectedAccountId={selectedAccountId}
+            setSelectedAccountId={setSelectedAccountId}
+            destinationAccountId={effectiveDestinationAccountId}
+            setDestinationAccountId={setDestinationAccountId}
             filteredCategories={filteredCategories}
             selectedCategoryId={effectiveSelectedCategoryId}
-            handleDigitPress={handleDigitPress}
-            handleQuickAddAmount={handleQuickAddAmount}
-            handleSwapTransferWallets={handleSwapTransferWallets}
-            handleLogTransaction={handleLogTransaction}
-            onOpenNewWallet={() => {
+            onDigitPress={handleDigitPress}
+            onQuickAddAmount={handleQuickAddAmount}
+            onSwapTransferAccounts={handleSwapTransferAccounts}
+            onSubmitTransaction={submitTransaction}
+            onOpenNewAccount={() => {
               playModalOpen();
-              resetWalletModal();
-              setShowWalletModal(true);
+              setPendingDeleteId(null);
+              setAccountDraft({ mode: 'create' });
             }}
             onOpenNewCategory={(type) => {
               playModalOpen();
-              resetCategoryModal();
-              setNewCatType(type);
-              setShowCategoryModal(true);
+              setPendingDeleteId(null);
+              setCategoryDraft({ mode: 'create', defaultType: type });
             }}
           />
         )}
@@ -1799,50 +1517,45 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
         {activeTab === 'wallets' && (
           <AccountsTab
             key="tab-wallets"
-            ui={ui}
+            theme={theme}
             isDark={isDark}
             privacyMode={privacyMode}
-            tabAnimClass={tabAnimClass}
-            wallets={wallets}
+            tabTransitionClass={tabTransitionClass}
+            accounts={accounts}
             currencySymbol={currencySymbol}
-            activityWalletFilter={activityWalletFilter}
-            setActivityWalletFilter={(next) => {
-              setActivityLimit(80);
-              setActivityWalletFilter(next);
-            }}
+            activityAccountFilter={activityAccountFilter}
+            setActivityAccountFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityAccountFilter(next); }}
             activitySearch={activitySearch}
-            setActivitySearch={(next) => {
-              setActivityLimit(80);
-              setActivitySearch(next);
-            }}
+            setActivitySearch={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySearch(next); }}
             activityTypeFilter={activityTypeFilter}
-            setActivityTypeFilter={(next) => {
-              setActivityLimit(80);
-              setActivityTypeFilter(next);
-            }}
+            setActivityTypeFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityTypeFilter(next); }}
             groupedTransactions={groupedTransactions}
             visibleCount={Math.min(activityLimit, matchingTransactions.length)}
             totalMatchedCount={matchingTransactions.length}
             hasMore={matchingTransactions.length > activityLimit}
-            onLoadMore={() => setActivityLimit((count) => count + 80)}
+            onLoadMore={() => setActivityLimit((count) => count + ACTIVITY_PAGE_STEP)}
             resolveTxCategory={resolveTxCategory}
-            openEditWallet={openEditWallet}
-            onOpenNewWallet={() => {
+            onOpenEditAccount={(account) => {
               playModalOpen();
-              resetWalletModal();
-              setShowWalletModal(true);
+              setPendingDeleteId(null);
+              setAccountDraft({ mode: 'edit', account });
             }}
-            openEditTransaction={openEditTransaction}
+            onOpenNewAccount={() => {
+              playModalOpen();
+              setPendingDeleteId(null);
+              setAccountDraft({ mode: 'create' });
+            }}
+            onOpenEditTransaction={openEditTransactionModal}
           />
         )}
 
         {activeTab === 'analytics' && (
           <InsightsTab
             key="tab-analytics"
-            ui={ui}
+            theme={theme}
             isDark={isDark}
             privacyMode={privacyMode}
-            tabAnimClass={tabAnimClass}
+            tabTransitionClass={tabTransitionClass}
             analyticsRange={analyticsRange}
             setAnalyticsRange={setAnalyticsRange}
             customStartDate={customStartDate}
@@ -1855,194 +1568,167 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
             setSelectedDonutCatId={setSelectedDonutCatId}
             selectedBarIdx={selectedBarIdx}
             setSelectedBarIdx={setSelectedBarIdx}
-            wallets={wallets}
+            accounts={accounts}
             resolveTxCategory={resolveTxCategory}
-            openEditTransaction={openEditTransaction}
-            handleExportCsv={handleExportCsv}
+            onOpenEditTransaction={openEditTransactionModal}
+            onExportCsv={exportCsv}
           />
         )}
 
         {activeTab === 'settings' && (
           <SettingsTab
             key="tab-settings"
-            ui={ui}
-            tabAnimClass={tabAnimClass}
+            theme={theme}
+            tabTransitionClass={tabTransitionClass}
             themePref={themePref}
             setThemePref={setThemePref}
             soundEnabled={soundEnabled}
-            onToggleSound={handleToggleSound}
+            onToggleSound={(enabled) => {
+              setSoundEnabled(enabled);
+              setSoundEnabledState(enabled);
+              if (enabled) playSuccess('save');
+            }}
             settingsSection={settingsSection}
             setSettingsSection={setSettingsSection}
-            personalApiUrl={personalApiUrl}
+            shortcutEndpointUrl={shortcutEndpointUrl}
             copyToClipboard={copyToClipboard}
             copiedField={copiedField}
-            handleOneTapShortcut={handleOneTapShortcut}
+            onInstallShortcut={installAppleShortcut}
             settings={settings}
-            handleRegenerateToken={() => runMutation(handleRegenerateToken)}
+            onRegenerateToken={() => runMutation(regenerateShortcutToken)}
             categories={categories}
             currentMonthSpendByCat={analyticsData.currentMonthCatTotals}
             currencySymbol={currencySymbol}
             onOpenNewCategory={() => {
               playModalOpen();
-              resetCategoryModal();
-              setShowCategoryModal(true);
+              setPendingDeleteId(null);
+              setCategoryDraft({ mode: 'create', defaultType: 'expense' });
             }}
-            openEditCategory={openEditCategory}
-            handleDeleteCategory={(id) => runMutation(() => handleDeleteCategory(id))}
-            confirmDeleteId={confirmDeleteId}
+            onOpenEditCategory={(category) => {
+              playModalOpen();
+              setPendingDeleteId(null);
+              setCategoryDraft({ mode: 'edit', category });
+            }}
+            onDeleteCategory={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
+            pendingDeleteId={pendingDeleteId}
             session={session}
-            isSyncing={isSyncingBg}
+            isSyncing={isSyncing}
             onSync={async () => {
               if (!navigator.onLine) return showToast('Offline · Reconnect to sync');
-              if (await fetchUserData(userId, { force: true })) {
+              if (await fetchWorkspaceData(userId, { force: true })) {
                 playSuccess('save');
-                showToast('Synced!');
+                showToast('Synchronized');
               }
             }}
-            handleLogout={handleLogout}
+            onSignOut={handleSignOut}
           />
         )}
       </main>
 
-      {showWalletModal && (
-        <WalletModal
-          ui={ui}
-          editingWalletId={editingWalletId}
-          newWalletName={newWalletName}
-          setNewWalletName={setNewWalletName}
-          newWalletType={newWalletType}
-          setNewWalletType={setNewWalletType}
-          newWalletBalance={newWalletBalance}
-          setNewWalletBalance={setNewWalletBalance}
-          newWalletColor={newWalletColor}
-          setNewWalletColor={setNewWalletColor}
-          newWalletIcon={newWalletIcon}
-          setNewWalletIcon={setNewWalletIcon}
-          confirmDeleteId={confirmDeleteId}
-          busy={isSaving}
-          onSave={(e) => { e.preventDefault(); return runMutation(handleSaveWallet); }}
-          onDelete={(id) => runMutation(() => handleDeleteWallet(id))}
-          onClose={resetWalletModal}
+      {accountDraft && (
+        <AccountModal
+          key={accountDraft.account?.id || 'new-account'}
+          theme={theme}
+          account={accountDraft.account || null}
+          pendingDeleteId={pendingDeleteId}
+          busy={isMutating}
+          onSave={(fields, id) => runMutation(() => saveAccount(fields, id))}
+          onDelete={(id) => confirmOrRunDelete(id, () => deleteAccount(id))}
+          onClose={() => { setPendingDeleteId(null); setAccountDraft(null); }}
         />
       )}
 
-      {showCategoryModal && (
+      {categoryDraft && (
         <CategoryModal
-          ui={ui}
-          editingCatId={editingCatId}
-          newCatName={newCatName}
-          setNewCatName={setNewCatName}
-          newCatType={newCatType}
-          setNewCatType={setNewCatType}
-          newCatIcon={newCatIcon}
-          setNewCatIcon={setNewCatIcon}
-          newCatColor={newCatColor}
-          setNewCatColor={setNewCatColor}
-          newCatBudget={newCatBudget}
-          setNewCatBudget={setNewCatBudget}
-          confirmDeleteId={confirmDeleteId}
-          busy={isSaving}
-          onSave={(e) => { e.preventDefault(); return runMutation(handleSaveCategory); }}
-          onDelete={(id) => runMutation(() => handleDeleteCategory(id))}
-          onClose={resetCategoryModal}
+          key={categoryDraft.category?.id || `new-cat-${categoryDraft.defaultType || 'expense'}`}
+          theme={theme}
+          category={categoryDraft.category || null}
+          defaultType={categoryDraft.defaultType || 'expense'}
+          pendingDeleteId={pendingDeleteId}
+          busy={isMutating}
+          onSave={(fields, id) => runMutation(() => saveCategory(fields, id))}
+          onDelete={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
+          onClose={() => { setPendingDeleteId(null); setCategoryDraft(null); }}
         />
       )}
 
-      {editingTx && (
-        <EditTransactionModal
-          key={editingTx.id}
-          ui={ui}
-          editingTx={editingTx}
+      {editingTransaction && (
+        <TransactionModal
+          key={editingTransaction.id}
+          theme={theme}
+          transaction={editingTransaction}
           currencySymbol={currencySymbol}
-          editTxAmount={editTxAmount}
-          setEditTxAmount={setEditTxAmount}
-          editTxDate={editTxDate}
-          setEditTxDate={setEditTxDate}
-          editTxWalletId={editTxWalletId}
-          setEditTxWalletId={setEditTxWalletId}
-          editTxToWalletId={editTxToWalletId}
-          setEditTxToWalletId={setEditTxToWalletId}
-          editTxCategoryId={editTxCategoryId}
-          setEditTxCategoryId={setEditTxCategoryId}
-          editTxNote={editTxNote}
-          setEditTxNote={setEditTxNote}
-          wallets={wallets}
+          wallets={accounts}
           categories={categories}
-          busy={isSaving}
-          onSave={(e) => { e.preventDefault(); return runMutation(handleSaveEditedTransaction); }}
-          onDelete={(id) => runMutation(() => handleDeleteTransaction(id))}
-          onClose={() => setEditingTx(null)}
+          pendingDeleteId={pendingDeleteId}
+          busy={isMutating}
+          onSave={(original, fields) => runMutation(() => saveEditedTransaction(original, fields))}
+          onDelete={(id) => confirmOrRunDelete(id, () => deleteTransaction(id))}
+          onClose={() => { setPendingDeleteId(null); setEditingTransaction(null); }}
         />
       )}
 
-      {/* SEAMLESS BOTTOM GRADIENT SCRIM UNDER DOCK FOR SCROLLABLE TABS */}
+      {/* Smooth bottom fade for content passing behind the floating dock */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 ${ui.dockScrim}`}
-        style={{
-          height: 'calc(80px + max(10px, env(safe-area-inset-bottom)))'
-        }}
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 ${theme.dockScrim}`}
+        style={{ height: 'calc(80px + max(10px, env(safe-area-inset-bottom)))' }}
       />
 
-      {/* INTERACTION SHIELD BELOW & BEHIND ISLAND PILL (Blocks clicks while staying transparent) */}
+      {/* Prevent clicks/taps on scrolled items obscured behind or beneath the navigation dock */}
       <div
         aria-hidden="true"
         onClick={(e) => e.stopPropagation()}
         className="pointer-events-auto absolute inset-x-0 bottom-0 z-[35]"
-        style={{
-          height: 'calc(66px + max(10px, env(safe-area-inset-bottom)))'
-        }}
+        style={{ height: 'calc(66px + max(10px, env(safe-area-inset-bottom)))' }}
       />
 
-      {/* CHUNKY CARTOON DOCK BAR (Flush at bottom: 10px) */}
+      {/* Floating Bottom Navigation Dock */}
       <div
         className="absolute inset-x-0 z-40 flex justify-center pointer-events-none px-4"
-        style={{
-          bottom: 'max(10px, env(safe-area-inset-bottom))'
-        }}
+        style={{ bottom: 'max(10px, env(safe-area-inset-bottom))' }}
       >
         <nav
           ref={navBarRef}
           role="tablist"
           aria-label="Primary navigation"
-          onPointerDown={handleNavPointerDown}
-          onPointerMove={handleNavPointerMove}
-          onPointerUp={handleNavPointerUpOrCancel}
-          onPointerCancel={handleNavPointerUpOrCancel}
-          className={`pointer-events-auto relative grid grid-cols-4 items-center w-full max-w-[388px] h-[60px] p-[5px] rounded-full touch-none transition-transform duration-300 ios-spring ${
-            lensBulge ? 'scale-[1.02]' : 'scale-100'
-          } ${ui.islandBar}`}
+          onPointerDown={onDockPointerDown}
+          onPointerMove={onDockPointerMove}
+          onPointerUp={onDockPointerEnd}
+          onPointerCancel={onDockPointerEnd}
+          className={`pointer-events-auto relative grid grid-cols-4 items-center w-full max-w-[388px] h-[60px] p-[5px] rounded-full touch-none transition-transform duration-300 spring-ease ${
+            isDockExpanded ? 'scale-[1.02]' : 'scale-100'
+          } ${theme.dockBar}`}
         >
           <div
             aria-hidden="true"
-            className={`absolute top-[5px] bottom-[5px] left-[5px] w-[calc(25%-2.5px)] rounded-full pointer-events-none z-20 ${ui.islandLens}`}
+            className={`absolute top-[5px] bottom-[5px] left-[5px] w-[calc(25%-2.5px)] rounded-full pointer-events-none z-20 ${theme.dockLens}`}
             style={{
               transition:
                 scrubProgress !== null
                   ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
                   : 'transform 360ms cubic-bezier(0.34, 1.45, 0.64, 1)',
               transform: `translate3d(${visualLensIndex * 100}%, 0, 0) scale3d(${
-                scrubProgress !== null ? 1.06 : lensBulge ? 1.03 : 1.0
-              }, ${scrubProgress !== null ? 1.08 : lensBulge ? 1.04 : 1.0}, 1)`
+                scrubProgress !== null ? 1.06 : isDockExpanded ? 1.03 : 1.0
+              }, ${scrubProgress !== null ? 1.08 : isDockExpanded ? 1.04 : 1.0}, 1)`
             }}
           />
 
-          {NAV_TABS.map((item, idx) => {
-            const active = activeTab === item.id;
-            const distance = Math.abs(visualLensIndex - idx);
-            const proximity = Math.max(0, 1 - distance);
-            const totalScale = 0.94 + proximity * 0.08 + (active && lensBulge ? 0.04 : 0);
+          {NAV_TABS.map((tab, index) => {
+            const active = activeTab === tab.id;
+            const proximity = Math.max(0, 1 - Math.abs(visualLensIndex - index));
+            const scale = 0.94 + proximity * 0.08 + (active && isDockExpanded ? 0.04 : 0);
 
             return (
               <button
-                key={item.id}
+                key={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                aria-label={item.label}
-                onClick={() => handleSelectTab(item.id)}
+                aria-label={tab.label}
+                onClick={() => selectTab(tab.id)}
                 className={`relative z-30 h-full flex flex-col items-center justify-center gap-[2px] rounded-full transition-colors duration-200 ${
-                  active ? ui.islandTextActive : ui.islandTextIdle
+                  active ? theme.dockTextActive : theme.dockTextIdle
                 }`}
               >
                 <div
@@ -2052,18 +1738,14 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
                       scrubProgress !== null
                         ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
                         : 'transform 340ms cubic-bezier(0.34, 1.45, 0.64, 1)',
-                    transform: `scale3d(${totalScale.toFixed(3)}, ${totalScale.toFixed(
-                      3
-                    )}, 1) translate3d(0, ${active ? '-1px' : '0px'}, 0)`
+                    transform: `scale3d(${scale.toFixed(3)}, ${scale.toFixed(3)}, 1) translate3d(0, ${
+                      active ? '-1px' : '0px'
+                    }, 0)`
                   }}
                 >
-                  <NavIcon id={item.id} active={active} />
-                  <span
-                    className={`text-[10.5px] font-cartoon leading-none tracking-tight ${
-                      active ? 'font-bold' : 'font-medium'
-                    }`}
-                  >
-                    {item.label}
+                  <NavIcon id={tab.id} active={active} />
+                  <span className={`text-[10.5px] font-display leading-none tracking-tight ${active ? 'font-bold' : 'font-medium'}`}>
+                    {tab.label}
                   </span>
                 </div>
               </button>
@@ -2075,67 +1757,77 @@ function TapxMainApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, log
   );
 }
 
-function TapxSession() {
-  const [session, setSession] = useState(() =>
-    hasOAuthParamsInUrl() ? null : getInitialSyncSession(readCachedData())
-  );
+function SessionGate() {
+  const [session, setSession] = useState(() => (hasOAuthParamsInUrl() ? null : getInitialSyncSession(readCachedWorkspace())));
   const [isAuthChecking, setIsAuthChecking] = useState(!session);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
-    let mounted = true;
-    let authEventReceived = false;
-    const returningFromGoogle = hasOAuthParamsInUrl();
-    const finish = (nextSession) => {
+    let isMounted = true;
+    let resolvedViaEvent = false;
+    const isOAuthCallback = hasOAuthParamsInUrl();
+
+    const completeAuth = (nextSession) => {
       setSession(nextSession);
       setIsAuthChecking(false);
       setIsLoggingIn(false);
-      setLoginError(!nextSession && returningFromGoogle ? 'Sign-in was interrupted. You can try again.' : '');
+      setLoginError(!nextSession && isOAuthCallback ? 'Sign-in was interrupted. Please try again.' : '');
     };
+
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (!mounted) return;
+      if (!isMounted) return;
       if (nextSession || event === 'SIGNED_OUT') {
-        authEventReceived = true;
-        if (event === 'SIGNED_OUT') clearCachedData();
-        finish(nextSession);
+        resolvedViaEvent = true;
+        if (event === 'SIGNED_OUT') clearCachedWorkspace();
+        completeAuth(nextSession);
       }
-    });
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!mounted || authEventReceived) return;
-      if (!data?.session && !returningFromGoogle && !navigator.onLine) {
-        setIsAuthChecking(false);
-        return;
-      }
-      if (!data?.session && !error) clearCachedData();
-      finish(data?.session || null);
-    }).catch(() => {
-      if (!mounted || authEventReceived) return;
-      setIsAuthChecking(false);
-      setIsLoggingIn(false);
-      if (returningFromGoogle) setLoginError('Sign-in was interrupted. You can try again.');
     });
 
-    const handlePageShow = () => setIsLoggingIn(false);
-    window.addEventListener('pageshow', handlePageShow);
+    supabase.auth
+      .getSession()
+      .then(({ data: sessionData, error }) => {
+        if (!isMounted || resolvedViaEvent) return;
+        if (!sessionData?.session && !isOAuthCallback && !navigator.onLine) {
+          setIsAuthChecking(false);
+          return;
+        }
+        if (!sessionData?.session && !error) clearCachedWorkspace();
+        completeAuth(sessionData?.session || null);
+      })
+      .catch(() => {
+        if (!isMounted || resolvedViaEvent) return;
+        setIsAuthChecking(false);
+        setIsLoggingIn(false);
+        if (isOAuthCallback) setLoginError('Sign-in was interrupted. Please try again.');
+      });
+
+    const onPageShow = () => setIsLoggingIn(false);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
-      mounted = false;
+      isMounted = false;
       data.subscription.unsubscribe();
-      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
 
   return (
-    <TapxMainApp key={session?.user?.id || 'signed-out'} session={session}
-      isAuthChecking={isAuthChecking} isLoggingIn={isLoggingIn} setIsLoggingIn={setIsLoggingIn}
-      loginError={loginError} setLoginError={setLoginError} />
+    <WorkspaceApp
+      key={session?.user?.id || 'signed-out'}
+      session={session}
+      isAuthChecking={isAuthChecking}
+      isLoggingIn={isLoggingIn}
+      setIsLoggingIn={setIsLoggingIn}
+      loginError={loginError}
+      setLoginError={setLoginError}
+    />
   );
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
-      <TapxSession />
+      <SessionGate />
     </ErrorBoundary>
   );
 }

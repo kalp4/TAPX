@@ -1,0 +1,325 @@
+import React from 'react';
+import { ACCOUNT_COLORS } from '../constants';
+import { formatTimeOnly, getCategoryAccentColor } from '../analytics';
+import { playQuickChip } from '../sounds';
+import { EmptyState, SegmentedControl } from './Controls';
+
+const ACTIVITY_TYPE_FILTERS = [
+  { id: 'all', label: 'All', ariaLabel: 'All transactions' },
+  { id: 'expense', label: 'Out', ariaLabel: 'Expenses only' },
+  { id: 'income', label: 'In', ariaLabel: 'Income only' },
+  { id: 'transfer', label: '⇄', ariaLabel: 'Transfers only' }
+];
+
+export function AccountsTab({
+  theme,
+  isDark,
+  privacyMode,
+  tabTransitionClass,
+  accounts,
+  currencySymbol,
+  activityAccountFilter,
+  setActivityAccountFilter,
+  activitySearch,
+  setActivitySearch,
+  activityTypeFilter,
+  setActivityTypeFilter,
+  groupedTransactions,
+  visibleCount,
+  totalMatchedCount,
+  hasMore,
+  onLoadMore,
+  resolveTxCategory,
+  onOpenEditAccount,
+  onOpenNewAccount,
+  onOpenEditTransaction
+}) {
+  return (
+    <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden ${tabTransitionClass}`}>
+      <div className="shrink-0 space-y-1.5">
+        <div className="flex items-center justify-between">
+          <h3 className={`text-xs font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
+            Accounts ({accounts.length})
+          </h3>
+          {activityAccountFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                playQuickChip();
+                setActivityAccountFilter('all');
+              }}
+              className="text-[11px] text-[#F4B942] font-display font-bold tactile-press"
+            >
+              Show All
+            </button>
+          )}
+        </div>
+
+        <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-2">
+          {accounts.map((account, index) => {
+            const isFiltered = activityAccountFilter === account.id;
+            const accent = account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
+            const toggleFilter = () => {
+              playQuickChip();
+              setActivityAccountFilter((prev) => (prev === account.id ? 'all' : account.id));
+            };
+
+            return (
+              <div
+                key={account.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isFiltered}
+                onClick={toggleFilter}
+                onKeyDown={(event) => {
+                  if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                    event.preventDefault();
+                    toggleFilter();
+                  }
+                }}
+                style={{
+                  backgroundColor: isFiltered ? accent : isDark ? '#282825' : '#FAF6EE'
+                }}
+                className={`min-w-[172px] p-3.5 pt-4 rounded-[22px] flex flex-col justify-between cursor-pointer transition-all shrink-0 relative overflow-hidden tactile-press ${
+                  isFiltered ? theme.accountCardHero : `${theme.card} account-sheen`
+                }`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 top-0 h-1.5"
+                  style={{ backgroundColor: isFiltered ? '#1e1e1c' : accent }}
+                />
+                <div className="flex items-center justify-between gap-2 relative z-10">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-8 h-8 rounded-2xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
+                      style={{ backgroundColor: isFiltered ? '#FAF6EE' : accent }}
+                    >
+                      {account.icon}
+                    </span>
+                    <span className={`font-display font-bold text-xs truncate ${isFiltered ? 'text-[#1e1e1c]' : theme.textPrimary}`}>
+                      {account.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Edit ${account.name} account`}
+                    title={`Edit ${account.name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpenEditAccount(account);
+                    }}
+                    className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 ${theme.badgeBorder} ${
+                      isFiltered ? 'bg-[#1e1e1c] text-[#D8CBB3]' : 'bg-[#D8CBB3] text-[#1e1e1c]'
+                    }`}
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125"
+                      />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="mt-3.5 relative z-10 flex items-baseline justify-between gap-2">
+                  <div>
+                    <p className={`font-display font-bold text-[15px] tabular-nums ${isFiltered ? 'text-[#1e1e1c]' : theme.textPrimary}`}>
+                      {privacyMode
+                        ? `${currencySymbol}••••`
+                        : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN', {
+                            minimumFractionDigits: 2
+                          })}`}
+                    </p>
+                    <p className={`text-[10.5px] font-semibold ${isFiltered ? 'text-[#1e1e1c]/75' : theme.textMuted}`}>
+                      {account.type}
+                    </p>
+                  </div>
+                  {isFiltered && (
+                    <span className="text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold bg-[#1e1e1c] text-[#D8CBB3]">
+                      Active
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={onOpenNewAccount}
+            className={`min-w-[118px] p-3 rounded-[22px] border-2 border-dashed flex flex-col items-center justify-center gap-1 shrink-0 tactile-press ${theme.dashBorder} ${theme.textSecondary}`}
+          >
+            <span className="text-xl font-display font-bold">+</span>
+            <span className="text-[11px] font-display font-bold">New Account</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search and Type Filter Controls */}
+      <div className="flex items-center gap-2 shrink-0">
+        <div className={`flex-1 flex items-center gap-2 px-3.5 py-2 rounded-full ${theme.input}`}>
+          <svg className={`w-4 h-4 shrink-0 ${theme.textMuted}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+          </svg>
+          <input
+            type="text"
+            aria-label="Search transactions"
+            placeholder="Search note, category..."
+            value={activitySearch}
+            onChange={(e) => setActivitySearch(e.target.value)}
+            className="w-full bg-transparent text-[16px] leading-snug font-medium focus:outline-none"
+          />
+          {activitySearch && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setActivitySearch('')}
+              className={`p-0.5 text-xs font-bold rounded-full ${theme.textMuted}`}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <SegmentedControl
+          theme={theme}
+          variant="compact"
+          soundMode="chip"
+          options={ACTIVITY_TYPE_FILTERS}
+          value={activityTypeFilter}
+          onChange={setActivityTypeFilter}
+        />
+      </div>
+
+      {/* Transaction Feed */}
+      <div
+        className="flex-1 min-h-0 custom-scroll space-y-3"
+        style={{ paddingBottom: 'calc(94px + max(10px, env(safe-area-inset-bottom)))' }}
+      >
+        {groupedTransactions.length === 0 ? (
+          <EmptyState
+            theme={theme}
+            icon="🧾"
+            title={activitySearch ? 'No matching entries' : 'No activity yet'}
+            subtitle={
+              activitySearch
+                ? 'Adjust your search query or clear the active account filter.'
+                : 'Log your first expense, income, or transfer from the Keypad.'
+            }
+          />
+        ) : (
+          groupedTransactions.map((group) => (
+            <div key={group.label} className="space-y-1.5">
+              <div className={`sticky top-0 z-10 py-1 ${theme.stickyHeader}`}>
+                <div
+                  className={`py-1.5 px-3 rounded-full flex items-center justify-between text-[11px] font-display font-bold ${theme.cardSubtle}`}
+                >
+                  <span className={theme.textSecondary}>{group.label}</span>
+                  <span className={`tabular-nums ${group.netSpend > 0 ? 'text-[#52B788]' : theme.textMuted}`}>
+                    {privacyMode
+                      ? `${currencySymbol}•••`
+                      : `${group.netSpend > 0 ? '+' : group.netSpend < 0 ? '-' : ''}${currencySymbol}${Math.abs(
+                          group.netSpend
+                        ).toLocaleString('en-IN')}`}
+                  </span>
+                </div>
+              </div>
+
+              {group.items.map((tx, index) => {
+                const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
+                const destinationAccount = accounts.find((item) => item.id === tx.to_wallet_id);
+                const { category, cleanNote } = resolveTxCategory(tx);
+                const badgeColor =
+                  tx.type === 'transfer'
+                    ? '#F4B942'
+                    : tx.type === 'income'
+                    ? '#52B788'
+                    : getCategoryAccentColor(category, index);
+
+                return (
+                  <button
+                    key={tx.id}
+                    type="button"
+                    onClick={() => onOpenEditTransaction(tx)}
+                    className={`w-full p-3 rounded-2xl flex items-center justify-between text-left cursor-pointer tactile-press ${theme.listRow}`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base shrink-0 ${theme.iconBadge}`}
+                        style={{ backgroundColor: badgeColor }}
+                      >
+                        {tx.type === 'transfer' ? '⇄' : category?.icon || (tx.type === 'income' ? '💰' : '💸')}
+                      </div>
+                      <div className="min-w-0">
+                        <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>
+                          {tx.type === 'transfer'
+                            ? `${sourceAccount?.name || 'Account'} → ${destinationAccount?.name || 'Account'}`
+                            : cleanNote || category?.name || (tx.type === 'income' ? 'Income' : 'Expense')}
+                        </p>
+                        <div className={`flex items-center gap-1.5 text-[11px] font-medium ${theme.textMuted}`}>
+                          <span className="truncate">
+                            {sourceAccount?.name || 'Account'}
+                            {cleanNote && category?.name ? ` · ${category.name}` : ''}
+                            {tx.created_at ? ` · ${formatTimeOnly(tx.created_at)}` : ''}
+                          </span>
+                          {tx.pendingSync && (
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full bg-[#F4B942] text-[#1e1e1c] border font-display font-bold shrink-0 ${theme.badgeBorder}`}
+                            >
+                              Queued
+                            </span>
+                          )}
+                          {tx.source === 'shortcut' && (
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full bg-[#D8CBB3] text-[#1e1e1c] border font-display font-bold shrink-0 ${theme.badgeBorder}`}
+                            >
+                              ⚡ Back Tap
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0 pl-2">
+                      <span
+                        className={`text-xs font-display font-bold tabular-nums ${
+                          tx.type === 'income'
+                            ? 'text-[#52B788]'
+                            : tx.type === 'transfer'
+                            ? 'text-[#F4B942]'
+                            : theme.textAccent
+                        }`}
+                      >
+                        {privacyMode
+                          ? `${currencySymbol}•••`
+                          : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
+                              tx.amount || 0
+                            ).toLocaleString('en-IN')}`}
+                      </span>
+                      <span className={`text-sm font-bold opacity-45 ${theme.textMuted}`} aria-hidden="true">›</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ))
+        )}
+
+        {hasMore && (
+          <button
+            type="button"
+            onClick={() => {
+              playQuickChip();
+              onLoadMore();
+            }}
+            className={`w-full py-2.5 rounded-full text-xs font-display font-bold tactile-press ${theme.pillIdle}`}
+          >
+            Show more ({visibleCount} of {totalMatchedCount})
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
