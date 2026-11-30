@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { ACCOUNT_COLORS } from '../constants';
-import { getCategoryAccentColor } from '../analytics';
+import { computeSplitShareFromPreset, getCategoryAccentColor } from '../analytics';
 import { playQuickChip } from '../sounds';
-import { SegmentedControl, SelectionChip } from './Controls';
+import { SegmentedControl, SelectionChip, SplitSharePicker } from './Controls';
 
 const ENTRY_TYPE_OPTIONS = [
   { id: 'expense', label: '💸 Expense' },
@@ -61,7 +61,9 @@ export function KeypadTab({
   onSwapTransferAccounts,
   onSubmitTransaction,
   onOpenNewAccount,
-  onOpenNewCategory
+  onOpenNewCategory,
+  splitConfig,
+  setSplitConfig
 }) {
   const clearHoldTimerRef = useRef(null);
   const didLongClearRef = useRef(false);
@@ -83,6 +85,16 @@ export function KeypadTab({
   const [integerDisplay, decimalDisplay] = String(formattedDisplayAmount).split('.');
   const isCustomDate = Boolean(entryDate && entryDate !== todayDateStr);
   const dateChipLabel = formatDateChipLabel(entryDate, todayDateStr);
+  const isSplitActive = entryType === 'expense' && Boolean(splitConfig?.enabled);
+  const splitPreview = isSplitActive
+    ? computeSplitShareFromPreset(numericAmount, splitConfig)
+    : { isSplit: false, myShare: numericAmount, owed: 0, invalid: false };
+  const splitBadgeText =
+    splitConfig?.mode === 'owed'
+      ? 'Owed'
+      : splitConfig?.mode === 'custom'
+      ? 'Custom'
+      : `1/${Math.max(2, Math.floor(Number(splitConfig?.divisor) || 2))}`;
 
   const primaryBtnClass =
     entryType === 'income'
@@ -118,25 +130,44 @@ export function KeypadTab({
         className={`py-2 px-3.5 rounded-3xl flex flex-col items-center justify-center relative shrink-0 overflow-hidden transition-colors duration-200 ${heroSurfaceClass}`}
       >
         <div className="w-full flex items-center justify-between gap-2 mb-1">
-          <label
-            className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-display font-bold cursor-pointer tactile-press ${
-              isCustomDate ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
-            }`}
-          >
-            <span aria-hidden="true">📅</span>
-            <span>{dateChipLabel}</span>
-            <input
-              type="date"
-              aria-label="Transaction date"
-              max={todayDateStr}
-              value={entryDate}
-              onChange={(e) => {
-                playQuickChip();
-                setEntryDate(e.target.value || todayDateStr);
-              }}
-              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-            />
-          </label>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <label
+              className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-display font-bold cursor-pointer tactile-press ${
+                isCustomDate ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
+              }`}
+            >
+              <span aria-hidden="true">📅</span>
+              <span>{dateChipLabel}</span>
+              <input
+                type="date"
+                aria-label="Transaction date"
+                max={todayDateStr}
+                value={entryDate}
+                onChange={(e) => {
+                  playQuickChip();
+                  setEntryDate(e.target.value || todayDateStr);
+                }}
+                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+              />
+            </label>
+
+            {entryType === 'expense' && (
+              <button
+                type="button"
+                aria-pressed={isSplitActive}
+                onClick={() => {
+                  playQuickChip();
+                  setSplitConfig((prev) => ({ ...prev, enabled: !prev.enabled }));
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${
+                  isSplitActive ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
+                }`}
+              >
+                <span aria-hidden="true">🤝</span>
+                <span>{isSplitActive ? splitBadgeText : 'Split'}</span>
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5">
             {isCustomDate && (
@@ -236,6 +267,19 @@ export function KeypadTab({
           </div>
         )}
 
+        {isSplitActive && (
+          <div className={`w-full mt-2 pt-2 border-t border-dashed ${theme.divider}`}>
+            <SplitSharePicker
+              theme={theme}
+              totalAmount={numericAmount}
+              currencySymbol={currencySymbol}
+              splitState={splitConfig}
+              onChange={setSplitConfig}
+              compact
+            />
+          </div>
+        )}
+
         {selectedAccount && (
           <div
             className={`mt-2 pt-1.5 border-t border-dashed w-full flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold ${theme.divider} ${theme.textMuted}`}
@@ -268,6 +312,19 @@ export function KeypadTab({
                   <span className="px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold bg-[#F26B5B]/20 text-[#F26B5B]">
                     Negative
                   </span>
+                )}
+                {isSplitActive && !splitPreview.invalid && (
+                  <>
+                    <span className="opacity-45">·</span>
+                    <span className={theme.textSecondary}>
+                      Mine {currencySymbol}
+                      {splitPreview.myShare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </span>
+                    <span className="font-display font-bold tabular-nums text-[#F4B942]">
+                      Owed {currencySymbol}
+                      {splitPreview.owed.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </span>
+                  </>
                 )}
                 {entryType === 'transfer' && destinationAccount && (
                   <>
@@ -464,7 +521,13 @@ export function KeypadTab({
             numericAmount <= 0 ? 'opacity-70' : 'opacity-100'
           }`}
         >
-          Save {entryType === 'transfer' ? 'Transfer ⇄' : entryType === 'income' ? 'Income 💰' : 'Expense 💸'}
+          {isSplitActive
+            ? numericAmount > 0 && !splitPreview.invalid && !privacyMode
+              ? `Save Split · Mine ${currencySymbol}${splitPreview.myShare.toLocaleString('en-IN', {
+                  maximumFractionDigits: 2
+                })}`
+              : 'Save Split 🤝'
+            : `Save ${entryType === 'transfer' ? 'Transfer ⇄' : entryType === 'income' ? 'Income 💰' : 'Expense 💸'}`}
           {isCustomDate ? ` · ${dateChipLabel}` : ''}
         </button>
       </div>

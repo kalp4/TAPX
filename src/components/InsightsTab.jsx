@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { formatDayGroupLabel, getCategoryAccentColor } from '../analytics';
+import { formatDayGroupLabel, getCategoryAccentColor, getPersonalExpenseAmount, isSplitExpense } from '../analytics';
 import { playQuickChip } from '../sounds';
 import { EmptyState, ProgressBar, SegmentedControl, SelectionChip } from './Controls';
 
@@ -54,6 +54,7 @@ export function InsightsTab({
   customEndDate,
   setCustomEndDate,
   analyticsData,
+  splitSummary,
   currencySymbol,
   selectedDonutCatId,
   setSelectedDonutCatId,
@@ -231,9 +232,21 @@ export function InsightsTab({
                 {/* Uncluttered Primary Total + Daily Rate */}
                 <div className="flex items-end justify-between gap-3">
                   <div className="min-w-0">
-                    <p className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
-                      Total Spent
-                    </p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
+                        Total Spent
+                      </p>
+                      {analyticsData.owedCreatedInPeriod > 0 && (
+                        <span className={`text-[10px] font-semibold ${theme.textMuted}`}>
+                          · personal share
+                        </span>
+                      )}
+                      {splitSummary?.totalPendingOwed > 0 && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#F4B942]/18 text-[#F4B942] font-display font-bold tabular-nums">
+                          🤝 {formatAmount(splitSummary.totalPendingOwed)} owed
+                        </span>
+                      )}
+                    </div>
                     <p className={`text-[28px] leading-tight font-display font-bold tabular-nums truncate ${theme.textPrimary}`}>
                       {formatAmount(analyticsData.totalExpense)}
                     </p>
@@ -448,6 +461,8 @@ export function InsightsTab({
                     {analyticsData.topExpenses.map((tx, index) => {
                       const account = accounts.find((item) => item.id === tx.wallet_id);
                       const { category, cleanNote } = resolveTxCategory(tx);
+                      const personalAmt = getPersonalExpenseAmount(tx);
+                      const isSplit = isSplitExpense(tx);
                       return (
                         <button
                           key={tx.id}
@@ -468,12 +483,13 @@ export function InsightsTab({
                               </p>
                               <p className={`text-[11px] font-semibold truncate ${theme.textMuted}`}>
                                 {account?.name || 'Account'} · {formatDayGroupLabel(tx.created_at)}
+                                {isSplit ? ` · 🤝 of ${formatAmount(tx.amount)}` : ''}
                               </p>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0 pl-2">
                             <span className={`text-xs font-display font-bold tabular-nums ${theme.textAccent}`}>
-                              -{formatAmount(tx.amount)}
+                              -{formatAmount(personalAmt)}
                             </span>
                             <span className={`text-sm font-bold opacity-45 ${theme.textMuted}`} aria-hidden="true">›</span>
                           </div>

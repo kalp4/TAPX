@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ICON_CATALOG, ICON_GROUPS } from '../constants';
+import { computeSplitShareFromPreset } from '../analytics';
 import { playQuickChip, playTabSwitch } from '../sounds';
 
 export function BrandLogo({ className = 'w-16 h-16' }) {
@@ -549,6 +550,208 @@ export function BottomSheet({
           {children}
         </fieldset>
       </form>
+    </div>
+  );
+}
+
+export function SplitSharePicker({
+  theme,
+  totalAmount,
+  currencySymbol,
+  splitState,
+  onChange,
+  compact = false,
+  settledFloor = 0
+}) {
+  const preview = computeSplitShareFromPreset(totalAmount, splitState);
+  const customDivisor = Math.max(2, Math.min(99, Math.floor(Number(splitState.divisor) || 5)));
+  const isCustomN = splitState.mode === 'fraction' && Boolean(splitState.isCustomN);
+  const exceedsSettled = settledFloor > 0 && preview.owed < settledFloor;
+
+  const selectPreset = (patch) => {
+    playQuickChip();
+    onChange({ ...splitState, enabled: true, ...patch });
+  };
+
+  const setDivisorCount = (nextN) => {
+    const clamped = Math.max(2, Math.min(99, Math.floor(Number(nextN) || 2)));
+    onChange({ ...splitState, enabled: true, mode: 'fraction', isCustomN: true, divisor: clamped });
+  };
+
+  return (
+    <div className="w-full space-y-1.5">
+      <div className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 ${compact ? 'justify-start sm:justify-center' : ''}`}>
+        {[2, 3, 4].map((n) => {
+          const active = splitState.mode === 'fraction' && !isCustomN && Number(splitState.divisor) === n;
+          return (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={active}
+              onClick={() => selectPreset({ mode: 'fraction', divisor: n, isCustomN: false })}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums shrink-0 tactile-press ${
+                active ? theme.pillActive : theme.pillIdle
+              }`}
+            >
+              1/{n}
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          aria-pressed={isCustomN}
+          onClick={() =>
+            selectPreset({
+              mode: 'fraction',
+              isCustomN: true,
+              divisor: Number(splitState.divisor) >= 5 ? Number(splitState.divisor) : 5
+            })
+          }
+          className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums shrink-0 tactile-press ${
+            isCustomN ? theme.pillActive : theme.pillIdle
+          }`}
+        >
+          {isCustomN ? `1/${customDivisor}` : '1/n'}
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={splitState.mode === 'owed'}
+          onClick={() => selectPreset({ mode: 'owed', isCustomN: false })}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${
+            splitState.mode === 'owed' ? theme.pillActive : theme.pillIdle
+          }`}
+        >
+          All Owed
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={splitState.mode === 'custom'}
+          onClick={() =>
+            selectPreset({
+              mode: 'custom',
+              isCustomN: false,
+              customShare:
+                splitState.customShare !== ''
+                  ? splitState.customShare
+                  : totalAmount > 0
+                  ? String(preview.myShare)
+                  : ''
+            })
+          }
+          className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${
+            splitState.mode === 'custom' ? theme.pillActive : theme.pillIdle
+          }`}
+        >
+          Custom
+        </button>
+      </div>
+
+      {isCustomN && (
+        <div className={`flex items-center justify-between gap-2 px-3 py-1 rounded-full text-[11px] ${theme.notePill}`}>
+          <span className={`font-display font-bold ${theme.textSecondary}`}>Split by (n)</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Decrease split count"
+              onClick={() => {
+                playQuickChip();
+                setDivisorCount(customDivisor - 1);
+              }}
+              className={`w-6 h-6 rounded-full text-xs font-display font-bold flex items-center justify-center tactile-press ${theme.pillIdle}`}
+            >
+              −
+            </button>
+            <input
+              type="number"
+              inputMode="numeric"
+              min="2"
+              max="99"
+              aria-label="Number of people splitting"
+              value={splitState.divisor}
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw === '') {
+                  onChange({ ...splitState, enabled: true, mode: 'fraction', isCustomN: true, divisor: '' });
+                  return;
+                }
+                const parsed = Math.max(1, Math.min(99, Math.floor(Number(raw) || 2)));
+                onChange({ ...splitState, enabled: true, mode: 'fraction', isCustomN: true, divisor: parsed });
+              }}
+              onBlur={() => {
+                if (!splitState.divisor || Number(splitState.divisor) < 2) setDivisorCount(2);
+              }}
+              className={`w-12 text-center bg-transparent text-[16px] leading-none font-display font-bold tabular-nums focus:outline-none ${theme.textPrimary}`}
+            />
+            <button
+              type="button"
+              aria-label="Increase split count"
+              onClick={() => {
+                playQuickChip();
+                setDivisorCount(customDivisor + 1);
+              }}
+              className={`w-6 h-6 rounded-full text-xs font-display font-bold flex items-center justify-center tactile-press ${theme.pillIdle}`}
+            >
+              +
+            </button>
+          </div>
+        </div>
+      )}
+
+      {splitState.mode === 'custom' && (
+        <div className={`flex items-center justify-between gap-2 px-3 py-1 rounded-full text-[11px] ${theme.notePill}`}>
+          <span className={`font-display font-bold shrink-0 ${theme.textSecondary}`}>
+            Your share ({currencySymbol})
+          </span>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0"
+            placeholder="0"
+            aria-label="Your share amount"
+            value={splitState.customShare}
+            onChange={(e) =>
+              onChange({ ...splitState, enabled: true, mode: 'custom', isCustomN: false, customShare: e.target.value })
+            }
+            className={`w-24 text-right bg-transparent text-[16px] leading-none font-display font-bold tabular-nums focus:outline-none ${
+              preview.invalid || exceedsSettled ? 'text-[#F26B5B]' : theme.textPrimary
+            }`}
+          />
+        </div>
+      )}
+
+      {(!compact || exceedsSettled || (splitState.mode === 'custom' && preview.invalid && totalAmount > 0)) && (
+        <div className="flex items-center justify-between px-1 text-[11px] font-semibold">
+          {exceedsSettled ? (
+            <span className="text-[#F26B5B]">
+              Owed amount can&apos;t be less than {currencySymbol}
+              {settledFloor.toLocaleString('en-IN')} already settled.
+            </span>
+          ) : splitState.mode === 'custom' && preview.invalid && totalAmount > 0 ? (
+            <span className="text-[#F26B5B]">
+              Enter a share smaller than {currencySymbol}
+              {totalAmount.toLocaleString('en-IN')}.
+            </span>
+          ) : totalAmount > 0 ? (
+            <>
+              <span className={theme.textSecondary}>
+                Your share:{' '}
+                <strong className={`font-display tabular-nums ${theme.textPrimary}`}>
+                  {currencySymbol}
+                  {preview.myShare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                </strong>
+              </span>
+              <span className="text-[#F4B942] font-display font-bold tabular-nums">
+                Owed: {currencySymbol}
+                {preview.owed.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              </span>
+            </>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

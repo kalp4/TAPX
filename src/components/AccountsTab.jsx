@@ -1,6 +1,6 @@
 import React from 'react';
 import { ACCOUNT_COLORS } from '../constants';
-import { formatTimeOnly, getCategoryAccentColor } from '../analytics';
+import { formatTimeOnly, getCategoryAccentColor, isSettlementTx } from '../analytics';
 import { playQuickChip } from '../sounds';
 import { EmptyState, SegmentedControl } from './Controls';
 
@@ -24,6 +24,9 @@ export function AccountsTab({
   setActivitySearch,
   activityTypeFilter,
   setActivityTypeFilter,
+  activitySplitOnly,
+  setActivitySplitOnly,
+  splitSummary,
   groupedTransactions,
   visibleCount,
   totalMatchedCount,
@@ -193,6 +196,44 @@ export function AccountsTab({
         />
       </div>
 
+      {(splitSummary?.totalPendingOwed > 0 || activitySplitOnly) && (
+        <button
+          type="button"
+          aria-pressed={activitySplitOnly}
+          onClick={() => {
+            playQuickChip();
+            setActivitySplitOnly((prev) => !prev);
+          }}
+          className={`shrink-0 w-full px-3.5 py-2 rounded-2xl flex items-center justify-between text-xs font-display font-bold tactile-press ${
+            activitySplitOnly ? theme.pillActive : theme.card
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <span aria-hidden="true">🤝</span>
+            <span className="truncate">
+              Owed to you:{' '}
+              <span className="tabular-nums">
+                {privacyMode
+                  ? `${currencySymbol}••••`
+                  : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
+              </span>
+            </span>
+            <span className={`text-[10.5px] font-semibold ${activitySplitOnly ? 'opacity-80' : theme.textMuted}`}>
+              · {splitSummary.pendingSplitCount} pending
+            </span>
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10.5px] shrink-0 ${
+              activitySplitOnly
+                ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}`
+                : theme.textSecondary
+            }`}
+          >
+            {activitySplitOnly ? 'Showing Pending ✕' : 'Filter'}
+          </span>
+        </button>
+      )}
+
       {/* Transaction Feed */}
       <div
         className="flex-1 min-h-0 custom-scroll space-y-3"
@@ -201,10 +242,18 @@ export function AccountsTab({
         {groupedTransactions.length === 0 ? (
           <EmptyState
             theme={theme}
-            icon="🧾"
-            title={activitySearch ? 'No matching entries' : 'No activity yet'}
+            icon={activitySplitOnly ? '🤝' : '🧾'}
+            title={
+              activitySplitOnly
+                ? 'No unsettled splits'
+                : activitySearch
+                ? 'No matching entries'
+                : 'No activity yet'
+            }
             subtitle={
-              activitySearch
+              activitySplitOnly
+                ? 'All split expenses are settled, or clear the pending filter to view all activity.'
+                : activitySearch
                 ? 'Adjust your search query or clear the active account filter.'
                 : 'Log your first expense, income, or transfer from the Keypad.'
             }
@@ -231,9 +280,13 @@ export function AccountsTab({
                 const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
                 const destinationAccount = accounts.find((item) => item.id === tx.to_wallet_id);
                 const { category, cleanNote } = resolveTxCategory(tx);
+                const isSettlement = isSettlementTx(tx);
+                const splitInfo = splitSummary?.splitInfoById?.get(tx.id) || null;
                 const badgeColor =
                   tx.type === 'transfer'
                     ? '#F4B942'
+                    : isSettlement
+                    ? '#5C9EAD'
                     : tx.type === 'income'
                     ? '#52B788'
                     : getCategoryAccentColor(category, index);
@@ -250,18 +303,24 @@ export function AccountsTab({
                         className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base shrink-0 ${theme.iconBadge}`}
                         style={{ backgroundColor: badgeColor }}
                       >
-                        {tx.type === 'transfer' ? '⇄' : category?.icon || (tx.type === 'income' ? '💰' : '💸')}
+                        {tx.type === 'transfer'
+                          ? '⇄'
+                          : isSettlement
+                          ? '🤝'
+                          : category?.icon || (tx.type === 'income' ? '💰' : '💸')}
                       </div>
                       <div className="min-w-0">
                         <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>
                           {tx.type === 'transfer'
                             ? `${sourceAccount?.name || 'Account'} → ${destinationAccount?.name || 'Account'}`
-                            : cleanNote || category?.name || (tx.type === 'income' ? 'Income' : 'Expense')}
+                            : cleanNote ||
+                              (isSettlement ? 'Split Payback' : category?.name) ||
+                              (tx.type === 'income' ? 'Income' : 'Expense')}
                         </p>
                         <div className={`flex items-center gap-1.5 text-[11px] font-medium ${theme.textMuted}`}>
                           <span className="truncate">
                             {sourceAccount?.name || 'Account'}
-                            {cleanNote && category?.name ? ` · ${category.name}` : ''}
+                            {cleanNote && category?.name && !isSettlement ? ` · ${category.name}` : ''}
                             {tx.created_at ? ` · ${formatTimeOnly(tx.created_at)}` : ''}
                           </span>
                           {tx.pendingSync && (
@@ -278,26 +337,60 @@ export function AccountsTab({
                               ⚡ Back Tap
                             </span>
                           )}
+                          {isSettlement && (
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full bg-[#52B788]/20 text-[#52B788] border font-display font-bold shrink-0 ${theme.badgeBorder}`}
+                            >
+                              🤝 Payback
+                            </span>
+                          )}
+                          {splitInfo && (
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full border font-display font-bold shrink-0 tabular-nums ${theme.badgeBorder} ${
+                                splitInfo.pendingOwed > 0
+                                  ? 'bg-[#F4B942] text-[#1e1e1c]'
+                                  : 'bg-[#52B788]/20 text-[#52B788]'
+                              }`}
+                            >
+                              {splitInfo.pendingOwed > 0
+                                ? `🤝 ${
+                                    privacyMode
+                                      ? `${currencySymbol}•••`
+                                      : `${currencySymbol}${splitInfo.pendingOwed.toLocaleString('en-IN')}`
+                                  } owed`
+                                : '✓ Settled'}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0 pl-2">
-                      <span
-                        className={`text-xs font-display font-bold tabular-nums ${
-                          tx.type === 'income'
-                            ? 'text-[#52B788]'
-                            : tx.type === 'transfer'
-                            ? 'text-[#F4B942]'
-                            : theme.textAccent
-                        }`}
-                      >
-                        {privacyMode
-                          ? `${currencySymbol}•••`
-                          : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
-                              tx.amount || 0
-                            ).toLocaleString('en-IN')}`}
-                      </span>
+                      <div className="text-right">
+                        <span
+                          className={`block text-xs font-display font-bold tabular-nums ${
+                            tx.type === 'income'
+                              ? 'text-[#52B788]'
+                              : tx.type === 'transfer'
+                              ? 'text-[#F4B942]'
+                              : theme.textAccent
+                          }`}
+                        >
+                          {privacyMode
+                            ? `${currencySymbol}•••`
+                            : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
+                                tx.amount || 0
+                              ).toLocaleString('en-IN')}`}
+                        </span>
+                        {splitInfo && (
+                          <span className={`block text-[10px] font-semibold tabular-nums ${theme.textMuted}`}>
+                            Mine{' '}
+                            {privacyMode
+                              ? `${currencySymbol}•••`
+                              : `${currencySymbol}${splitInfo.myShare.toLocaleString('en-IN')}`}
+                          </span>
+                        )}
+                      </div>
                       <span className={`text-sm font-bold opacity-45 ${theme.textMuted}`} aria-hidden="true">›</span>
                     </div>
                   </button>

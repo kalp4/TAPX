@@ -25,12 +25,16 @@ import {
 import {
   cleanCategoryString,
   computeAnalytics,
+  computeSplitShareFromPreset,
+  computeSplitSummary,
   escapeCsvCell,
   findMatchingCategoryObj,
   formatDayGroupLabel,
   formatDisplayAmount,
   getInitialSyncSession,
+  getPersonalExpenseAmount,
   hasOAuthParamsInUrl,
+  isSettlementTx,
   parseShortcutCategoryTag,
   roundMoney
 } from './analytics';
@@ -58,6 +62,13 @@ const FOCUS_REFETCH_COOLDOWN_MS = 15000;
 const TX_PAGE_SIZE = 500;
 const TX_MAX_ROWS = 5000;
 const ACTIVITY_PAGE_STEP = 80;
+const DEFAULT_SPLIT_CONFIG = {
+  enabled: false,
+  mode: 'fraction',
+  divisor: 2,
+  isCustomN: false,
+  customShare: ''
+};
 
 function formatLocalDate(date) {
   return [
@@ -290,6 +301,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     cachedWorkspace?.categories?.find((c) => c.type === 'expense')?.id || ''
   );
   const [note, setNote] = useState('');
+  const [splitConfig, setSplitConfig] = useState(DEFAULT_SPLIT_CONFIG);
   const [isAmountAnimating, setIsAmountAnimating] = useState(false);
   const amountAnimTimerRef = useRef(null);
   const noteInputRef = useRef(null);
@@ -297,6 +309,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   // Accounts Filter & Insights Preferences
   const [activityAccountFilter, setActivityAccountFilter] = useState('all');
   const [activityTypeFilter, setActivityTypeFilter] = useState('all');
+  const [activitySplitOnly, setActivitySplitOnly] = useState(false);
   const [activitySearch, setActivitySearch] = useState('');
   const [activityLimit, setActivityLimit] = useState(ACTIVITY_PAGE_STEP);
   const [settingsSection, setSettingsSection] = useState('shortcut');
@@ -379,15 +392,16 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   }, []);
 
   const runMutation = async (operation) => {
-    if (mutationLockRef.current) return;
+    if (mutationLockRef.current) return false;
     mutationLockRef.current = true;
     dataVersionRef.current++;
     setIsMutating(true);
     try {
-      await operation();
+      return await operation();
     } catch (error) {
       playError();
       showToast(error?.message || 'Unable to save changes. Please retry.');
+      return false;
     } finally {
       mutationLockRef.current = false;
       dataVersionRef.current++;
@@ -841,6 +855,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     setDestinationAccountId(prevSource);
   };
 
+  const handleEntryTypeChange = useCallback((nextType) => {
+    setEntryType(nextType);
+    if (nextType !== 'expense') setSplitConfig(DEFAULT_SPLIT_CONFIG);
+  }, []);
+
   const submitTransaction = async () => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const numericAmount = roundMoney(parseFloat(amountStr));
@@ -861,6 +880,16 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
+    let splitCheck = { isSplit: false, myShare: numericAmount, owed: 0, invalid: false };
+    if (entryType === 'expense' && splitConfig.enabled) {
+      splitCheck = computeSplitShareFromPreset(numericAmount, splitConfig);
+      if (splitCheck.invalid) {
+        playError();
+        showToast(`Enter your share (< ${settings?.currency || '₹'}${numericAmount.toLocaleString('en-IN')}).`);
+        return;
+      }
+    }
+
     const id = newEntryId();
     const tempId = `temp-${id}`;
     const insertPayload = {
@@ -871,6 +900,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       category_id: entryType === 'transfer' ? null : effectiveSelectedCategoryId || null,
       type: entryType,
       amount: numericAmount,
+      ...(splitCheck.isSplit ? { my_share: splitCheck.myShare } : {}),
       note: note.trim(),
       source: 'app',
       created_at: buildIsoTimestampForDate(entryDate)
@@ -895,6 +925,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     setAmountStr('0');
     setNote('');
     setEntryDate(getTodayDateString());
+    setSplitConfig(DEFAULT_SPLIT_CONFIG);
     playSuccess(entryType);
 
     if (!navigator.onLine) {
@@ -902,9 +933,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
+    const currency = settings?.currency || '₹';
     const prefix = entryType === 'income' ? '+' : entryType === 'expense' ? '-' : '⇄ ';
     const dayTag = backdated ? ` (${formatDayGroupLabel(insertPayload.created_at)})` : '';
-    showToast(`${prefix}${settings?.currency || '₹'}${numericAmount.toLocaleString('en-IN')} logged${dayTag}`);
+    const splitTag = splitCheck.isSplit
+      ? ` · Mine ${currency}${splitCheck.myShare.toLocaleString('en-IN')}`
+      : ' logged';
+    showToast(`${prefix}${currency}${numericAmount.toLocaleString('en-IN')}${splitTag}${dayTag}`);
 
     try {
       await flushOfflineQueue();
@@ -938,7 +973,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       );
     }
 
-    setTransactions((prev) => prev.filter((tx) => tx.id !== id));
+    setTransactions((prev) =>
+      prev
+        .filter((tx) => tx.id !== id)
+        .map((tx) => (tx.split_parent_id === id ? { ...tx, split_parent_id: null } : tx))
+    );
     setAccounts((prev) => applyChanges(prev, reversalDeltas));
     setEditingTransaction(null);
     playDelete();
@@ -989,6 +1028,77 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     setEditingTransaction(tx);
   };
 
+  const splitSummary = useMemo(() => computeSplitSummary(transactions), [transactions]);
+
+  const recordSettlement = async (parentTx, draft) => {
+    const settleAmount = roundMoney(parseFloat(draft.amount));
+    const pendingOwed = splitSummary.splitInfoById.get(parentTx.id)?.pendingOwed || 0;
+    const currency = settings?.currency || '₹';
+
+    if (!settleAmount || settleAmount <= 0) {
+      playError();
+      showToast('Enter a payback amount greater than 0.');
+      return false;
+    }
+    if (settleAmount > pendingOwed) {
+      playError();
+      showToast(`Payback cannot exceed ${currency}${pendingOwed.toLocaleString('en-IN')} pending.`);
+      return false;
+    }
+    if (!draft.walletId) {
+      playError();
+      showToast('Select an account for payback.');
+      return false;
+    }
+
+    const id = newEntryId();
+    const tempId = `temp-${id}`;
+    const parentNote = parseShortcutCategoryTag(parentTx.note).cleanNote;
+    const insertPayload = {
+      id,
+      user_id: userId,
+      wallet_id: draft.walletId,
+      to_wallet_id: null,
+      category_id: null,
+      type: 'income',
+      amount: settleAmount,
+      note: parentNote ? `Payback · ${parentNote}` : 'Split Payback',
+      source: 'app',
+      split_parent_id: parentTx.id,
+      created_at: buildIsoTimestampForDate(draft.date)
+    };
+
+    try {
+      mutateOfflineQueue((items) => [...items, { tempId, action: 'insert_tx', payload: insertPayload }]);
+    } catch {
+      showToast('Device storage is unavailable.');
+      return false;
+    }
+
+    dataVersionRef.current++;
+    setTransactions((prev) =>
+      [{ ...insertPayload, id: tempId, pendingSync: true }, ...prev].sort(
+        (a, b) => new Date(b.created_at) - new Date(a.created_at)
+      )
+    );
+    setAccounts((prev) => applyChanges(prev, new Map(walletChanges(insertPayload))));
+    playSuccess('income');
+    showToast(
+      navigator.onLine
+        ? `+${currency}${settleAmount.toLocaleString('en-IN')} settled`
+        : `+${currency}${settleAmount.toLocaleString('en-IN')} settled offline`
+    );
+
+    try {
+      await flushOfflineQueue();
+    } catch {
+      if (queueRef.current.some((item) => item.tempId === tempId)) {
+        showToast('Saved locally. Tap Pending to retry synchronization.');
+      }
+    }
+    return true;
+  };
+
   const saveEditedTransaction = async (originalTx, draft) => {
     const newAmount = roundMoney(parseFloat(draft.amount));
     if (!newAmount || newAmount <= 0) {
@@ -1005,6 +1115,33 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
+    const settledAmount = splitSummary.splitInfoById.get(originalTx.id)?.settledAmount || 0;
+    const nextMyShare =
+      originalTx.type === 'expense' && draft.myShare !== null && draft.myShare !== undefined
+        ? roundMoney(draft.myShare)
+        : null;
+
+    if (originalTx.type === 'expense') {
+      if (draft.myShare !== null && draft.myShare !== undefined) {
+        if (!Number.isFinite(draft.myShare) || nextMyShare < 0 || nextMyShare >= newAmount) {
+          playError();
+          showToast(`Enter your share (< ${settings?.currency || '₹'}${newAmount.toLocaleString('en-IN')}).`);
+          return;
+        }
+        if (roundMoney(newAmount - nextMyShare) < settledAmount) {
+          playError();
+          showToast(
+            `Owed amount cannot be less than ${settings?.currency || '₹'}${settledAmount.toLocaleString('en-IN')} settled.`
+          );
+          return;
+        }
+      } else if (settledAmount > 0) {
+        playError();
+        showToast('Delete linked paybacks before removing split.');
+        return;
+      }
+    }
+
     const origDate = originalTx.created_at ? new Date(originalTx.created_at) : new Date();
     const origDateStr = !isNaN(origDate.getTime()) ? formatLocalDate(origDate) : '';
     const nextCreatedAt =
@@ -1012,12 +1149,16 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         ? buildIsoTimestampForDate(draft.date, originalTx.created_at)
         : originalTx.created_at;
 
+    const shouldIncludeMyShare =
+      originalTx.type === 'expense' && (nextMyShare !== null || originalTx.my_share !== undefined && originalTx.my_share !== null);
+
     const updatedFields = {
       amount: newAmount,
       note: draft.note.trim(),
       wallet_id: nextAccountId,
       to_wallet_id: nextDestId,
-      category_id: originalTx.type === 'transfer' ? null : draft.categoryId || null,
+      category_id: originalTx.type === 'transfer' || isSettlementTx(originalTx) ? null : draft.categoryId || null,
+      ...(shouldIncludeMyShare ? { my_share: nextMyShare } : {}),
       created_at: nextCreatedAt
     };
 
@@ -1194,7 +1335,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     if (entryType === 'transfer') return [];
     const frequencyMap = new Map();
     transactions.slice(0, 120).forEach((tx, index) => {
-      if (tx.type !== entryType) return;
+      if (tx.type !== entryType || isSettlementTx(tx)) return;
       const amount = Number(tx.amount) || 0;
       if (amount <= 0) return;
       const { category, cleanNote } = resolveTxCategory(tx);
@@ -1233,6 +1374,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         return false;
       }
       if (activityTypeFilter !== 'all' && tx.type !== activityTypeFilter) return false;
+      if (activitySplitOnly) {
+        const info = splitSummary.splitInfoById.get(tx.id);
+        if (!info || info.pendingOwed <= 0) return false;
+      }
       if (!query) return true;
       const source = accountById.get(tx.wallet_id);
       const dest = accountById.get(tx.to_wallet_id);
@@ -1243,7 +1388,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         .toLowerCase()
         .includes(query);
     });
-  }, [transactions, activityAccountFilter, activityTypeFilter, activitySearch, accountById, resolveTxCategory]);
+  }, [transactions, activityAccountFilter, activityTypeFilter, activitySplitOnly, activitySearch, accountById, resolveTxCategory, splitSummary]);
 
   const groupedTransactions = useMemo(() => {
     const groups = [];
@@ -1277,7 +1422,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
-    const headers = ['Date', 'Time', 'Type', 'Category', 'Account', 'To Account', 'Amount', 'Currency', 'Note', 'Source'];
+    const headers = ['Date', 'Time', 'Type', 'Category', 'Account', 'To Account', 'Amount', 'My Share', 'Currency', 'Note', 'Source'];
     const lines = [headers.map(escapeCsvCell).join(',')];
 
     rows.forEach((tx) => {
@@ -1285,15 +1430,17 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       const source = accountById.get(tx.wallet_id);
       const dest = accountById.get(tx.to_wallet_id);
       const { category, cleanNote } = resolveTxCategory(tx);
+      const isSettlement = isSettlementTx(tx);
       lines.push(
         [
           !isNaN(d.getTime()) ? formatLocalDate(d) : '',
           !isNaN(d.getTime()) ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '',
-          tx.type || 'expense',
-          tx.type === 'transfer' ? 'Transfer' : category?.name || 'Uncategorized',
+          isSettlement ? 'settlement' : tx.type || 'expense',
+          tx.type === 'transfer' ? 'Transfer' : isSettlement ? 'Payback' : category?.name || 'Uncategorized',
           source?.name || '',
           dest?.name || '',
           Number(tx.amount || 0).toFixed(2),
+          tx.type === 'expense' ? getPersonalExpenseAmount(tx).toFixed(2) : '',
           settings?.currency || '₹',
           cleanNote || '',
           tx.source || 'app'
@@ -1474,7 +1621,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             tabTransitionClass={tabTransitionClass}
             privacyMode={privacyMode}
             entryType={entryType}
-            setEntryType={setEntryType}
+            setEntryType={handleEntryTypeChange}
             entryDate={entryDate}
             setEntryDate={setEntryDate}
             todayDateStr={getTodayDateString()}
@@ -1501,6 +1648,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             onQuickAddAmount={handleQuickAddAmount}
             onSwapTransferAccounts={handleSwapTransferAccounts}
             onSubmitTransaction={submitTransaction}
+            splitConfig={splitConfig}
+            setSplitConfig={setSplitConfig}
             onOpenNewAccount={() => {
               playModalOpen();
               setPendingDeleteId(null);
@@ -1529,6 +1678,9 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             setActivitySearch={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySearch(next); }}
             activityTypeFilter={activityTypeFilter}
             setActivityTypeFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityTypeFilter(next); }}
+            activitySplitOnly={activitySplitOnly}
+            setActivitySplitOnly={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySplitOnly(next); }}
+            splitSummary={splitSummary}
             groupedTransactions={groupedTransactions}
             visibleCount={Math.min(activityLimit, matchingTransactions.length)}
             totalMatchedCount={matchingTransactions.length}
@@ -1563,6 +1715,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             customEndDate={customEndDate}
             setCustomEndDate={setCustomEndDate}
             analyticsData={analyticsData}
+            splitSummary={splitSummary}
             currencySymbol={currencySymbol}
             selectedDonutCatId={selectedDonutCatId}
             setSelectedDonutCatId={setSelectedDonutCatId}
@@ -1660,9 +1813,17 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           currencySymbol={currencySymbol}
           wallets={accounts}
           categories={categories}
+          splitSummary={splitSummary}
+          allTransactions={transactions}
           pendingDeleteId={pendingDeleteId}
           busy={isMutating}
           onSave={(original, fields) => runMutation(() => saveEditedTransaction(original, fields))}
+          onRecordSettlement={(parentTx, draft) => runMutation(() => recordSettlement(parentTx, draft))}
+          onSelectTransaction={(nextTx) => {
+            playModalOpen();
+            setPendingDeleteId(null);
+            setEditingTransaction(nextTx);
+          }}
           onDelete={(id) => confirmOrRunDelete(id, () => deleteTransaction(id))}
           onClose={() => { setPendingDeleteId(null); setEditingTransaction(null); }}
         />

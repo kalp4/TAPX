@@ -28,6 +28,117 @@ export function roundMoney(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
 }
 
+export function isSettlementTx(tx) {
+  return Boolean(tx?.split_parent_id);
+}
+
+export function isSplitExpense(tx) {
+  if (tx?.type !== 'expense') return false;
+  if (tx.my_share === null || tx.my_share === undefined || tx.my_share === '') return false;
+  const amount = Number(tx.amount);
+  const share = Number(tx.my_share);
+  return Number.isFinite(amount) && Number.isFinite(share) && share >= 0 && share < amount;
+}
+
+export function getPersonalExpenseAmount(tx) {
+  if (tx?.type !== 'expense') return 0;
+  const amount = Math.max(0, Number(tx.amount) || 0);
+  if (tx.my_share !== null && tx.my_share !== undefined && tx.my_share !== '') {
+    const share = Number(tx.my_share);
+    if (Number.isFinite(share)) return roundMoney(Math.max(0, Math.min(amount, share)));
+  }
+  return roundMoney(amount);
+}
+
+export function computeSplitShareFromPreset(amount, splitState) {
+  const total = roundMoney(amount);
+  if (!splitState?.enabled || total <= 0) {
+    return { isSplit: false, myShare: total, owed: 0, invalid: false };
+  }
+
+  if (splitState.mode === 'owed') {
+    return { isSplit: true, myShare: 0, owed: total, invalid: false };
+  }
+
+  if (splitState.mode === 'custom') {
+    const raw = String(splitState.customShare ?? '').trim();
+    if (raw === '') {
+      return { isSplit: false, myShare: total, owed: 0, invalid: true };
+    }
+    const parsed = Number(raw);
+    const rounded = roundMoney(parsed);
+    const invalid = !Number.isFinite(parsed) || rounded < 0 || rounded >= total;
+    return {
+      isSplit: !invalid && rounded < total,
+      myShare: invalid ? total : rounded,
+      owed: invalid ? 0 : roundMoney(total - rounded),
+      invalid
+    };
+  }
+
+  const divisor = Math.max(2, Math.min(99, Math.floor(Number(splitState.divisor) || 2)));
+  const myShare = roundMoney(total / divisor);
+  const owed = roundMoney(Math.max(0, total - myShare));
+  return {
+    isSplit: myShare < total && owed > 0,
+    myShare,
+    owed,
+    invalid: false
+  };
+}
+
+export function computeSplitSummary(transactions = []) {
+  const settlementsByParentId = new Map();
+  for (const tx of transactions) {
+    if (!isSettlementTx(tx)) continue;
+    const parentId = tx.split_parent_id;
+    const amount = roundMoney(Number(tx.amount) || 0);
+    if (!settlementsByParentId.has(parentId)) {
+      settlementsByParentId.set(parentId, { totalSettled: 0, items: [] });
+    }
+    const bucket = settlementsByParentId.get(parentId);
+    bucket.totalSettled = roundMoney(bucket.totalSettled + amount);
+    bucket.items.push(tx);
+  }
+
+  const splitInfoById = new Map();
+  let totalPendingOwed = 0;
+  let pendingSplitCount = 0;
+
+  for (const tx of transactions) {
+    if (!isSplitExpense(tx)) continue;
+    const totalPaid = roundMoney(Number(tx.amount) || 0);
+    const myShare = getPersonalExpenseAmount(tx);
+    const originalOwed = roundMoney(Math.max(0, totalPaid - myShare));
+    const bucket = settlementsByParentId.get(tx.id);
+    const settledAmount = roundMoney(bucket?.totalSettled || 0);
+    const pendingOwed = roundMoney(Math.max(0, originalOwed - settledAmount));
+    const isSettled = pendingOwed <= 0;
+
+    if (pendingOwed > 0) {
+      totalPendingOwed = roundMoney(totalPendingOwed + pendingOwed);
+      pendingSplitCount += 1;
+    }
+
+    splitInfoById.set(tx.id, {
+      totalPaid,
+      myShare,
+      originalOwed,
+      settledAmount,
+      pendingOwed,
+      isSettled,
+      settlements: bucket?.items || []
+    });
+  }
+
+  return {
+    settlementsByParentId,
+    splitInfoById,
+    totalPendingOwed,
+    pendingSplitCount
+  };
+}
+
 export function getInitialSyncSession(cachedData) {
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -255,7 +366,7 @@ function buildTrendBars(filteredTx, periodStartDate, periodEndDate, effectiveDay
     filteredTx.reduce((total, tx) => {
       if (!tx?.created_at || tx.type !== 'expense') return total;
       const timestamp = new Date(tx.created_at).getTime();
-      return timestamp >= startMs && timestamp <= endMs ? total + (Number(tx.amount) || 0) : total;
+      return timestamp >= startMs && timestamp <= endMs ? total + getPersonalExpenseAmount(tx) : total;
     }, 0);
 
   if (effectiveDays <= 7) {
@@ -334,9 +445,12 @@ export function computeAnalytics({
 
     // Track current-month category totals independently of range selection for budget guardrails.
     if (tx.type === 'expense' && txDate.getMonth() === now.getMonth() && txDate.getFullYear() === now.getFullYear()) {
-      const { category } = resolveTxCategory(tx);
-      const key = category?.id || tx.category_id;
-      if (key) currentMonthCatTotals[key] = roundMoney((currentMonthCatTotals[key] || 0) + (Number(tx.amount) || 0));
+      const personalAmount = getPersonalExpenseAmount(tx);
+      if (personalAmount > 0) {
+        const { category } = resolveTxCategory(tx);
+        const key = category?.id || tx.category_id;
+        if (key) currentMonthCatTotals[key] = roundMoney((currentMonthCatTotals[key] || 0) + personalAmount);
+      }
     }
   }
 
@@ -359,6 +473,8 @@ export function computeAnalytics({
 
   let totalExpense = 0;
   let totalIncome = 0;
+  let totalSettledInPeriod = 0;
+  let owedCreatedInPeriod = 0;
   let shortcutCount = 0;
   let expenseCount = 0;
   const categoryTotals = {};
@@ -384,14 +500,25 @@ export function computeAnalytics({
   };
 
   for (const tx of filteredTx) {
-    const amount = Number(tx.amount) || 0;
+    const rawAmount = Number(tx.amount) || 0;
     if (tx.source === 'shortcut') shortcutCount++;
 
     if (tx.type === 'income') {
-      totalIncome += amount;
+      if (isSettlementTx(tx)) {
+        totalSettledInPeriod += rawAmount;
+      } else {
+        totalIncome += rawAmount;
+      }
       continue;
     }
     if (tx.type !== 'expense') continue;
+
+    const amount = getPersonalExpenseAmount(tx);
+    if (isSplitExpense(tx)) {
+      owedCreatedInPeriod += roundMoney(Math.max(0, rawAmount - amount));
+    }
+    // Exclude 100%-reimbursable expenses (my_share === 0) from personal spend averages and active spend days.
+    if (amount <= 0) continue;
 
     totalExpense += amount;
     expenseCount++;
@@ -426,6 +553,8 @@ export function computeAnalytics({
 
   totalExpense = roundMoney(totalExpense);
   totalIncome = roundMoney(totalIncome);
+  totalSettledInPeriod = roundMoney(totalSettledInPeriod);
+  owedCreatedInPeriod = roundMoney(owedCreatedInPeriod);
 
   let prevPeriodExpense = null;
   let prevPeriodIncome = null;
@@ -439,9 +568,8 @@ export function computeAnalytics({
       if (!tx?.created_at) continue;
       const d = new Date(tx.created_at);
       if (d < previousWindow.start || d > previousWindow.end) continue;
-      const amt = Number(tx.amount) || 0;
-      if (tx.type === 'expense') previousExp += amt;
-      else if (tx.type === 'income') previousInc += amt;
+      if (tx.type === 'expense') previousExp += getPersonalExpenseAmount(tx);
+      else if (tx.type === 'income' && !isSettlementTx(tx)) previousInc += Number(tx.amount) || 0;
     }
     prevPeriodExpense = roundMoney(previousExp);
     prevPeriodIncome = roundMoney(previousInc);
@@ -581,6 +709,8 @@ export function computeAnalytics({
     filteredTx,
     totalExpense,
     totalIncome,
+    totalSettledInPeriod,
+    owedCreatedInPeriod,
     netFlow: roundMoney(totalIncome - totalExpense),
     prevPeriodExpense,
     prevPeriodIncome,
@@ -611,7 +741,9 @@ export function computeAnalytics({
     totalBudgetLimit: roundMoney(budgetedCategories.reduce((sum, item) => sum + item.limit, 0)),
     totalBudgetSpent: roundMoney(budgetedCategories.reduce((sum, item) => sum + item.spent, 0)),
     walletBreakdown,
-    topExpenses: [...expenseList].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0)).slice(0, 5),
+    topExpenses: [...expenseList]
+      .sort((a, b) => getPersonalExpenseAmount(b) - getPersonalExpenseAmount(a))
+      .slice(0, 5),
     smartInsights
   };
 }

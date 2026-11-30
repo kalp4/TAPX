@@ -1,14 +1,25 @@
 import React, { useState } from 'react';
 import { ACCOUNT_COLORS, ACCOUNT_TYPES, CHART_COLORS } from '../constants';
-import { getCategoryAccentColor, parseShortcutCategoryTag, findMatchingCategoryObj, roundMoney } from '../analytics';
+import {
+  computeSplitShareFromPreset,
+  findMatchingCategoryObj,
+  formatDayGroupLabel,
+  getCategoryAccentColor,
+  isSettlementTx,
+  isSplitExpense,
+  parseShortcutCategoryTag,
+  roundMoney
+} from '../analytics';
 import { playQuickChip } from '../sounds';
 import {
   BottomSheet,
   BrandLogo,
   ColorSwatchPicker,
   IconPicker,
+  ProgressBar,
   SegmentedControl,
-  SelectionChip
+  SelectionChip,
+  SplitSharePicker
 } from './Controls';
 
 function formatLocalDateInput(isoTimestamp) {
@@ -361,18 +372,48 @@ export function CategoryModal({
   );
 }
 
+function deriveInitialSplitState(transaction) {
+  if (!isSplitExpense(transaction)) {
+    return { enabled: false, mode: 'fraction', divisor: 2, isCustomN: false, customShare: '' };
+  }
+  const total = Number(transaction.amount) || 0;
+  const share = Number(transaction.my_share);
+  if (share === 0) {
+    return { enabled: true, mode: 'owed', divisor: 2, isCustomN: false, customShare: '0' };
+  }
+  for (let n = 2; n <= 12; n++) {
+    if (roundMoney(total / n) === roundMoney(share)) {
+      return { enabled: true, mode: 'fraction', divisor: n, isCustomN: n > 4, customShare: String(share) };
+    }
+  }
+  return { enabled: true, mode: 'custom', divisor: 2, isCustomN: false, customShare: String(share) };
+}
+
 export function TransactionModal({
   theme,
   transaction,
   currencySymbol,
   wallets,
   categories,
+  splitSummary,
+  allTransactions = [],
   pendingDeleteId,
   busy,
   onSave,
+  onRecordSettlement,
+  onSelectTransaction,
   onDelete,
   onClose
 }) {
+  const isSettlement = isSettlementTx(transaction);
+  const parentSplitTx = isSettlement
+    ? allTransactions.find((item) => item.id === transaction.split_parent_id) || null
+    : null;
+  const existingSplitInfo =
+    transaction.type === 'expense' ? splitSummary?.splitInfoById?.get(transaction.id) || null : null;
+  const existingSettledAmount = existingSplitInfo?.settledAmount || 0;
+  const isPendingSync = Boolean(transaction.pendingSync || String(transaction.id).startsWith('temp-'));
+
   const { cleanNote, tagCategoryName } = parseShortcutCategoryTag(transaction.note);
   const resolvedCategory =
     (tagCategoryName && findMatchingCategoryObj(tagCategoryName, categories)) ||
@@ -384,6 +425,13 @@ export function TransactionModal({
   const [walletId, setWalletId] = useState(transaction.wallet_id || wallets[0]?.id || '');
   const [toWalletId, setToWalletId] = useState(transaction.to_wallet_id || wallets[1]?.id || '');
   const [categoryId, setCategoryId] = useState(resolvedCategory?.id || transaction.category_id || '');
+  const [splitState, setSplitState] = useState(() => deriveInitialSplitState(transaction));
+  const [showSettleBox, setShowSettleBox] = useState(false);
+  const [settleWalletId, setSettleWalletId] = useState(transaction.wallet_id || wallets[0]?.id || '');
+  const [settleAmount, setSettleAmount] = useState(() =>
+    existingSplitInfo?.pendingOwed > 0 ? String(existingSplitInfo.pendingOwed) : ''
+  );
+  const [settleDate, setSettleDate] = useState(() => formatLocalDateInput(null));
 
   const matchingCategories = categories.filter((c) => c.type === transaction.type);
   const selectedCategoryIdx = matchingCategories.findIndex((c) => c.id === categoryId);
@@ -391,13 +439,19 @@ export function TransactionModal({
   const headerIcon =
     transaction.type === 'transfer'
       ? '⇄'
+      : isSettlement
+      ? '🤝'
       : selectedCategory?.icon || (transaction.type === 'income' ? '💰' : '💸');
   const headerIconBg =
     transaction.type === 'transfer'
       ? '#F4B942'
+      : isSettlement
+      ? '#5C9EAD'
       : transaction.type === 'income'
       ? '#52B788'
       : getCategoryAccentColor(selectedCategory, Math.max(0, selectedCategoryIdx));
+  const modalTitle = isSettlement ? 'Edit Payback' : `Edit ${transaction.type}`;
+  const parsedAmount = roundMoney(parseFloat(amountInput) || 0);
 
   const selectSourceAccount = (nextId) => {
     playQuickChip();
@@ -415,23 +469,40 @@ export function TransactionModal({
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    let nextMyShare = null;
+    if (transaction.type === 'expense' && splitState.enabled) {
+      const splitResult = computeSplitShareFromPreset(parsedAmount, splitState);
+      nextMyShare = splitResult.invalid ? NaN : splitResult.myShare;
+    }
+
     onSave(transaction, {
       amount: amountInput,
       date: dateInput,
       note: noteInput,
       walletId,
       toWalletId,
-      categoryId
+      categoryId,
+      myShare: nextMyShare
     });
+  };
+
+  const handleConfirmSettle = async () => {
+    if (!onRecordSettlement) return;
+    const saved = await onRecordSettlement(transaction, {
+      amount: settleAmount,
+      walletId: settleWalletId,
+      date: settleDate
+    });
+    if (saved) setShowSettleBox(false);
   };
 
   return (
     <BottomSheet
       theme={theme}
-      title={`Edit ${transaction.type}`}
+      title={modalTitle}
       headerIcon={headerIcon}
       headerIconBg={headerIconBg}
-      capitalizeTitle
+      capitalizeTitle={!isSettlement}
       onClose={onClose}
       busy={busy}
       onSubmit={handleSubmit}
@@ -467,7 +538,7 @@ export function TransactionModal({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
-            {transaction.type === 'transfer' ? 'From Account' : 'Account'}
+            {transaction.type === 'transfer' ? 'From Account' : isSettlement ? 'Received Into' : 'Account'}
           </label>
           {transaction.type === 'transfer' && wallets.length > 1 && (
             <button
@@ -495,7 +566,32 @@ export function TransactionModal({
         </div>
       </div>
 
-      {transaction.type === 'transfer' ? (
+      {isSettlement ? (
+        <div className={`p-3 rounded-2xl flex items-center justify-between gap-2 text-xs ${theme.cardSubtle}`}>
+          <div className="min-w-0">
+            <p className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>Linked Split Expense</p>
+            <p className={`font-display font-bold truncate ${theme.textPrimary}`}>
+              {parentSplitTx
+                ? `${parseShortcutCategoryTag(parentSplitTx.note).cleanNote || 'Split expense'} · ${currencySymbol}${Number(
+                    parentSplitTx.amount || 0
+                  ).toLocaleString('en-IN')}`
+                : 'Original split removed'}
+            </p>
+          </div>
+          {parentSplitTx && onSelectTransaction && (
+            <button
+              type="button"
+              onClick={() => {
+                playQuickChip();
+                onSelectTransaction(parentSplitTx);
+              }}
+              className={`px-3 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${theme.pillIdle}`}
+            >
+              View Split
+            </button>
+          )}
+        </div>
+      ) : transaction.type === 'transfer' ? (
         <div className="space-y-1.5">
           <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
             To Account
@@ -551,6 +647,177 @@ export function TransactionModal({
               </SelectionChip>
             ))}
           </div>
+        </div>
+      )}
+
+      {transaction.type === 'expense' && (
+        <div className={`p-3 rounded-2xl space-y-2 ${theme.cardSubtle}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+              Split &amp; Reimburse
+            </span>
+            <button
+              type="button"
+              aria-pressed={splitState.enabled}
+              disabled={existingSettledAmount > 0 && splitState.enabled}
+              onClick={() => {
+                playQuickChip();
+                setSplitState((prev) => ({ ...prev, enabled: !prev.enabled }));
+              }}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${
+                splitState.enabled ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
+              } ${existingSettledAmount > 0 && splitState.enabled ? 'opacity-70 cursor-not-allowed' : ''}`}
+            >
+              🤝 {splitState.enabled ? 'Split On' : 'Split'}
+            </button>
+          </div>
+
+          {splitState.enabled && (
+            <SplitSharePicker
+              theme={theme}
+              totalAmount={parsedAmount}
+              currencySymbol={currencySymbol}
+              splitState={splitState}
+              onChange={setSplitState}
+              settledFloor={existingSettledAmount}
+            />
+          )}
+
+          {existingSplitInfo && (
+            <div className={`pt-2 border-t border-dashed space-y-2 ${theme.divider}`}>
+              <div className="flex items-center justify-between text-[11px] font-display font-bold">
+                <span className={theme.textSecondary}>
+                  Settled {currencySymbol}
+                  {existingSplitInfo.settledAmount.toLocaleString('en-IN')} / {currencySymbol}
+                  {existingSplitInfo.originalOwed.toLocaleString('en-IN')}
+                </span>
+                <span className={existingSplitInfo.pendingOwed > 0 ? 'text-[#F4B942]' : 'text-[#52B788]'}>
+                  {existingSplitInfo.pendingOwed > 0
+                    ? `${currencySymbol}${existingSplitInfo.pendingOwed.toLocaleString('en-IN')} pending`
+                    : '✓ Settled'}
+                </span>
+              </div>
+
+              <ProgressBar
+                theme={theme}
+                heightClass="h-2"
+                fillColor={existingSplitInfo.pendingOwed > 0 ? '#F4B942' : '#52B788'}
+                percentage={
+                  existingSplitInfo.originalOwed > 0
+                    ? Math.round((existingSplitInfo.settledAmount / existingSplitInfo.originalOwed) * 100)
+                    : 100
+                }
+              />
+
+              {existingSplitInfo.settlements.length > 0 && (
+                <div className="space-y-1">
+                  {existingSplitInfo.settlements.map((item) => {
+                    const acct = wallets.find((w) => w.id === item.wallet_id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onSelectTransaction?.(item)}
+                        className={`w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between text-[11px] font-semibold tactile-press ${theme.listRow}`}
+                      >
+                        <span className={`truncate ${theme.textSecondary}`}>
+                          {formatDayGroupLabel(item.created_at)} · {acct?.icon} {acct?.name || 'Account'}
+                        </span>
+                        <span className="font-display font-bold tabular-nums text-[#52B788] shrink-0">
+                          +{currencySymbol}
+                          {Number(item.amount || 0).toLocaleString('en-IN')} ›
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {existingSplitInfo.pendingOwed > 0 &&
+                (isPendingSync ? (
+                  <p className={`text-[11px] font-medium ${theme.textMuted}`}>
+                    Syncing entry before recording paybacks…
+                  </p>
+                ) : !showSettleBox ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playQuickChip();
+                      setSettleAmount(String(existingSplitInfo.pendingOwed));
+                      setSettleWalletId(transaction.wallet_id || wallets[0]?.id || '');
+                      setSettleDate(formatLocalDateInput(null));
+                      setShowSettleBox(true);
+                    }}
+                    className={`w-full py-2 rounded-full text-xs font-display font-bold tactile-press ${theme.primaryBtnIncome}`}
+                  >
+                    🤝 Settle {currencySymbol}
+                    {existingSplitInfo.pendingOwed.toLocaleString('en-IN')}
+                  </button>
+                ) : (
+                  <div className={`p-2.5 rounded-2xl space-y-2 ${theme.card}`}>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>
+                        Record Payback
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowSettleBox(false)}
+                        className={`text-[11px] font-display font-bold ${theme.textMuted}`}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      {wallets.map((w, index) => (
+                        <SelectionChip
+                          key={w.id}
+                          theme={theme}
+                          active={settleWalletId === w.id}
+                          accentColor={w.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length]}
+                          onClick={() => {
+                            playQuickChip();
+                            setSettleWalletId(w.id);
+                          }}
+                        >
+                          <span>{w.icon}</span>
+                          <span>{w.name}</span>
+                        </SelectionChip>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        max={existingSplitInfo.pendingOwed}
+                        aria-label="Payback amount"
+                        value={settleAmount}
+                        onChange={(e) => setSettleAmount(e.target.value)}
+                        className={`w-full rounded-2xl px-3 py-2 text-[16px] leading-snug font-display font-bold tabular-nums focus:outline-none ${theme.input}`}
+                      />
+                      <input
+                        type="date"
+                        aria-label="Payback date"
+                        value={settleDate}
+                        onChange={(e) => setSettleDate(e.target.value)}
+                        className={`w-full rounded-2xl px-3 py-2 text-[16px] leading-snug font-semibold focus:outline-none ${theme.input}`}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleConfirmSettle}
+                      className={`w-full py-2 rounded-full text-xs font-display font-bold tactile-press ${theme.primaryBtnIncome}`}
+                    >
+                      Confirm +{currencySymbol}
+                      {(roundMoney(parseFloat(settleAmount) || 0)).toLocaleString('en-IN')}
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
         </div>
       )}
 
