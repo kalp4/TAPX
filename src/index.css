@@ -72,6 +72,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Keep top UI and scroll containers completely clear of iOS/iPadOS status & notification bars */
+.app-safe-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 22px);
+}
+
+@media (min-width: 768px) and (pointer: coarse) {
+  .app-safe-top {
+    padding-top: max(calc(env(safe-area-inset-top, 0px) + 22px), 48px);
+  }
+}
+
 /* Auth View Halo (positioned clear of the top safe-area to match iOS status bar shading) */
 .surface-halo-dark {
   background: radial-gradient(

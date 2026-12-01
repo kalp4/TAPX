@@ -35,7 +35,7 @@ function formatLocalDateInput(isoTimestamp) {
 export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, onRemoveSavedAccount }) {
   return (
     <div
-      className={`h-full w-full ${theme.bg} custom-scroll select-none relative md:flex md:flex-col md:items-center md:p-6`}
+      className={`h-full w-full ${theme.bg} custom-scroll select-none relative md:flex md:flex-col md:items-center md:px-6 md:pb-6 md:pt-[max(calc(env(safe-area-inset-top,0px)+22px),48px)]`}
     >
       <div
         aria-hidden="true"

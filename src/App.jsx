@@ -275,13 +275,18 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     const rootNode = document.getElementById('root');
     if (rootNode) rootNode.style.backgroundColor = bgHex;
 
-    // Replace <meta name="theme-color"> so Safari updates status bar tinting consistently.
+    // Replace <meta name="theme-color"> and sync Apple status bar mode so Safari/PWA update cleanly.
     document.querySelectorAll('meta[name="theme-color"]').forEach((node) => node.remove());
     const meta = document.createElement('meta');
     meta.id = 'theme-color-meta';
     meta.name = 'theme-color';
     meta.content = bgHex;
     document.head.appendChild(meta);
+
+    const statusBarMeta = document.getElementById('apple-status-bar-meta');
+    if (statusBarMeta) {
+      statusBarMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
+    }
   }, [themePref, isDark]);
 
   // Navigation Dock & Scrubbing State
@@ -1603,16 +1608,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   return (
     <div
-      className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none flex flex-col max-w-md md:max-w-4xl md:px-3 lg:px-0 lg:max-w-none lg:flex-row mx-auto overflow-hidden relative select-none pt-[calc(env(safe-area-inset-top,0px)+22px)] lg:pt-0`}
+      className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none app-safe-top flex flex-col max-w-md md:max-w-4xl md:px-3 lg:px-0 lg:max-w-none lg:flex-row mx-auto overflow-hidden relative select-none`}
     >
       {/* Desktop & iPad Landscape Left Sidebar Rail */}
       <aside
         aria-label="Workspace sidebar"
-        className={`hidden lg:flex lg:flex-col lg:w-[244px] xl:w-[268px] shrink-0 border-r p-5 gap-4 overflow-y-auto custom-scroll ${theme.divider} ${
-          isDark ? 'bg-[#12141A]/55' : 'bg-[#FFFFFF]/70'
-        }`}
+        className={`hidden lg:flex lg:flex-col lg:w-[244px] xl:w-[268px] shrink-0 border-r px-5 pt-1 gap-4 overflow-y-auto custom-scroll ${theme.divider} ${theme.bg}`}
         style={{
-          paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)',
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)'
         }}
       >
@@ -1731,7 +1733,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           <div
             role="status"
             aria-live="polite"
-            className={`fixed lg:absolute left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+56px)] lg:top-4 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
+            className={`fixed lg:absolute left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+56px)] lg:top-2 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
           >
             <span>{toast.message}</span>
             {toast.onUndo && (
@@ -1788,10 +1790,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         </header>
 
         {/* Desktop & iPad Landscape Compact Workspace Header */}
-        <header
-          className="hidden lg:flex items-center justify-between gap-3 px-7 xl:px-9 pb-3 shrink-0"
-          style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)' }}
-        >
+        <header className="hidden lg:flex items-center justify-between gap-3 px-7 xl:px-9 pt-1 pb-3 shrink-0">
           <div className="min-w-0">
             <h1 className={`text-xl font-display font-bold tracking-tight leading-none ${theme.textPrimary}`}>
               {desktopTabMeta.title}
