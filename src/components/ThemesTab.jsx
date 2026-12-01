@@ -112,7 +112,7 @@ function ThemeVariantTile({
           <span className="text-[10.5px] font-display font-bold tabular-nums" style={{ color: resolved.textPrimary }}>
             ₹12k
           </span>
-          <span className="text-[9.5px] font-display font-bold tabular-nums" style={{ color: resolved.textAccent }}>
+          <span className="text-[9.5px] font-display font-bold tabular-nums" style={{ color: resolved.expenseText }}>
             -₹420
           </span>
         </div>
@@ -189,7 +189,7 @@ function ThemeFullPreview({ palette, isSignatureLight = false, isSignatureDark =
           >
             Food 🍔
           </span>
-          <span className="text-xs font-display font-bold tabular-nums" style={{ color: resolved.textAccent }}>
+          <span className="text-xs font-display font-bold tabular-nums" style={{ color: resolved.expenseText }}>
             -₹420
           </span>
         </div>

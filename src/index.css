@@ -35,9 +35,9 @@
     --v-income-rgb: 34, 211, 138;
     --v-income-text: #22D38A;
     --v-on-income: #0E0F13;
-    --v-expense: #FF5470;
-    --v-expense-rgb: 255, 84, 112;
-    --v-expense-text: #FF5470;
+    --v-expense: #FF453A;
+    --v-expense-rgb: 255, 69, 58;
+    --v-expense-text: #FF453A;
     --v-on-expense: #0E0F13;
     --v-transfer: #FFB800;
     --v-transfer-rgb: 255, 184, 0;
@@ -234,6 +234,13 @@
     border-color: var(--v-outline);
   }
 
+  .v-hero-card-expense {
+    background-color: var(--v-surface);
+    background-image: var(--v-sheen);
+    border: 2px solid rgba(var(--v-expense-rgb), 0.78);
+    box-shadow: inset 0 1px 0 rgba(var(--v-expense-rgb), 0.16), 0 5px 0 var(--v-outline);
+  }
+
   .v-hero-card-income {
     background-color: var(--v-surface);
     background-image: var(--v-sheen);
@@ -251,8 +258,8 @@
   .v-hero-card-warning {
     background-color: var(--v-surface);
     background-image: var(--v-sheen);
-    border: 2px solid rgba(var(--v-expense-rgb), 0.85);
-    box-shadow: inset 0 1px 0 rgba(var(--v-expense-rgb), 0.18), 0 5px 0 var(--v-outline);
+    border: 2px solid rgba(var(--v-expense-rgb), 0.96);
+    box-shadow: inset 0 1px 0 rgba(var(--v-expense-rgb), 0.24), 0 5px 0 var(--v-outline);
   }
 
   .v-account-card-hero {

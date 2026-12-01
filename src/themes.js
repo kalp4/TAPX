@@ -166,9 +166,13 @@ export const OBSIDIAN_PALETTE = {
   border: '#262A36',
   borderStrong: '#32384A',
   income: '#22D38A',
-  expense: '#FF5470',
+  expense: '#FF453A',
   transfer: '#FFB800',
   info: '#38BDF8',
+  incomeText: '#22D38A',
+  expenseText: '#FF453A',
+  transferText: '#FFB800',
+  infoText: '#38BDF8',
   dockBg: '#1E212B',
   activeSurface: '#C8FF2E',
   activeInk: '#0E0F13',
@@ -190,9 +194,13 @@ export const PORCELAIN_PALETTE = {
   border: '#DFE2E8',
   borderStrong: '#AEB3BC',
   income: '#10B981',
-  expense: '#F43F5E',
+  expense: '#EF4444',
   transfer: '#F59E0B',
   info: '#0EA5E9',
+  incomeText: '#059669',
+  expenseText: '#DC2626',
+  transferText: '#D97706',
+  infoText: '#0284C7',
   dockBg: '#FFFFFF',
   activeSurface: '#111318',
   activeInk: '#C8FF2E',
@@ -754,7 +762,7 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
   const info = normalizeHex(rawPalette?.info, baseDefaults.info);
 
   const incomeText = ensureAccessibleColor(income, surface, 4.5, '#065F46', '#6EE7B7');
-  const expenseText = ensureAccessibleColor(expense, surface, 4.5, '#9F1239', '#FDA4AF');
+  const expenseText = ensureAccessibleColor(expense, surface, 4.5, '#991B1B', '#FCA5A5');
   const transferText = ensureAccessibleColor(transfer, surface, 4.5, '#92400E', '#FCD34D');
   const infoText = ensureAccessibleColor(info, surface, 4.5, '#075985', '#7DD3FC');
 
@@ -1157,6 +1165,7 @@ export function getThemeTokens(themeInput) {
     sheetBg: 'v-sheet-bg',
     sheetHandle: 'v-sheet-handle',
     heroCard: 'v-hero-card',
+    heroCardExpense: 'v-hero-card-expense',
     heroCardIncome: 'v-hero-card-income',
     heroCardTransfer: 'v-hero-card-transfer',
     heroCardWarning: 'v-hero-card-warning',

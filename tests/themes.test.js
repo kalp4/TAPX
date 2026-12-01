@@ -73,6 +73,19 @@ test('all built-in theme families provide both dark and light modes meeting WCAG
         getContrastRatio(p.activeInk, p.activeSurface) >= 4.5,
         `${family.name} (${modeName}): activeInk on activeSurface failed AA`
       );
+      assert.ok(
+        getContrastRatio(p.expenseText, p.surface) >= 4.5,
+        `${family.name} (${modeName}): expenseText on surface failed AA`
+      );
+      const semanticMin = isSig && modeName === 'light' ? 3.0 : 4.5;
+      assert.ok(
+        getContrastRatio(p.incomeText, p.surface) >= semanticMin,
+        `${family.name} (${modeName}): incomeText on surface failed contrast`
+      );
+      assert.ok(
+        getContrastRatio(p.transferText, p.surface) >= semanticMin,
+        `${family.name} (${modeName}): transferText on surface failed contrast`
+      );
     }
   }
 });
@@ -237,6 +250,9 @@ test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars an
       'bg',
       'card',
       'heroCard',
+      'heroCardExpense',
+      'heroCardIncome',
+      'heroCardTransfer',
       'pillIdle',
       'pillActive',
       'primaryBtnExpense',
@@ -249,6 +265,14 @@ test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars an
       assert.ok(tokens[key], `Missing token property ${key}`);
     }
   }
+
+  const darkVars = buildCssVarsForPalette(darkTokens.palette);
+  const lightVars = buildCssVarsForPalette(lightTokens.palette);
+  assert.equal(darkVars['--v-expense-text'], '#FF453A');
+  assert.equal(lightVars['--v-expense-text'], '#DC2626');
+  assert.ok(darkVars['--v-income-text'] && lightVars['--v-income-text']);
+  assert.ok(darkVars['--v-transfer-text'] && lightVars['--v-transfer-text']);
+  assert.ok(darkVars['--v-info-text'] && lightVars['--v-info-text']);
 
   const vars = buildCssVarsForPalette(presetTokens.palette);
   assert.equal(vars['--v-canvas'], '#EEF4FF');

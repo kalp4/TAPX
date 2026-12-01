@@ -171,15 +171,15 @@ export function KeypadTab({
     ? theme.heroCardIncome
     : entryType === 'transfer'
     ? theme.heroCardTransfer
-    : theme.heroCard;
+    : theme.heroCardExpense;
 
   const heroAmbientGradient = willOverdraw
-    ? `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.expenseRgb}, ${theme.isDark ? 0.18 : 0.12}) 0%, rgba(${theme.expenseRgb}, 0) 70%)`
+    ? `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.expenseRgb}, ${theme.isDark ? 0.2 : 0.14}) 0%, rgba(${theme.expenseRgb}, 0) 70%)`
     : entryType === 'income'
     ? `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.incomeRgb}, ${theme.isDark ? 0.16 : 0.12}) 0%, rgba(${theme.incomeRgb}, 0) 70%)`
     : entryType === 'transfer'
     ? `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.transferRgb}, ${theme.isDark ? 0.16 : 0.12}) 0%, rgba(${theme.transferRgb}, 0) 70%)`
-    : `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.accentRgb}, ${theme.isDark ? 0.09 : 0.16}) 0%, rgba(${theme.accentRgb}, 0) 70%)`;
+    : `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.expenseRgb}, ${theme.isDark ? 0.16 : 0.12}) 0%, rgba(${theme.expenseRgb}, 0) 70%)`;
 
   const renderRecentEntriesCard = (visibilityClass, maxItems = 6) =>
     recentTransactions.length > 0 ? (
@@ -382,7 +382,7 @@ export function KeypadTab({
                 ? theme.incomeText
                 : entryType === 'transfer'
                 ? theme.transferText
-                : theme.textAccent
+                : theme.expenseText
             }`}
           >
             <span className={`text-2xl mr-1 font-display ${theme.textMuted}`}>
