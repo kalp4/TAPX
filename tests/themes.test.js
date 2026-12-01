@@ -1,18 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BUILT_IN_THEMES,
+  BUILT_IN_THEME_FAMILIES,
   CURATED_THEMES,
   CUSTOM_THEMES_KEY,
+  THEME_KEY,
+  THEME_MODE_KEY,
   buildCssVarsForPalette,
   createStarterPalette,
+  deriveOppositePalette,
   ensureAccessibleColor,
-  generateHarmoniousPalette,
+  generateHarmoniousPalettePair,
   getContrastInkColor,
   getContrastRatio,
   getThemeTokens,
   isColorDark,
   loadCustomThemes,
+  loadInitialThemePreferences,
   normalizeHex,
   resolveThemeDefinition,
   sanitizeCustomTheme,
@@ -35,36 +39,45 @@ function withMockLocalStorage(fn) {
     });
 }
 
-test('all built-in and curated themes meet WCAG AA contrast across core surfaces', () => {
-  assert.ok(CURATED_THEMES.length >= 10, 'Expected at least 10 curated preset themes');
+test('all built-in theme families provide both dark and light modes meeting WCAG AA contrast', () => {
+  assert.ok(BUILT_IN_THEME_FAMILIES.length >= 12, 'Expected 12 dual-mode theme families');
+  assert.ok(CURATED_THEMES.length >= 11, 'Expected at least 11 curated theme families');
 
-  for (const preset of BUILT_IN_THEMES) {
-    const p = synthesizeFullPalette(preset.palette, {
-      isSignatureDark: preset.id === 'dark',
-      isSignatureLight: preset.id === 'light'
-    });
+  for (const family of BUILT_IN_THEME_FAMILIES) {
+    assert.ok(family.dark && family.light, `${family.name}: must define both dark and light palettes`);
+    const isSig = Boolean(family.isSignature);
 
-    assert.ok(
-      getContrastRatio(p.textPrimary, p.surface) >= 4.5,
-      `${preset.name}: textPrimary on surface failed AA`
-    );
-    assert.ok(
-      getContrastRatio(p.textPrimary, p.canvas) >= 4.5,
-      `${preset.name}: textPrimary on canvas failed AA`
-    );
-    assert.ok(
-      getContrastRatio(p.textAccent, p.surface) >= 4.5,
-      `${preset.name}: textAccent on surface failed AA`
-    );
-    assert.ok(
-      getContrastRatio(p.activeInk, p.activeSurface) >= 4.5,
-      `${preset.name}: activeInk on activeSurface failed AA`
-    );
+    for (const [modeName, rawPalette] of [
+      ['dark', family.dark],
+      ['light', family.light]
+    ]) {
+      const p = synthesizeFullPalette(rawPalette, {
+        isSignatureDark: isSig && modeName === 'dark',
+        isSignatureLight: isSig && modeName === 'light'
+      });
+
+      assert.equal(p.isDark, modeName === 'dark', `${family.name} (${modeName}): polarity mismatch`);
+      assert.ok(
+        getContrastRatio(p.textPrimary, p.surface) >= 4.5,
+        `${family.name} (${modeName}): textPrimary on surface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.textPrimary, p.canvas) >= 4.5,
+        `${family.name} (${modeName}): textPrimary on canvas failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.textAccent, p.surface) >= 4.5,
+        `${family.name} (${modeName}): textAccent on surface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.activeInk, p.activeSurface) >= 4.5,
+        `${family.name} (${modeName}): activeInk on activeSurface failed AA`
+      );
+    }
   }
 });
 
 test('synthesizeFullPalette rescues low-contrast custom text and accent colors automatically', () => {
-  // Light card with white text + neon yellow accent -> must produce readable textPrimary and textAccent
   const lightResult = synthesizeFullPalette({
     canvas: '#FFFFFF',
     surface: '#FFFFFF',
@@ -79,7 +92,6 @@ test('synthesizeFullPalette rescues low-contrast custom text and accent colors a
   assert.ok(getContrastRatio(lightResult.textAccent, lightResult.surface) >= 4.5);
   assert.ok(getContrastRatio(lightResult.activeInk, lightResult.activeSurface) >= 4.5);
 
-  // Dark card with black text + deep navy accent -> must produce readable light textPrimary and textAccent
   const darkResult = synthesizeFullPalette({
     canvas: '#0A0B10',
     surface: '#141722',
@@ -95,42 +107,65 @@ test('synthesizeFullPalette rescues low-contrast custom text and accent colors a
   assert.ok(getContrastRatio(darkResult.activeInk, darkResult.activeSurface) >= 4.5);
 });
 
-test('resolveThemeDefinition resolves system, dark, light, presets, custom themes, and safe fallbacks', () => {
+test('resolveThemeDefinition resolves dual-mode families across system, dark, light, custom, and legacy signatures', () => {
   const customList = [
     sanitizeCustomTheme({
       id: 'custom-mint',
       name: 'Mint Pulse',
-      palette: createStarterPalette('dark')
+      dark: createStarterPalette('dark'),
+      light: createStarterPalette('light')
     })
   ];
 
-  const autoDark = resolveThemeDefinition('system', true, customList);
-  assert.equal(autoDark.id, 'dark');
-  assert.equal(autoDark.palette.isDark, true);
+  // Preset family respects dark, light, and system Auto switching
+  const indigoDark = resolveThemeDefinition('preset:midnight-indigo', 'dark', false, customList);
+  assert.equal(indigoDark.id, 'midnight-indigo');
+  assert.equal(indigoDark.palette.isDark, true);
 
-  const autoLight = resolveThemeDefinition('system', false, customList);
-  assert.equal(autoLight.id, 'light');
-  assert.equal(autoLight.palette.isDark, false);
+  const indigoLight = resolveThemeDefinition('preset:midnight-indigo', 'light', true, customList);
+  assert.equal(indigoLight.id, 'midnight-indigo');
+  assert.equal(indigoLight.palette.isDark, false);
 
-  const preset = resolveThemeDefinition('preset:warm-sand', true, customList);
-  assert.equal(preset.id, 'warm-sand');
-  assert.equal(preset.palette.isDark, false);
+  const indigoAutoLight = resolveThemeDefinition('preset:midnight-indigo', 'system', false, customList);
+  assert.equal(indigoAutoLight.resolvedMode, 'light');
+  assert.equal(indigoAutoLight.palette.isDark, false);
 
-  const custom = resolveThemeDefinition('custom:custom-mint', true, customList);
-  assert.equal(custom.id, 'custom-mint');
-  assert.equal(custom.name, 'Mint Pulse');
-  assert.equal(custom.isCustom, true);
+  // Custom family resolves both dark and light modes
+  const customDark = resolveThemeDefinition('custom:custom-mint', 'dark', false, customList);
+  assert.equal(customDark.name, 'Mint Pulse');
+  assert.equal(customDark.isCustom, true);
+  assert.equal(customDark.palette.isDark, true);
 
-  const missing = resolveThemeDefinition('custom:does-not-exist', true, customList);
-  assert.equal(missing.id, 'dark');
+  const customLight = resolveThemeDefinition('custom:custom-mint', 'light', true, customList);
+  assert.equal(customLight.name, 'Mint Pulse');
+  assert.equal(customLight.palette.isDark, false);
+
+  // Fallback on missing custom ID
+  const missing = resolveThemeDefinition('custom:missing-id', 'light', true, customList);
+  assert.equal(missing.id, 'default');
+  assert.equal(missing.palette.isDark, false);
 });
 
-test('custom theme persistence sanitizes hex codes and round-trips cleanly', async () => {
+test('loadInitialThemePreferences migrates legacy storage keys into family + mode seamlessly', async () => {
+  await withMockLocalStorage((store) => {
+    store.set(THEME_KEY, 'preset:warm-sand');
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:warm-sand', mode: 'light' });
+
+    store.set(THEME_KEY, 'system');
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'default', mode: 'system' });
+
+    store.set(THEME_KEY, 'preset:cyber-cherry');
+    store.set(THEME_MODE_KEY, 'light');
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:cyber-cherry', mode: 'light' });
+  });
+});
+
+test('custom theme persistence migrates legacy single-palette entries and round-trips dual-mode packs', async () => {
   await withMockLocalStorage((store) => {
     const saved = saveCustomThemes([
       {
-        id: 'custom-1',
-        name: '  Ocean Pop  ',
+        id: 'custom-legacy',
+        name: '  Ocean Legacy  ',
         palette: {
           canvas: '081418',
           surface: '#0f2229',
@@ -144,27 +179,58 @@ test('custom theme persistence sanitizes hex codes and round-trips cleanly', asy
     ]);
 
     assert.equal(saved.length, 1);
-    assert.equal(saved[0].name, 'Ocean Pop');
-    assert.equal(saved[0].palette.canvas, '#081418');
-    assert.equal(saved[0].palette.accent, '#2DD4BF');
+    assert.equal(saved[0].name, 'Ocean Legacy');
+    assert.equal(saved[0].dark.canvas, '#081418');
+    assert.equal(isColorDark(saved[0].light.canvas), false);
     assert.ok(store.has(CUSTOM_THEMES_KEY));
 
     const loaded = loadCustomThemes();
     assert.equal(loaded.length, 1);
-    assert.equal(loaded[0].id, 'custom-1');
-    assert.equal(loaded[0].palette.surface, '#0F2229');
+    assert.equal(loaded[0].dark.accent, '#2DD4BF');
+    assert.equal(isColorDark(loaded[0].light.canvas), false);
   });
+});
+
+test('deriveOppositePalette and generateHarmoniousPalettePair always produce accessible dual-mode pairs', () => {
+  const derivedLight = deriveOppositePalette(
+    {
+      canvas: '#120B1E',
+      surface: '#1C1230',
+      well: '#160D24',
+      accent: '#C084FC',
+      textPrimary: '#FAF5FF',
+      outline: '#07040C'
+    },
+    'light'
+  );
+  assert.equal(isColorDark(derivedLight.canvas), false);
+  const synthLight = synthesizeFullPalette(derivedLight);
+  assert.ok(getContrastRatio(synthLight.textPrimary, synthLight.surface) >= 4.5);
+  assert.ok(getContrastRatio(synthLight.activeInk, synthLight.activeSurface) >= 4.5);
+
+  for (let i = 0; i < 20; i++) {
+    const pair = generateHarmoniousPalettePair();
+    const d = synthesizeFullPalette(pair.dark);
+    const l = synthesizeFullPalette(pair.light);
+    assert.equal(d.isDark, true);
+    assert.equal(l.isDark, false);
+    assert.ok(getContrastRatio(d.textPrimary, d.surface) >= 4.5);
+    assert.ok(getContrastRatio(l.textPrimary, l.surface) >= 4.5);
+    assert.ok(getContrastRatio(d.activeInk, d.activeSurface) >= 4.5);
+    assert.ok(getContrastRatio(l.activeInk, l.activeSurface) >= 4.5);
+  }
 });
 
 test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars and token classes', () => {
   const darkTokens = getThemeTokens(true);
   const lightTokens = getThemeTokens(false);
-  const presetTokens = getThemeTokens(resolveThemeDefinition('preset:midnight-indigo', true, []));
+  const presetTokens = getThemeTokens(resolveThemeDefinition('preset:midnight-indigo', 'light', false, []));
 
   assert.equal(darkTokens.isDark, true);
   assert.equal(lightTokens.isDark, false);
   assert.equal(presetTokens.id, 'midnight-indigo');
-  assert.equal(presetTokens.accentHex, '#60A5FA');
+  assert.equal(presetTokens.isDark, false);
+  assert.equal(presetTokens.accentHex, '#2563EB');
 
   for (const tokens of [darkTokens, lightTokens, presetTokens]) {
     for (const key of [
@@ -185,12 +251,12 @@ test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars an
   }
 
   const vars = buildCssVarsForPalette(presetTokens.palette);
-  assert.equal(vars['--v-canvas'], '#0B1020');
-  assert.equal(vars['--v-accent'], '#60A5FA');
-  assert.equal(vars['--v-accent-rgb'], '96, 165, 250');
+  assert.equal(vars['--v-canvas'], '#EEF4FF');
+  assert.equal(vars['--v-accent'], '#2563EB');
+  assert.equal(vars['--v-accent-rgb'], '37, 99, 235');
 });
 
-test('hex helpers, contrast ink, and harmonious generator behave reliably', () => {
+test('hex helpers and contrast ink behave reliably', () => {
   assert.equal(normalizeHex('abc'), '#AABBCC');
   assert.equal(normalizeHex('invalid', '#123'), '#112233');
   assert.equal(isColorDark('#0E0F13'), true);
@@ -198,12 +264,4 @@ test('hex helpers, contrast ink, and harmonious generator behave reliably', () =
   assert.equal(getContrastInkColor('#FFFFFF', false), '#111318');
   assert.equal(getContrastInkColor('#0E0F13', true), '#F7F8FA');
   assert.ok(getContrastRatio(ensureAccessibleColor('#C8FF2E', '#FFFFFF', 4.5), '#FFFFFF') >= 4.5);
-
-  for (const mode of ['dark', 'light']) {
-    const generated = generateHarmoniousPalette(mode);
-    const synth = synthesizeFullPalette(generated);
-    assert.equal(synth.isDark, mode === 'dark');
-    assert.ok(getContrastRatio(synth.textPrimary, synth.surface) >= 4.5);
-    assert.ok(getContrastRatio(synth.activeInk, synth.activeSurface) >= 4.5);
-  }
 });

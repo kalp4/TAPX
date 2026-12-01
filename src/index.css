@@ -177,6 +177,7 @@
   .v-bg {
     background-color: var(--v-canvas);
     color: var(--v-text-primary);
+    transition: background-color 200ms ease, color 160ms ease;
   }
 
   @media (min-width: 640px) {
@@ -263,6 +264,7 @@
     background-color: var(--v-surface);
     border: 1px solid var(--v-card-border);
     box-shadow: var(--v-card-shadow);
+    transition: background-color 180ms ease, border-color 180ms ease;
   }
 
   .v-card-elevated {
@@ -892,7 +894,9 @@
   }
 
   .tactile-press,
-  .spring-ease {
+  .spring-ease,
+  .v-bg,
+  .v-card {
     transition-duration: 0.01ms !important;
   }
 

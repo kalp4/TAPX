@@ -21,12 +21,14 @@ import {
   SEEDED_KEY_PREFIX,
   SHARED_ICLOUD_SHORTCUT_URL,
   SOUND_KEY,
-  THEME_KEY
+  THEME_KEY,
+  THEME_MODE_KEY
 } from './constants';
 import {
   applyThemeToDocument,
   getThemeTokens,
   loadCustomThemes,
+  loadInitialThemePreferences,
   resolveThemeDefinition,
   sanitizeCustomTheme,
   saveCustomThemes,
@@ -250,11 +252,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [dbError, setDbError] = useState('');
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
-  const [themePref, setThemePref] = useState(() => {
-    try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; }
-  });
   const [customThemes, setCustomThemes] = useState(() => loadCustomThemes());
-  const [previewPalette, setPreviewPalette] = useState(null);
+  const [initialThemePrefs] = useState(() => loadInitialThemePreferences(customThemes));
+  const [themePref, setThemePref] = useState(initialThemePrefs.family);
+  const [themeMode, setThemeMode] = useState(initialThemePrefs.mode);
+  const [previewState, setPreviewState] = useState(null);
   const [privacyMode, setPrivacyMode] = useState(() => {
     try { return localStorage.getItem(PRIVACY_KEY) !== 'off'; } catch { return true; }
   });
@@ -278,26 +280,38 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   }, []);
 
   const activeThemeDef = useMemo(() => {
-    if (previewPalette) {
+    if (previewState) {
+      const variant = previewState.activeVariant === 'light' ? 'light' : 'dark';
+      const darkPalette = synthesizeFullPalette(previewState.dark);
+      const lightPalette = synthesizeFullPalette(previewState.light);
       return {
         id: 'custom-preview',
+        family: 'preview',
         pref: 'preview',
+        mode: variant,
+        resolvedMode: variant,
         name: 'Custom Preview',
         shortName: 'Preview',
+        displayName: `Custom Preview · ${variant === 'dark' ? 'Dark' : 'Light'}`,
         isCustom: true,
-        palette: synthesizeFullPalette(previewPalette)
+        palette: variant === 'light' ? lightPalette : darkPalette,
+        darkPalette,
+        lightPalette
       };
     }
-    return resolveThemeDefinition(themePref, systemPrefersDark, customThemes);
-  }, [previewPalette, themePref, systemPrefersDark, customThemes]);
+    return resolveThemeDefinition(themePref, themeMode, systemPrefersDark, customThemes);
+  }, [previewState, themePref, themeMode, systemPrefersDark, customThemes]);
 
   const isDark = activeThemeDef.palette.isDark;
   const theme = useMemo(() => getThemeTokens(activeThemeDef), [activeThemeDef]);
 
   useEffect(() => {
-    try { localStorage.setItem(THEME_KEY, themePref); } catch {}
+    try {
+      localStorage.setItem(THEME_KEY, themePref);
+      localStorage.setItem(THEME_MODE_KEY, themeMode);
+    } catch {}
     applyThemeToDocument(activeThemeDef);
-  }, [themePref, activeThemeDef]);
+  }, [themePref, themeMode, activeThemeDef]);
 
   // Navigation Dock & Scrubbing State
   const [activeTab, setActiveTab] = useState('pad');
@@ -386,7 +400,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     mountedRef.current = true;
     const handleStorageSync = (event) => {
       if (event.key === THEME_KEY) {
-        setThemePref(event.newValue || 'dark');
+        setThemePref(event.newValue || 'default');
+        return;
+      }
+      if (event.key === THEME_MODE_KEY) {
+        setThemeMode(event.newValue || 'dark');
         return;
       }
       if (event.key === CUSTOM_THEMES_KEY) {
@@ -792,7 +810,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) {
       document.activeElement.blur();
     }
-    setPreviewPalette(null);
+    setPreviewState(null);
     expandDockBriefly(260);
     playTabSwitch();
     if (activeTab === 'themes' && nextTabId === 'settings') {
@@ -818,7 +836,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   };
 
   const handleSaveCustomTheme = useCallback(
-    (draftTheme) => {
+    (draftTheme, nextMode = null) => {
       const customId =
         draftTheme.id ||
         `custom-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now()}`;
@@ -826,7 +844,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         {
           id: customId,
           name: draftTheme.name,
-          palette: draftTheme.palette,
+          dark: draftTheme.dark,
+          light: draftTheme.light,
           updatedAt: new Date().toISOString()
         },
         customThemes.length + 1
@@ -839,6 +858,9 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         return saveCustomThemes(nextList);
       });
       setThemePref(`custom:${nextEntry.id}`);
+      if (nextMode === 'dark' || nextMode === 'light' || nextMode === 'system') {
+        setThemeMode(nextMode);
+      }
       return nextEntry;
     },
     [customThemes.length]
@@ -872,7 +894,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     const nearest = Math.round(index);
     const targetTab = NAV_TABS[nearest]?.id;
     if (targetTab && targetTab !== activeTab) {
-      setPreviewPalette(null);
+      setPreviewState(null);
       playTabSwitch();
       if (activeTab === 'themes' && targetTab === 'settings') {
         setTabDirection('left');
@@ -1769,10 +1791,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             type="button"
             onClick={() => {
               playQuickChip();
-              setThemePref(isDark ? 'light' : 'dark');
+              setThemeMode(isDark ? 'light' : 'dark');
             }}
-            aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-            title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label={`Switch ${theme.name} to ${isDark ? 'Light' : 'Dark'} mode`}
+            title={`Switch ${theme.name} to ${isDark ? 'Light' : 'Dark'} mode`}
             className={`w-8 h-8 rounded-full flex items-center justify-center text-sm shrink-0 tactile-press ${theme.pillIdle}`}
           >
             {isDark ? '☀️' : '🌙'}
@@ -2099,7 +2121,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 theme={theme}
                 tabTransitionClass={tabTransitionClass}
                 themePref={themePref}
-                setThemePref={setThemePref}
+                themeMode={themeMode}
+                setThemeMode={setThemeMode}
                 onOpenThemesTab={openThemesTab}
                 soundEnabled={soundEnabled}
                 onToggleSound={(enabled) => {
@@ -2157,18 +2180,23 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 theme={theme}
                 tabTransitionClass={tabTransitionClass}
                 themePref={themePref}
+                themeMode={themeMode}
+                setThemeMode={setThemeMode}
                 systemPrefersDark={systemPrefersDark}
                 customThemes={customThemes}
-                onSelectThemePref={(nextPref) => {
-                  setPreviewPalette(null);
-                  setThemePref(nextPref);
+                onSelectTheme={(nextFamily, nextMode = null) => {
+                  setPreviewState(null);
+                  setThemePref(nextFamily);
+                  if (nextMode === 'dark' || nextMode === 'light' || nextMode === 'system') {
+                    setThemeMode(nextMode);
+                  }
                 }}
                 onSaveCustomTheme={handleSaveCustomTheme}
                 onDeleteCustomTheme={(customId) =>
                   confirmOrRunDelete(customId, async () => {
                     setCustomThemes((prev) => saveCustomThemes(prev.filter((item) => item.id !== customId)));
                     if (themePref === `custom:${customId}`) {
-                      setThemePref(isDark ? 'dark' : 'light');
+                      setThemePref('default');
                     }
                     playDelete();
                     showToast('Custom theme deleted');
@@ -2176,7 +2204,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                   })
                 }
                 pendingDeleteId={pendingDeleteId}
-                onPreviewPalette={setPreviewPalette}
+                onPreviewTheme={setPreviewState}
                 onBackToSettings={() => selectTab('settings')}
                 showToast={showToast}
                 copyToClipboard={copyToClipboard}

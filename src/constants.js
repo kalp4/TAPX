@@ -1,6 +1,7 @@
 export {
   CUSTOM_THEMES_KEY,
   THEME_KEY,
+  THEME_MODE_KEY,
   THEME_PAINT_CACHE_KEY,
   getContrastInkColor,
   getThemeTokens

@@ -22,7 +22,8 @@ export function SettingsTab({
   theme,
   tabTransitionClass,
   themePref,
-  setThemePref,
+  themeMode,
+  setThemeMode,
   onOpenThemesTab,
   soundEnabled,
   onToggleSound,
@@ -87,7 +88,7 @@ export function SettingsTab({
           <div className="min-w-0 flex-1">
             <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Appearance</p>
             <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>
-              {theme.name || 'Select interface theme'}
+              {theme.displayName || theme.name || 'Select interface theme'}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -96,16 +97,16 @@ export function SettingsTab({
               variant="compact"
               soundMode="chip"
               options={THEME_OPTIONS}
-              value={themePref}
-              onChange={setThemePref}
+              value={themeMode}
+              onChange={setThemeMode}
             />
             <button
               type="button"
               onClick={onOpenThemesTab}
               aria-label="Open Theme Studio"
-              title="More themes & custom builder"
+              title={`Theme Studio · ${theme.name || 'More themes'}`}
               className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 tactile-press ${
-                themePref !== 'system' && themePref !== 'light' && themePref !== 'dark'
+                themePref !== 'default'
                   ? theme.pillActive
                   : theme.pillIdle
               }`}
@@ -117,7 +118,7 @@ export function SettingsTab({
                   d="M4.098 19.902a3.75 3.75 0 0 0 5.304 0l6.401-6.402M6.75 21A3.75 3.75 0 0 1 3 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 0 0 3.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008Z"
                 />
               </svg>
-              {themePref !== 'system' && themePref !== 'light' && themePref !== 'dark' && (
+              {themePref !== 'default' && (
                 <span
                   aria-hidden="true"
                   className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}

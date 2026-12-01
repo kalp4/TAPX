@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BUILT_IN_THEMES,
+  BUILT_IN_THEME_FAMILIES,
   createStarterPalette,
+  deriveOppositePalette,
   ensureAccessibleColor,
-  generateHarmoniousPalette,
+  generateHarmoniousPalettePair,
   getContrastRatio,
-  isColorDark,
   isValidHex,
   normalizeHex,
   pickBestContrastInk,
@@ -20,10 +20,20 @@ const STUDIO_VIEWS = [
   { id: 'builder', label: '✨ Custom' }
 ];
 
+const MODE_OPTIONS = [
+  { id: 'system', label: 'Auto' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' }
+];
+
+const EDIT_VARIANT_OPTIONS = [
+  { id: 'dark', label: '🌙 Dark Mode' },
+  { id: 'light', label: '☀️ Light Mode' }
+];
+
 const GALLERY_FILTERS = [
   { id: 'all', label: 'All' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'light', label: 'Light' },
+  { id: 'curated', label: 'Curated' },
   { id: 'custom', label: 'Custom' }
 ];
 
@@ -45,7 +55,89 @@ const ADVANCED_COLOR_FIELDS = [
   { key: 'border', label: 'Card Border', hint: 'Subtle dividers' }
 ];
 
-function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark = false, compact = false }) {
+function ThemeVariantTile({
+  palette,
+  modeLabel,
+  modeIcon,
+  isSignatureDark = false,
+  isSignatureLight = false,
+  isSelectedVariant = false,
+  onClick
+}) {
+  const resolved = useMemo(
+    () => synthesizeFullPalette(palette, { isSignatureDark, isSignatureLight }),
+    [palette, isSignatureDark, isSignatureLight]
+  );
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Apply ${modeLabel} variant`}
+      aria-pressed={isSelectedVariant}
+      className={`text-left rounded-2xl p-2 space-y-1.5 border-2 transition-transform cursor-pointer tactile-press relative overflow-hidden ${
+        isSelectedVariant ? 'ring-2 ring-offset-1 scale-[1.01]' : 'opacity-92 hover:opacity-100'
+      }`}
+      style={{
+        backgroundColor: resolved.canvas,
+        borderColor: isSelectedVariant ? resolved.focus : resolved.outline,
+        color: resolved.textPrimary,
+        '--tw-ring-color': resolved.focus,
+        '--tw-ring-offset-color': resolved.canvas
+      }}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <span
+          className="text-[9.5px] font-display font-bold flex items-center gap-1 truncate"
+          style={{ color: resolved.textSecondary }}
+        >
+          <span aria-hidden="true">{modeIcon}</span>
+          <span>{modeLabel}</span>
+        </span>
+        <span
+          className="w-2 h-2 rounded-full border shrink-0"
+          style={{ backgroundColor: resolved.accent, borderColor: resolved.outline }}
+        />
+      </div>
+
+      <div
+        className="rounded-xl p-1.5 border space-y-1.5"
+        style={{
+          backgroundColor: resolved.surface,
+          borderColor: isSignatureLight ? resolved.outline : resolved.borderStrong,
+          boxShadow: `0 2px 0 ${resolved.outline}`
+        }}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span className="text-[10.5px] font-display font-bold tabular-nums" style={{ color: resolved.textPrimary }}>
+            ₹12k
+          </span>
+          <span className="text-[9.5px] font-display font-bold tabular-nums" style={{ color: resolved.textAccent }}>
+            -₹420
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center gap-0.5">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: resolved.income }} />
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: resolved.expense }} />
+          </div>
+          <span
+            className="px-1.5 py-0.5 rounded-full text-[8.5px] font-display font-extrabold border leading-none"
+            style={{
+              backgroundColor: resolved.activeSurface,
+              color: resolved.activeInk,
+              borderColor: resolved.outline
+            }}
+          >
+            Save
+          </span>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function ThemeFullPreview({ palette, isSignatureLight = false, isSignatureDark = false }) {
   const resolved = useMemo(
     () => synthesizeFullPalette(palette, { isSignatureLight, isSignatureDark }),
     [palette, isSignatureLight, isSignatureDark]
@@ -53,7 +145,7 @@ function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark =
 
   return (
     <div
-      className={`rounded-2xl p-2.5 space-y-2 border-2 transition-transform ${compact ? '' : 'p-3.5 space-y-2.5'}`}
+      className="rounded-2xl p-3.5 space-y-2.5 border-2 transition-colors"
       style={{
         backgroundColor: resolved.canvas,
         borderColor: resolved.outline,
@@ -66,12 +158,12 @@ function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark =
             className="w-2.5 h-2.5 rounded-full border shrink-0"
             style={{ backgroundColor: resolved.accent, borderColor: resolved.outline }}
           />
-          <span className="text-[11px] font-display font-bold truncate" style={{ color: resolved.textPrimary }}>
+          <span className="text-xs font-display font-bold truncate" style={{ color: resolved.textPrimary }}>
             ₹24,850
           </span>
         </div>
         <span
-          className="px-1.5 py-0.5 rounded-full text-[9px] font-display font-bold border"
+          className="px-1.5 py-0.5 rounded-full text-[9.5px] font-display font-bold border"
           style={{
             backgroundColor: resolved.income,
             color: pickBestContrastInk(resolved.income, resolved.outline, '#FFFFFF'),
@@ -83,7 +175,7 @@ function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark =
       </div>
 
       <div
-        className={`rounded-xl border-2 space-y-2 ${compact ? 'p-2' : 'p-2.5'}`}
+        className="rounded-xl p-2.5 border-2 space-y-2"
         style={{
           backgroundColor: resolved.surface,
           borderColor: isSignatureLight ? resolved.outline : resolved.borderStrong,
@@ -92,7 +184,7 @@ function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark =
       >
         <div className="flex items-center justify-between gap-1.5">
           <span
-            className="px-2 py-0.5 rounded-full text-[9.5px] font-display font-bold"
+            className="px-2 py-0.5 rounded-full text-[10px] font-display font-bold"
             style={{ backgroundColor: resolved.well, color: resolved.textSecondary }}
           >
             Food 🍔
@@ -105,7 +197,7 @@ function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark =
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1">
             <span
-              className="w-4 h-4 rounded-md text-[9px] font-display font-bold flex items-center justify-center border"
+              className="w-5 h-5 rounded-md text-[10px] font-display font-bold flex items-center justify-center border"
               style={{
                 backgroundColor: resolved.elevated,
                 borderColor: resolved.outline,
@@ -115,7 +207,7 @@ function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark =
               7
             </span>
             <span
-              className="w-4 h-4 rounded-md text-[9px] font-display font-bold flex items-center justify-center border"
+              className="w-5 h-5 rounded-md text-[10px] font-display font-bold flex items-center justify-center border"
               style={{
                 backgroundColor: resolved.elevated,
                 borderColor: resolved.outline,
@@ -126,42 +218,40 @@ function ThemeMiniPreview({ palette, isSignatureLight = false, isSignatureDark =
             </span>
           </div>
           <span
-            className="px-2.5 py-0.5 rounded-full text-[9.5px] font-display font-extrabold border"
+            className="px-2.5 py-0.5 rounded-full text-[10px] font-display font-extrabold border"
             style={{
               backgroundColor: resolved.activeSurface,
               color: resolved.activeInk,
               borderColor: resolved.outline
             }}
           >
-            Save
+            Save Expense
           </span>
         </div>
       </div>
 
-      {!compact && (
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <div className="flex items-center gap-1">
-            {[resolved.income, resolved.expense, resolved.transfer, resolved.info].map((hex, i) => (
-              <span
-                key={i}
-                className="w-3 h-3 rounded-full border"
-                style={{ backgroundColor: hex, borderColor: resolved.outline }}
-              />
-            ))}
-          </div>
-          <div
-            className="px-2.5 py-1 rounded-full border flex items-center gap-1.5"
-            style={{
-              backgroundColor: resolved.dockBg,
-              borderColor: resolved.outline
-            }}
-          >
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: resolved.activeSurface }} />
-            <span className="w-2 h-2 rounded-full opacity-45" style={{ backgroundColor: resolved.textSecondary }} />
-            <span className="w-2 h-2 rounded-full opacity-45" style={{ backgroundColor: resolved.textSecondary }} />
-          </div>
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <div className="flex items-center gap-1">
+          {[resolved.income, resolved.expense, resolved.transfer, resolved.info].map((hex, i) => (
+            <span
+              key={i}
+              className="w-3 h-3 rounded-full border"
+              style={{ backgroundColor: hex, borderColor: resolved.outline }}
+            />
+          ))}
         </div>
-      )}
+        <div
+          className="px-2.5 py-1 rounded-full border flex items-center gap-1.5"
+          style={{
+            backgroundColor: resolved.dockBg,
+            borderColor: resolved.outline
+          }}
+        >
+          <span className="w-2.5 h-2 rounded-full" style={{ backgroundColor: resolved.activeSurface }} />
+          <span className="w-2 h-2 rounded-full opacity-45" style={{ backgroundColor: resolved.textSecondary }} />
+          <span className="w-2 h-2 rounded-full opacity-45" style={{ backgroundColor: resolved.textSecondary }} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -211,7 +301,7 @@ function ColorSlotInput({ theme, label, hint, value, autoValue, isOptional = fal
           <div className="flex items-center gap-1.5">
             <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>{label}</p>
             {isOptional && !value && (
-              <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full font-display font-bold ${theme.well} ${theme.textMuted}`}>
+              <span className={`text-[9.5px] px-1.5 rounded-full font-display font-bold ${theme.well} ${theme.textMuted}`}>
                 Auto
               </span>
             )}
@@ -249,19 +339,23 @@ export function ThemesTab({
   theme,
   tabTransitionClass,
   themePref,
+  themeMode,
+  setThemeMode,
   systemPrefersDark,
   customThemes,
-  onSelectThemePref,
+  onSelectTheme,
   onSaveCustomTheme,
   onDeleteCustomTheme,
   pendingDeleteId,
-  onPreviewPalette,
+  onPreviewTheme,
   onBackToSettings,
   showToast,
   copyToClipboard
 }) {
   const [studioView, setStudioView] = useState('gallery');
   const [galleryFilter, setGalleryFilter] = useState('all');
+
+  const resolvedMode = themeMode === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themeMode;
 
   const createInitialDraft = () => {
     if (themePref.startsWith('custom:')) {
@@ -270,27 +364,48 @@ export function ThemesTab({
         return {
           editingId: activeCustom.id,
           name: activeCustom.name,
-          palette: { ...activeCustom.palette }
+          activeVariant: resolvedMode,
+          dark: { ...activeCustom.dark },
+          light: { ...activeCustom.light }
         };
       }
     }
+
+    const baseDark = {
+      canvas: theme.darkPalette?.canvas || createStarterPalette('dark').canvas,
+      surface: theme.darkPalette?.surface || createStarterPalette('dark').surface,
+      well: theme.darkPalette?.well || createStarterPalette('dark').well,
+      accent: theme.darkPalette?.accent || createStarterPalette('dark').accent,
+      textPrimary: theme.darkPalette?.textPrimary || createStarterPalette('dark').textPrimary,
+      outline: theme.darkPalette?.outline || createStarterPalette('dark').outline,
+      textMuted: null,
+      border: null,
+      income: null,
+      expense: null,
+      transfer: null,
+      info: null
+    };
+    const baseLight = {
+      canvas: theme.lightPalette?.canvas || createStarterPalette('light').canvas,
+      surface: theme.lightPalette?.surface || createStarterPalette('light').surface,
+      well: theme.lightPalette?.well || createStarterPalette('light').well,
+      accent: theme.lightPalette?.accent || createStarterPalette('light').accent,
+      textPrimary: theme.lightPalette?.textPrimary || createStarterPalette('light').textPrimary,
+      outline: theme.lightPalette?.outline || createStarterPalette('light').outline,
+      textMuted: null,
+      border: null,
+      income: null,
+      expense: null,
+      transfer: null,
+      info: null
+    };
+
     return {
       editingId: null,
       name: `Custom ${customThemes.length + 1}`,
-      palette: {
-        canvas: theme.palette?.canvas || createStarterPalette(theme.isDark ? 'dark' : 'light').canvas,
-        surface: theme.palette?.surface || createStarterPalette(theme.isDark ? 'dark' : 'light').surface,
-        well: theme.palette?.well || createStarterPalette(theme.isDark ? 'dark' : 'light').well,
-        accent: theme.palette?.accent || createStarterPalette(theme.isDark ? 'dark' : 'light').accent,
-        textPrimary: theme.palette?.textPrimary || createStarterPalette(theme.isDark ? 'dark' : 'light').textPrimary,
-        outline: theme.palette?.outline || createStarterPalette(theme.isDark ? 'dark' : 'light').outline,
-        textMuted: null,
-        border: null,
-        income: null,
-        expense: null,
-        transfer: null,
-        info: null
-      }
+      activeVariant: resolvedMode,
+      dark: baseDark,
+      light: baseLight
     };
   };
 
@@ -302,48 +417,67 @@ export function ThemesTab({
 
   useEffect(() => {
     if (studioView === 'builder' && livePreview) {
-      onPreviewPalette(draft.palette);
+      onPreviewTheme({
+        dark: draft.dark,
+        light: draft.light,
+        activeVariant: draft.activeVariant
+      });
     } else {
-      onPreviewPalette(null);
+      onPreviewTheme(null);
     }
-  }, [studioView, livePreview, draft.palette, onPreviewPalette]);
+  }, [studioView, livePreview, draft.dark, draft.light, draft.activeVariant, onPreviewTheme]);
 
-  useEffect(() => () => onPreviewPalette(null), [onPreviewPalette]);
+  useEffect(() => () => onPreviewTheme(null), [onPreviewTheme]);
 
-  const draftSynthesized = useMemo(() => synthesizeFullPalette(draft.palette), [draft.palette]);
+  const activeDraftPalette = draft[draft.activeVariant];
+  const oppositeVariant = draft.activeVariant === 'dark' ? 'light' : 'dark';
+  const activeDraftSynthesized = useMemo(() => synthesizeFullPalette(activeDraftPalette), [activeDraftPalette]);
+  const darkSynthesized = useMemo(() => synthesizeFullPalette(draft.dark), [draft.dark]);
+  const lightSynthesized = useMemo(() => synthesizeFullPalette(draft.light), [draft.light]);
 
   const contrastMetrics = useMemo(() => {
-    const cardRatio = getContrastRatio(draft.palette.textPrimary, draft.palette.surface);
-    const canvasRatio = getContrastRatio(draft.palette.textPrimary, draft.palette.canvas);
-    const buttonRatio = getContrastRatio(draftSynthesized.activeInk, draftSynthesized.activeSurface);
+    const cardRatio = getContrastRatio(activeDraftPalette.textPrimary, activeDraftPalette.surface);
+    const canvasRatio = getContrastRatio(activeDraftPalette.textPrimary, activeDraftPalette.canvas);
+    const buttonRatio = getContrastRatio(activeDraftSynthesized.activeInk, activeDraftSynthesized.activeSurface);
+    const darkReady = getContrastRatio(darkSynthesized.textPrimary, darkSynthesized.surface) >= 4.5;
+    const lightReady = getContrastRatio(lightSynthesized.textPrimary, lightSynthesized.surface) >= 4.5;
     return {
       cardRatio,
       canvasRatio,
       buttonRatio,
       minTextRatio: Math.min(cardRatio, canvasRatio),
-      needsFix: cardRatio < 4.5 || canvasRatio < 4.5
+      needsFix: cardRatio < 4.5 || canvasRatio < 4.5,
+      darkReady,
+      lightReady
     };
-  }, [draft.palette, draftSynthesized]);
+  }, [activeDraftPalette, activeDraftSynthesized, darkSynthesized, lightSynthesized]);
 
-  const openBuilderWith = ({ editingId = null, name, palette }) => {
+  const copyPaletteClean = (p, fallbackMode) => {
+    const base = createStarterPalette(fallbackMode);
+    return {
+      canvas: p?.canvas || base.canvas,
+      surface: p?.surface || base.surface,
+      well: p?.well || base.well,
+      accent: p?.accent || base.accent,
+      textPrimary: p?.textPrimary || base.textPrimary,
+      outline: p?.outline || base.outline,
+      textMuted: p?.textMuted || null,
+      border: p?.border || null,
+      income: p?.income || null,
+      expense: p?.expense || null,
+      transfer: p?.transfer || null,
+      info: p?.info || null
+    };
+  };
+
+  const openBuilderWith = ({ editingId = null, name, dark, light, activeVariant = resolvedMode }) => {
     playQuickChip();
     setDraft({
       editingId,
       name,
-      palette: {
-        canvas: palette.canvas,
-        surface: palette.surface,
-        well: palette.well,
-        accent: palette.accent,
-        textPrimary: palette.textPrimary,
-        outline: palette.outline,
-        textMuted: palette.textMuted || null,
-        border: palette.border || null,
-        income: palette.income || null,
-        expense: palette.expense || null,
-        transfer: palette.transfer || null,
-        info: palette.info || null
-      }
+      activeVariant,
+      dark: copyPaletteClean(dark, 'dark'),
+      light: copyPaletteClean(light, 'light')
     });
     setLivePreview(true);
     setShowImportBox(false);
@@ -358,55 +492,76 @@ export function ThemesTab({
     setStudioView(nextView);
   };
 
-  const updatePaletteField = (key, value) => {
+  const updateActivePaletteField = (key, value) => {
     setDraft((prev) => ({
       ...prev,
-      palette: {
-        ...prev.palette,
+      [prev.activeVariant]: {
+        ...prev[prev.activeVariant],
         [key]: value
       }
     }));
   };
 
+  const handleSyncOppositeVariant = () => {
+    playQuickChip();
+    const targetMode = oppositeVariant;
+    const derived = deriveOppositePalette(activeDraftPalette, targetMode);
+    setDraft((prev) => ({
+      ...prev,
+      [targetMode]: derived
+    }));
+    showToast(`Generated ${targetMode === 'dark' ? 'Dark' : 'Light'} mode from ${draft.activeVariant === 'dark' ? 'Dark' : 'Light'}`);
+  };
+
   const handleAutoFixContrast = () => {
     playQuickChip();
     const fixedOnSurface = ensureAccessibleColor(
-      draft.palette.textPrimary,
-      draft.palette.surface,
+      activeDraftPalette.textPrimary,
+      activeDraftPalette.surface,
       4.8,
       '#111318',
       '#F7F8FA'
     );
     const fixedText =
-      getContrastRatio(fixedOnSurface, draft.palette.canvas) >= 4.8
+      getContrastRatio(fixedOnSurface, activeDraftPalette.canvas) >= 4.8
         ? fixedOnSurface
-        : ensureAccessibleColor(fixedOnSurface, draft.palette.canvas, 4.8, '#111318', '#F7F8FA');
+        : ensureAccessibleColor(fixedOnSurface, activeDraftPalette.canvas, 4.8, '#111318', '#F7F8FA');
 
-    updatePaletteField('textPrimary', fixedText);
+    updateActivePaletteField('textPrimary', fixedText);
     showToast('Adjusted text contrast for readability');
   };
 
   const handleSaveDraft = (asNew = false) => {
     const cleanName = draft.name.trim() || `Custom ${customThemes.length + 1}`;
     const targetId = asNew ? null : draft.editingId;
-    const saved = onSaveCustomTheme({
-      id: targetId,
-      name: cleanName,
-      palette: draft.palette
-    });
-    onPreviewPalette(null);
+    const saved = onSaveCustomTheme(
+      {
+        id: targetId,
+        name: cleanName,
+        dark: draft.dark,
+        light: draft.light
+      },
+      themeMode === 'system' ? 'system' : draft.activeVariant
+    );
+    onPreviewTheme(null);
     playSuccess('save');
     showToast(`Applied "${saved.name}"`);
     setDraft({
       editingId: saved.id,
       name: saved.name,
-      palette: { ...saved.palette }
+      activeVariant: draft.activeVariant,
+      dark: { ...saved.dark },
+      light: { ...saved.light }
     });
     setStudioView('gallery');
   };
 
   const handleExportJson = () => {
-    const payload = JSON.stringify({ name: draft.name.trim() || 'Velo Custom Theme', palette: draft.palette }, null, 2);
+    const payload = JSON.stringify(
+      { name: draft.name.trim() || 'Velo Custom Theme', dark: draft.dark, light: draft.light },
+      null,
+      2
+    );
     copyToClipboard(payload, 'themeJson');
   };
 
@@ -419,36 +574,31 @@ export function ThemesTab({
       setDraft((prev) => ({
         ...prev,
         name: sanitized.name,
-        palette: sanitized.palette
+        dark: sanitized.dark,
+        light: sanitized.light
       }));
       setShowImportBox(false);
       setImportText('');
-      showToast(`Loaded "${sanitized.name}" into editor`);
+      showToast(`Loaded "${sanitized.name}" (Dark & Light) into editor`);
     } catch {
       playError();
       showToast('Invalid theme JSON. Check format and retry.');
     }
   };
 
-  const filteredBuiltInThemes = useMemo(() => {
-    if (galleryFilter === 'custom') return [];
-    if (galleryFilter === 'dark') return BUILT_IN_THEMES.filter((item) => item.category === 'dark');
-    if (galleryFilter === 'light') return BUILT_IN_THEMES.filter((item) => item.category === 'light');
-    return BUILT_IN_THEMES;
-  }, [galleryFilter]);
-
+  const showBuiltInSection = galleryFilter === 'all' || galleryFilter === 'curated';
   const showCustomSection = galleryFilter === 'all' || galleryFilter === 'custom';
 
   return (
     <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden ${tabTransitionClass}`}>
       {/* Top Studio Bar */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between shrink-0">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between shrink-0">
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => {
-                onPreviewPalette(null);
+                onPreviewTheme(null);
                 onBackToSettings();
               }}
               aria-label="Back to Settings"
@@ -463,7 +613,7 @@ export function ThemesTab({
           </div>
 
           <div
-            className={`px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-display font-bold min-w-0 max-w-[180px] sm:max-w-[240px] ${theme.well}`}
+            className={`px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-display font-bold min-w-0 max-w-[200px] sm:max-w-[260px] ${theme.well}`}
           >
             <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
               <span
@@ -479,18 +629,30 @@ export function ThemesTab({
                 style={{ backgroundColor: theme.accentHex }}
               />
             </span>
-            <span className={`truncate ${theme.textPrimary}`}>{theme.name}</span>
+            <span className={`truncate ${theme.textPrimary}`}>{theme.displayName}</span>
           </div>
         </div>
 
-        <div className="md:w-[260px] shrink-0">
-          <SegmentedControl
-            theme={theme}
-            ariaLabel="Theme Studio view"
-            options={STUDIO_VIEWS}
-            value={studioView}
-            onChange={handleStudioViewChange}
-          />
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          {studioView === 'gallery' && (
+            <SegmentedControl
+              theme={theme}
+              variant="compact"
+              soundMode="chip"
+              options={MODE_OPTIONS}
+              value={themeMode}
+              onChange={setThemeMode}
+            />
+          )}
+          <div className="flex-1 md:flex-none md:w-[230px]">
+            <SegmentedControl
+              theme={theme}
+              ariaLabel="Theme Studio view"
+              options={STUDIO_VIEWS}
+              value={studioView}
+              onChange={handleStudioViewChange}
+            />
+          </div>
         </div>
       </div>
 
@@ -500,7 +662,7 @@ export function ThemesTab({
           key="themes-gallery"
           className="flex-1 min-h-0 custom-scroll space-y-3.5 pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6 animate-tab"
         >
-          {/* Quick Filter & System Auto Bar */}
+          {/* Quick Filter & Dual-Mode Info Strip */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {GALLERY_FILTERS.map((filter) => (
@@ -519,20 +681,9 @@ export function ThemesTab({
               ))}
             </div>
 
-            <button
-              type="button"
-              aria-pressed={themePref === 'system'}
-              onClick={() => {
-                playQuickChip();
-                onSelectThemePref('system');
-              }}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-display font-bold flex items-center gap-1.5 shrink-0 tactile-press ${
-                themePref === 'system' ? theme.pillActive : theme.pillIdle
-              }`}
-            >
-              <span aria-hidden="true">◐</span>
-              <span>Auto ({systemPrefersDark ? 'Dark' : 'Light'})</span>
-            </button>
+            <span className={`text-[11px] font-semibold ${theme.textMuted}`}>
+              Every theme includes both Dark &amp; Light modes
+            </span>
           </div>
 
           {/* Custom Themes Section */}
@@ -544,13 +695,16 @@ export function ThemesTab({
                 </h3>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const pair = generateHarmoniousPalettePair();
                     openBuilderWith({
                       editingId: null,
                       name: `Custom ${customThemes.length + 1}`,
-                      palette: createStarterPalette(theme.isDark ? 'dark' : 'light')
-                    })
-                  }
+                      dark: pair.dark,
+                      light: pair.light,
+                      activeVariant: resolvedMode
+                    });
+                  }}
                   className={`text-[11px] font-display font-bold tactile-press ${theme.textAccent}`}
                 >
                   + New Theme
@@ -560,14 +714,18 @@ export function ThemesTab({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const starterDark = createStarterPalette('dark');
+                    const starterLight = createStarterPalette('light');
                     openBuilderWith({
                       editingId: null,
                       name: `Custom ${customThemes.length + 1}`,
-                      palette: createStarterPalette(theme.isDark ? 'dark' : 'light')
-                    })
-                  }
-                  className={`p-4 rounded-3xl border-2 border-dashed flex flex-col items-center justify-center text-center gap-2 min-h-[164px] cursor-pointer tactile-press ${theme.dashBorder} ${theme.textSecondary}`}
+                      dark: starterDark,
+                      light: starterLight,
+                      activeVariant: resolvedMode
+                    });
+                  }}
+                  className={`p-4 rounded-3xl border-2 border-dashed flex flex-col items-center justify-center text-center gap-2 min-h-[186px] cursor-pointer tactile-press ${theme.dashBorder} ${theme.textSecondary}`}
                 >
                   <span
                     className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-display font-bold ${theme.accentBadge} ${theme.iconBadge}`}
@@ -577,47 +735,67 @@ export function ThemesTab({
                   <div>
                     <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Create Custom Theme</p>
                     <p className={`text-[11px] font-medium mt-0.5 ${theme.textMuted}`}>
-                      Pick colors, live-preview &amp; save
+                      Design your own Dark &amp; Light pair
                     </p>
                   </div>
                 </button>
 
                 {customThemes.map((item) => {
-                  const prefId = `custom:${item.id}`;
-                  const isActive = themePref === prefId;
-                  const modeLabel = isColorDark(item.palette.canvas) ? 'Dark' : 'Light';
+                  const familyId = `custom:${item.id}`;
+                  const isFamilyActive = themePref === familyId;
 
                   return (
                     <div
                       key={item.id}
                       className={`p-3 rounded-3xl flex flex-col justify-between gap-2.5 transition-all ${
-                        isActive ? `${theme.cardElevated} ${theme.cardSelectedBorder}` : theme.card
+                        isFamilyActive ? `${theme.cardElevated} ${theme.cardSelectedBorder}` : theme.card
                       }`}
                     >
-                      <button
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => {
-                          playQuickChip();
-                          onSelectThemePref(prefId);
-                        }}
-                        className="text-left space-y-2.5 cursor-pointer tactile-press"
-                      >
-                        <ThemeMiniPreview palette={item.palette} compact />
-                        <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <ThemeVariantTile
+                            palette={item.dark}
+                            modeLabel="Dark"
+                            modeIcon="🌙"
+                            isSelectedVariant={isFamilyActive && resolvedMode === 'dark'}
+                            onClick={() => {
+                              playQuickChip();
+                              onSelectTheme(familyId, 'dark');
+                            }}
+                          />
+                          <ThemeVariantTile
+                            palette={item.light}
+                            modeLabel="Light"
+                            modeIcon="☀️"
+                            isSelectedVariant={isFamilyActive && resolvedMode === 'light'}
+                            onClick={() => {
+                              playQuickChip();
+                              onSelectTheme(familyId, 'light');
+                            }}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playQuickChip();
+                            onSelectTheme(familyId);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-0.5 text-left cursor-pointer tactile-press"
+                        >
                           <div className="min-w-0">
                             <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>{item.name}</p>
-                            <p className={`text-[10.5px] font-medium ${theme.textMuted}`}>Custom · {modeLabel}</p>
+                            <p className={`text-[10.5px] font-medium ${theme.textMuted}`}>Custom · Dark &amp; Light</p>
                           </div>
-                          {isActive && (
+                          {isFamilyActive && (
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-display font-bold border shrink-0 ${theme.accentBadge} ${theme.badgeBorder}`}
                             >
-                              Active
+                              {themeMode === 'system' ? 'Auto' : 'Active'}
                             </span>
                           )}
-                        </div>
-                      </button>
+                        </button>
+                      </div>
 
                       <div className={`pt-2 border-t border-dashed flex items-center justify-between gap-1.5 ${theme.divider}`}>
                         <button
@@ -626,7 +804,9 @@ export function ThemesTab({
                             openBuilderWith({
                               editingId: item.id,
                               name: item.name,
-                              palette: item.palette
+                              dark: item.dark,
+                              light: item.light,
+                              activeVariant: resolvedMode
                             })
                           }
                           className={`flex-1 py-1.5 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
@@ -639,7 +819,9 @@ export function ThemesTab({
                             openBuilderWith({
                               editingId: null,
                               name: `${item.name} Copy`,
-                              palette: item.palette
+                              dark: item.dark,
+                              light: item.light,
+                              activeVariant: resolvedMode
                             })
                           }
                           className={`px-2.5 py-1.5 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
@@ -664,72 +846,90 @@ export function ThemesTab({
             </div>
           )}
 
-          {/* Curated & Built-in Themes */}
-          {filteredBuiltInThemes.length > 0 && (
+          {/* Built-in & Curated Dual-Mode Themes */}
+          {showBuiltInSection && (
             <div className="space-y-2">
               <div className="flex items-center justify-between px-0.5">
                 <h3 className={`text-xs font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
-                  Curated Themes ({filteredBuiltInThemes.length})
+                  Theme Packs ({BUILT_IN_THEME_FAMILIES.length})
                 </h3>
-                <span className={`text-[11px] font-medium ${theme.textMuted}`}>Tap to apply · Remix to customize</span>
+                <span className={`text-[11px] font-medium ${theme.textMuted}`}>
+                  Tap 🌙 or ☀️ for direct mode · Remix to edit
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                {filteredBuiltInThemes.map((preset) => {
-                  const isActive =
-                    themePref === preset.pref ||
-                    (themePref === 'system' &&
-                      ((systemPrefersDark && preset.id === 'dark') || (!systemPrefersDark && preset.id === 'light')));
+                {BUILT_IN_THEME_FAMILIES.map((preset) => {
+                  const isFamilyActive = themePref === preset.family;
+                  const isSignature = Boolean(preset.isSignature);
 
                   return (
                     <div
                       key={preset.id}
                       className={`p-3 rounded-3xl flex flex-col justify-between gap-2.5 transition-all ${
-                        isActive ? `${theme.cardElevated} ${theme.cardSelectedBorder}` : theme.card
+                        isFamilyActive ? `${theme.cardElevated} ${theme.cardSelectedBorder}` : theme.card
                       }`}
                     >
-                      <button
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => {
-                          playQuickChip();
-                          onSelectThemePref(preset.pref);
-                        }}
-                        className="text-left space-y-2.5 cursor-pointer tactile-press"
-                      >
-                        <ThemeMiniPreview
-                          palette={preset.palette}
-                          isSignatureDark={preset.id === 'dark'}
-                          isSignatureLight={preset.id === 'light'}
-                          compact
-                        />
-                        <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <ThemeVariantTile
+                            palette={preset.dark}
+                            modeLabel="Dark"
+                            modeIcon="🌙"
+                            isSignatureDark={isSignature}
+                            isSelectedVariant={isFamilyActive && resolvedMode === 'dark'}
+                            onClick={() => {
+                              playQuickChip();
+                              onSelectTheme(preset.family, 'dark');
+                            }}
+                          />
+                          <ThemeVariantTile
+                            palette={preset.light}
+                            modeLabel="Light"
+                            modeIcon="☀️"
+                            isSignatureLight={isSignature}
+                            isSelectedVariant={isFamilyActive && resolvedMode === 'light'}
+                            onClick={() => {
+                              playQuickChip();
+                              onSelectTheme(preset.family, 'light');
+                            }}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playQuickChip();
+                            onSelectTheme(preset.family);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-0.5 text-left cursor-pointer tactile-press"
+                        >
                           <div className="min-w-0">
                             <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>{preset.name}</p>
                             <p className={`text-[10.5px] font-medium truncate ${theme.textMuted}`}>{preset.tagline}</p>
                           </div>
-                          {isActive && (
+                          {isFamilyActive && (
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-display font-bold border shrink-0 ${theme.accentBadge} ${theme.badgeBorder}`}
                             >
-                              {themePref === 'system' ? 'Auto' : 'Active'}
+                              {themeMode === 'system' ? 'Auto' : resolvedMode === 'dark' ? 'Dark' : 'Light'}
                             </span>
                           )}
-                        </div>
-                      </button>
+                        </button>
+                      </div>
 
                       <div className={`pt-2 border-t border-dashed flex items-center justify-between gap-1.5 ${theme.divider}`}>
                         <button
                           type="button"
                           onClick={() => {
                             playQuickChip();
-                            onSelectThemePref(preset.pref);
+                            onSelectTheme(preset.family);
                           }}
                           className={`flex-1 py-1.5 rounded-full text-[11px] font-display font-bold tactile-press ${
-                            isActive ? theme.pillActive : theme.pillIdle
+                            isFamilyActive ? theme.pillActive : theme.pillIdle
                           }`}
                         >
-                          {isActive ? 'Selected' : 'Apply'}
+                          {isFamilyActive ? 'Active Pack' : 'Use Pack'}
                         </button>
                         <button
                           type="button"
@@ -737,7 +937,9 @@ export function ThemesTab({
                             openBuilderWith({
                               editingId: null,
                               name: `${preset.name} Remix`,
-                              palette: preset.palette
+                              dark: preset.dark,
+                              light: preset.light,
+                              activeVariant: resolvedMode
                             })
                           }
                           className={`px-3 py-1.5 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
@@ -761,14 +963,14 @@ export function ThemesTab({
           className="flex-1 min-h-0 custom-scroll pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6 animate-tab"
         >
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5 lg:items-start">
-            {/* Left Column: Live Preview & Contrast Health */}
+            {/* Left Column: Dual-Mode Preview & Contrast Health */}
             <div className="space-y-3 lg:col-span-5 lg:sticky lg:top-0">
               <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Live Theme Preview</h3>
                     <p className={`text-[10.5px] font-medium ${theme.textMuted}`}>
-                      {draftSynthesized.isDark ? 'Dark polarity' : 'Light polarity'} · Real-time canvas &amp; components
+                      Editing {draft.activeVariant === 'dark' ? 'Dark' : 'Light'} variant of this pack
                     </p>
                   </div>
                   <button
@@ -786,39 +988,59 @@ export function ThemesTab({
                   </button>
                 </div>
 
-                <ThemeMiniPreview palette={draft.palette} />
+                <SegmentedControl
+                  theme={theme}
+                  ariaLabel="Editing theme variant"
+                  options={EDIT_VARIANT_OPTIONS}
+                  value={draft.activeVariant}
+                  onChange={(nextVariant) => setDraft((prev) => ({ ...prev, activeVariant: nextVariant }))}
+                />
 
-                {/* Quick Starters & Randomize */}
-                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                  <button
-                    type="button"
+                <ThemeFullPreview palette={activeDraftPalette} />
+
+                {/* Both Variants Quick Strip + Opposite Auto-Sync */}
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <ThemeVariantTile
+                    palette={draft.dark}
+                    modeLabel="Dark"
+                    modeIcon="🌙"
+                    isSelectedVariant={draft.activeVariant === 'dark'}
                     onClick={() => {
                       playQuickChip();
-                      setDraft((prev) => ({ ...prev, palette: createStarterPalette('dark') }));
+                      setDraft((prev) => ({ ...prev, activeVariant: 'dark' }));
                     }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
+                  />
+                  <ThemeVariantTile
+                    palette={draft.light}
+                    modeLabel="Light"
+                    modeIcon="☀️"
+                    isSelectedVariant={draft.activeVariant === 'light'}
+                    onClick={() => {
+                      playQuickChip();
+                      setDraft((prev) => ({ ...prev, activeVariant: 'light' }));
+                    }}
+                  />
+                </div>
+
+                {/* Quick Actions: Sync Opposite Mode + Surprise Pair */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleSyncOppositeVariant}
+                    className={`flex-1 py-1.5 px-2.5 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
                   >
-                    Dark Base
+                    ✨ Sync {oppositeVariant === 'light' ? 'Light' : 'Dark'} from {draft.activeVariant === 'dark' ? 'Dark' : 'Light'}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       playQuickChip();
-                      setDraft((prev) => ({ ...prev, palette: createStarterPalette('light') }));
+                      const pair = generateHarmoniousPalettePair();
+                      setDraft((prev) => ({ ...prev, dark: pair.dark, light: pair.light }));
                     }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillActive}`}
                   >
-                    Light Base
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playQuickChip();
-                      setDraft((prev) => ({ ...prev, palette: generateHarmoniousPalette('random') }));
-                    }}
-                    className={`px-3 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillActive}`}
-                  >
-                    🎲 Surprise Me
+                    🎲 Surprise Pair
                   </button>
                 </div>
               </div>
@@ -826,7 +1048,9 @@ export function ThemesTab({
               {/* WCAG Contrast Check Card */}
               <div className={`p-3.5 rounded-3xl space-y-2 ${theme.card}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-xs font-display font-bold ${theme.textPrimary}`}>Readability Check</span>
+                  <span className={`text-xs font-display font-bold ${theme.textPrimary}`}>
+                    Readability ({draft.activeVariant === 'dark' ? 'Dark' : 'Light'})
+                  </span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-display font-bold border ${theme.badgeBorder} ${
                       contrastMetrics.needsFix ? theme.transferBadge : theme.incomeBadge
@@ -853,9 +1077,9 @@ export function ThemesTab({
                     </strong>
                   </div>
                   <div className={`p-2 rounded-xl text-center ${theme.well}`}>
-                    <span className="block text-[9.5px] uppercase">Button</span>
-                    <strong className={`font-display ${theme.textPrimary}`}>
-                      {contrastMetrics.buttonRatio.toFixed(1)}:1
+                    <span className="block text-[9.5px] uppercase">Pair Check</span>
+                    <strong className={`font-display ${contrastMetrics.darkReady && contrastMetrics.lightReady ? theme.incomeText : theme.transferText}`}>
+                      {contrastMetrics.darkReady && contrastMetrics.lightReady ? '🌙☀️ OK' : 'Review'}
                     </strong>
                   </div>
                 </div>
@@ -879,7 +1103,7 @@ export function ThemesTab({
                     htmlFor="custom-theme-name"
                     className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}
                   >
-                    Theme Name
+                    Theme Pack Name
                   </label>
                   <input
                     id="custom-theme-name"
@@ -893,19 +1117,32 @@ export function ThemesTab({
                 </div>
 
                 <div className="space-y-2">
-                  <p className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
-                    Core Colors
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <p className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+                      {draft.activeVariant === 'dark' ? '🌙 Dark Mode Colors' : '☀️ Light Mode Colors'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playQuickChip();
+                        const resetBase = createStarterPalette(draft.activeVariant);
+                        setDraft((prev) => ({ ...prev, [prev.activeVariant]: resetBase }));
+                      }}
+                      className={`text-[10.5px] font-display font-bold tactile-press ${theme.textSecondary}`}
+                    >
+                      Reset {draft.activeVariant === 'dark' ? 'Dark' : 'Light'}
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {PRIMARY_COLOR_FIELDS.map((field) => (
                       <ColorSlotInput
-                        key={field.key}
+                        key={`${draft.activeVariant}-${field.key}`}
                         theme={theme}
                         label={field.label}
                         hint={field.hint}
-                        value={draft.palette[field.key]}
-                        autoValue={draftSynthesized[field.key]}
-                        onChange={(hex) => updatePaletteField(field.key, hex)}
+                        value={activeDraftPalette[field.key]}
+                        autoValue={activeDraftSynthesized[field.key]}
+                        onChange={(hex) => updateActivePaletteField(field.key, hex)}
                       />
                     ))}
                   </div>
@@ -929,15 +1166,15 @@ export function ThemesTab({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 animate-tab">
                       {ADVANCED_COLOR_FIELDS.map((field) => (
                         <ColorSlotInput
-                          key={field.key}
+                          key={`${draft.activeVariant}-${field.key}`}
                           theme={theme}
                           label={field.label}
                           hint={field.hint}
                           isOptional
-                          value={draft.palette[field.key]}
-                          autoValue={draftSynthesized[field.key]}
-                          onChange={(hex) => updatePaletteField(field.key, hex)}
-                          onReset={() => updatePaletteField(field.key, null)}
+                          value={activeDraftPalette[field.key]}
+                          autoValue={activeDraftSynthesized[field.key]}
+                          onChange={(hex) => updateActivePaletteField(field.key, hex)}
+                          onReset={() => updateActivePaletteField(field.key, null)}
                         />
                       ))}
                     </div>
@@ -948,7 +1185,7 @@ export function ThemesTab({
                 <div className={`pt-2 border-t border-dashed space-y-2 ${theme.divider}`}>
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className={`text-[11px] font-display font-bold ${theme.textMuted}`}>
-                      Share or Import Theme JSON
+                      Share or Import Dual-Mode JSON
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -976,7 +1213,7 @@ export function ThemesTab({
                       <textarea
                         rows={3}
                         aria-label="Paste theme JSON"
-                        placeholder='{"name":"My Theme","palette":{"canvas":"#0E0F13",...}}'
+                        placeholder='{"name":"My Theme","dark":{...},"light":{...}}'
                         value={importText}
                         onChange={(e) => setImportText(e.target.value)}
                         className={`w-full rounded-2xl p-3 text-[16px] md:text-xs font-mono focus:outline-none ${theme.input}`}
@@ -1001,7 +1238,7 @@ export function ThemesTab({
                     type="button"
                     onClick={() => {
                       playQuickChip();
-                      onPreviewPalette(null);
+                      onPreviewTheme(null);
                       setStudioView('gallery');
                     }}
                     className={`px-4 py-3 rounded-full text-xs font-display font-bold tactile-press ${theme.pillIdle}`}
@@ -1022,7 +1259,7 @@ export function ThemesTab({
                     onClick={() => handleSaveDraft(false)}
                     className={`flex-1 min-w-[140px] py-3 px-4 rounded-full text-xs font-display font-bold tactile-press ${theme.primaryBtnExpense}`}
                   >
-                    {draft.editingId ? 'Save & Apply' : 'Save & Apply Theme'}
+                    {draft.editingId ? 'Save & Apply Pack' : 'Create & Apply Pack'}
                   </button>
                 </div>
               </div>

@@ -1,4 +1,5 @@
 export const THEME_KEY = 'tapx_theme_pref';
+export const THEME_MODE_KEY = 'tapx_theme_mode';
 export const CUSTOM_THEMES_KEY = 'tapx_custom_themes_v1';
 export const THEME_PAINT_CACHE_KEY = 'tapx_theme_paint_v1';
 
@@ -42,6 +43,39 @@ export function hexToRgbTriplet(hex) {
 export function rgbToHex(r, g, b) {
   const toByte = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0').toUpperCase();
   return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
+}
+
+export function hexToHsl(hex) {
+  const { r: r255, g: g255, b: b255 } = hexToRgb(hex);
+  const r = r255 / 255;
+  const g = g255 / 255;
+  const b = b255 / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+
+  return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+export function hslToHex(hue, saturation, lightness) {
+  const h = ((Number(hue) % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(100, Number(saturation))) / 100;
+  const l = Math.max(0, Math.min(100, Number(lightness))) / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return rgbToHex(255 * f(0), 255 * f(8), 255 * f(4));
 }
 
 export function mixHex(hexA, hexB, weightB = 0.5) {
@@ -119,16 +153,6 @@ export function ensureAccessibleColor(fgHex, bgHex, minRatio = 4.5, darkTarget =
   return getContrastRatio(best, bg) >= minRatio ? best : target;
 }
 
-export function hslToHex(hue, saturation, lightness) {
-  const h = ((Number(hue) % 360) + 360) % 360;
-  const s = Math.max(0, Math.min(100, Number(saturation))) / 100;
-  const l = Math.max(0, Math.min(100, Number(lightness))) / 100;
-  const k = (n) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return rgbToHex(255 * f(0), 255 * f(8), 255 * f(4));
-}
-
 export const OBSIDIAN_PALETTE = {
   canvas: '#0E0F13',
   surface: '#171920',
@@ -177,47 +201,47 @@ export const PORCELAIN_PALETTE = {
   isSignatureLight: true
 };
 
-export const BUILT_IN_THEMES = [
+export const BUILT_IN_THEME_FAMILIES = [
   {
-    id: 'dark',
-    pref: 'dark',
-    name: 'Obsidian Lime',
-    tagline: 'Signature dark · Electric lime',
-    category: 'dark',
+    id: 'default',
+    family: 'default',
+    name: 'Velo Lime',
+    tagline: 'Signature Obsidian & Porcelain',
+    nativeMode: 'dark',
     isSignature: true,
-    palette: OBSIDIAN_PALETTE
-  },
-  {
-    id: 'light',
-    pref: 'light',
-    name: 'Porcelain Lime',
-    tagline: 'Signature light · Crisp ink',
-    category: 'light',
-    isSignature: true,
-    palette: PORCELAIN_PALETTE
+    dark: OBSIDIAN_PALETTE,
+    light: PORCELAIN_PALETTE
   },
   {
     id: 'midnight-indigo',
-    pref: 'preset:midnight-indigo',
+    family: 'preset:midnight-indigo',
     name: 'Midnight Indigo',
-    tagline: 'Deep slate · Sky cobalt',
-    category: 'dark',
-    palette: {
+    tagline: 'Slate indigo & sky cobalt',
+    nativeMode: 'dark',
+    dark: {
       canvas: '#0B1020',
       surface: '#131A31',
       well: '#0E1427',
       accent: '#60A5FA',
       textPrimary: '#F1F5FF',
       outline: '#050811'
+    },
+    light: {
+      canvas: '#EEF4FF',
+      surface: '#FFFFFF',
+      well: '#DCE7FE',
+      accent: '#2563EB',
+      textPrimary: '#0F172A',
+      outline: '#0F172A'
     }
   },
   {
     id: 'amoled-oled',
-    pref: 'preset:amoled-oled',
-    name: 'Pitch OLED',
-    tagline: 'True black · Neon mint',
-    category: 'dark',
-    palette: {
+    family: 'preset:amoled-oled',
+    name: 'Pitch Mint',
+    tagline: 'Pure contrast & neon mint',
+    nativeMode: 'dark',
+    dark: {
       canvas: '#000000',
       surface: '#0C0E12',
       well: '#07080B',
@@ -225,75 +249,123 @@ export const BUILT_IN_THEMES = [
       textPrimary: '#FFFFFF',
       outline: '#000000',
       border: '#1F242D'
+    },
+    light: {
+      canvas: '#F5FBF8',
+      surface: '#FFFFFF',
+      well: '#E3F5EC',
+      accent: '#047857',
+      textPrimary: '#051A13',
+      outline: '#051A13'
     }
   },
   {
     id: 'cyber-cherry',
-    pref: 'preset:cyber-cherry',
+    family: 'preset:cyber-cherry',
     name: 'Tokyo Neon',
-    tagline: 'Dark plum · Sakura pink',
-    category: 'dark',
-    palette: {
+    tagline: 'Plum twilight & sakura pink',
+    nativeMode: 'dark',
+    dark: {
       canvas: '#110B14',
       surface: '#1B1220',
       well: '#140D18',
       accent: '#FF4D8D',
       textPrimary: '#FFF5FA',
       outline: '#08040A'
+    },
+    light: {
+      canvas: '#FFF2F7',
+      surface: '#FFFFFF',
+      well: '#FCE0EC',
+      accent: '#D91660',
+      textPrimary: '#240B16',
+      outline: '#240B16'
     }
   },
   {
     id: 'espresso-amber',
-    pref: 'preset:espresso-amber',
+    family: 'preset:espresso-amber',
     name: 'Warm Espresso',
-    tagline: 'Roasted cocoa · Amber gold',
-    category: 'dark',
-    palette: {
+    tagline: 'Roasted cocoa & amber gold',
+    nativeMode: 'dark',
+    dark: {
       canvas: '#14100E',
       surface: '#1F1815',
       well: '#17120F',
       accent: '#F59E0B',
       textPrimary: '#FAF3EB',
       outline: '#0A0706'
+    },
+    light: {
+      canvas: '#FBF5EC',
+      surface: '#FFFDF9',
+      well: '#F2E6D5',
+      accent: '#B45309',
+      textPrimary: '#23170E',
+      outline: '#23170E'
     }
   },
   {
     id: 'nordic-pine',
-    pref: 'preset:nordic-pine',
+    family: 'preset:nordic-pine',
     name: 'Pine Forest',
-    tagline: 'Deep moss · Emerald glow',
-    category: 'dark',
-    palette: {
+    tagline: 'Nordic moss & emerald',
+    nativeMode: 'dark',
+    dark: {
       canvas: '#0B1412',
       surface: '#12201C',
       well: '#0D1815',
       accent: '#34D399',
       textPrimary: '#ECFDF5',
       outline: '#050A09'
+    },
+    light: {
+      canvas: '#ECF6F2',
+      surface: '#FCFDFC',
+      well: '#D7EBE2',
+      accent: '#047857',
+      textPrimary: '#0B241B',
+      outline: '#0B241B'
     }
   },
   {
     id: 'dracula-violet',
-    pref: 'preset:dracula-violet',
+    family: 'preset:dracula-violet',
     name: 'Velvet Violet',
-    tagline: 'Twilight slate · Lavender',
-    category: 'dark',
-    palette: {
+    tagline: 'Twilight slate & amethyst',
+    nativeMode: 'dark',
+    dark: {
       canvas: '#13111C',
       surface: '#1D192B',
       well: '#161321',
       accent: '#A78BFA',
       textPrimary: '#F5F3FF',
       outline: '#090710'
+    },
+    light: {
+      canvas: '#F5F2FF',
+      surface: '#FFFFFF',
+      well: '#E8E2FC',
+      accent: '#6D28D9',
+      textPrimary: '#1A1230',
+      outline: '#1A1230'
     }
   },
   {
     id: 'warm-sand',
-    pref: 'preset:warm-sand',
+    family: 'preset:warm-sand',
     name: 'Desert Sand',
-    tagline: 'Warm paper · Terracotta',
-    category: 'light',
-    palette: {
+    tagline: 'Tactile clay & terracotta',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#17120E',
+      surface: '#231B15',
+      well: '#1B1410',
+      accent: '#FB923C',
+      textPrimary: '#FFF6ED',
+      outline: '#0B0806'
+    },
+    light: {
       canvas: '#F5EFE6',
       surface: '#FFFDF9',
       well: '#EAE1D3',
@@ -304,26 +376,42 @@ export const BUILT_IN_THEMES = [
   },
   {
     id: 'matcha-cream',
-    pref: 'preset:matcha-cream',
+    family: 'preset:matcha-cream',
     name: 'Matcha Studio',
-    tagline: 'Sage oat · Botanical green',
-    category: 'light',
-    palette: {
+    tagline: 'Botanical sage & green tea',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#0E1510',
+      surface: '#162119',
+      well: '#111A14',
+      accent: '#4ADE80',
+      textPrimary: '#F0FDF4',
+      outline: '#060A07'
+    },
+    light: {
       canvas: '#EEF4EE',
       surface: '#FCFDFC',
       well: '#DFEBDF',
-      accent: '#16A34A',
+      accent: '#15803D',
       textPrimary: '#112216',
       outline: '#112216'
     }
   },
   {
     id: 'lavender-cloud',
-    pref: 'preset:lavender-cloud',
+    family: 'preset:lavender-cloud',
     name: 'Soft Lavender',
-    tagline: 'Lilac mist · Royal violet',
-    category: 'light',
-    palette: {
+    tagline: 'Orchid mist & deep plum',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#161021',
+      surface: '#211832',
+      well: '#1A1327',
+      accent: '#C084FC',
+      textPrimary: '#FAF5FF',
+      outline: '#0A0611'
+    },
+    light: {
       canvas: '#F3F0FA',
       surface: '#FFFFFF',
       well: '#E6E0F4',
@@ -334,11 +422,19 @@ export const BUILT_IN_THEMES = [
   },
   {
     id: 'ocean-breeze',
-    pref: 'preset:ocean-breeze',
+    family: 'preset:ocean-breeze',
     name: 'Coastal Mist',
-    tagline: 'Sky wash · Ocean cyan',
-    category: 'light',
-    palette: {
+    tagline: 'Deep tide & sea glass',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#08161E',
+      surface: '#0F232F',
+      well: '#0B1A24',
+      accent: '#38BDF8',
+      textPrimary: '#F0F9FF',
+      outline: '#040B10'
+    },
+    light: {
       canvas: '#EDF6FA',
       surface: '#FFFFFF',
       well: '#DCECF3',
@@ -346,10 +442,34 @@ export const BUILT_IN_THEMES = [
       textPrimary: '#0C1E2C',
       outline: '#0C1E2C'
     }
+  },
+  {
+    id: 'crimson-noir',
+    family: 'preset:crimson-noir',
+    name: 'Swiss Studio',
+    tagline: 'Bauhaus vermilion & ink',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#120D0E',
+      surface: '#1D1517',
+      well: '#150F11',
+      accent: '#FF4D5A',
+      textPrimary: '#FFF5F6',
+      outline: '#070405'
+    },
+    light: {
+      canvas: '#F7F5F4',
+      surface: '#FFFFFF',
+      well: '#ECE8E6',
+      accent: '#DC2626',
+      textPrimary: '#181112',
+      outline: '#181112'
+    }
   }
 ];
 
-export const CURATED_THEMES = BUILT_IN_THEMES.filter((item) => !item.isSignature);
+export const BUILT_IN_THEMES = BUILT_IN_THEME_FAMILIES;
+export const CURATED_THEMES = BUILT_IN_THEME_FAMILIES.filter((item) => !item.isSignature);
 
 export function createStarterPalette(mode = 'dark') {
   const base = mode === 'light' ? PORCELAIN_PALETTE : OBSIDIAN_PALETTE;
@@ -369,40 +489,48 @@ export function createStarterPalette(mode = 'dark') {
   };
 }
 
-export function generateHarmoniousPalette(mode = 'random') {
-  const dark = mode === 'dark' ? true : mode === 'light' ? false : Math.random() > 0.4;
-  const baseHue = Math.floor(Math.random() * 360);
-  const accentHue = (baseHue + [0, 35, 145, 210][Math.floor(Math.random() * 4)]) % 360;
+export function deriveOppositePalette(sourcePalette, targetMode = 'light') {
+  const src = sourcePalette || OBSIDIAN_PALETTE;
+  const accentHsl = hexToHsl(src.accent || '#38BDF8');
+  const canvasHsl = hexToHsl(src.canvas || '#0E0F13');
+  const baseHue = canvasHsl.s > 8 ? canvasHsl.h : accentHsl.h;
 
-  if (dark) {
-    const canvas = hslToHex(baseHue, 26, 7);
-    const surface = hslToHex(baseHue, 24, 12);
-    const well = hslToHex(baseHue, 26, 9);
-    const accent = hslToHex(accentHue, 88, 62);
-    const textPrimary = hslToHex(baseHue, 20, 97);
-    const outline = hslToHex(baseHue, 32, 3);
+  const preserveOptionals = {
+    textMuted: null,
+    border: null,
+    income: src.income && isValidHex(src.income) ? normalizeHex(src.income) : null,
+    expense: src.expense && isValidHex(src.expense) ? normalizeHex(src.expense) : null,
+    transfer: src.transfer && isValidHex(src.transfer) ? normalizeHex(src.transfer) : null,
+    info: src.info && isValidHex(src.info) ? normalizeHex(src.info) : null
+  };
+
+  if (targetMode === 'light') {
+    const canvas = hslToHex(baseHue, Math.min(36, Math.max(18, canvasHsl.s || 22)), 95);
+    const surface = '#FFFFFF';
+    const well = hslToHex(baseHue, Math.min(30, Math.max(14, canvasHsl.s || 18)), 90);
+    const textPrimary = hslToHex(baseHue, Math.min(38, Math.max(18, canvasHsl.s || 24)), 11);
+    const rawAccent = hslToHex(accentHsl.h, Math.max(68, accentHsl.s), Math.min(46, Math.max(36, accentHsl.l)));
+    const accent = ensureAccessibleColor(rawAccent, surface, 4.5, textPrimary, '#FFFFFF');
+
     return {
       canvas,
       surface,
       well,
       accent,
       textPrimary,
-      outline,
-      textMuted: null,
-      border: null,
-      income: null,
-      expense: null,
-      transfer: null,
-      info: null
+      outline: textPrimary,
+      ...preserveOptionals
     };
   }
 
-  const canvas = hslToHex(baseHue, 35, 95);
-  const surface = '#FFFFFF';
-  const well = hslToHex(baseHue, 28, 90);
-  const accent = hslToHex(accentHue, 82, 46);
-  const textPrimary = hslToHex(baseHue, 35, 11);
-  const outline = textPrimary;
+  const canvas = hslToHex(baseHue, Math.min(28, Math.max(14, canvasHsl.s || 20)), 7);
+  const surface = hslToHex(baseHue, Math.min(26, Math.max(12, canvasHsl.s || 18)), 12);
+  const well = hslToHex(baseHue, Math.min(26, Math.max(14, canvasHsl.s || 19)), 9);
+  const textPrimary = hslToHex(baseHue, 18, 97);
+  const outline = hslToHex(baseHue, 30, 3);
+  const rawAccent = hslToHex(accentHsl.h, Math.max(76, accentHsl.s), Math.max(60, Math.min(72, accentHsl.l + 18)));
+  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, outline, '#FFFFFF');
+
   return {
     canvas,
     surface,
@@ -410,6 +538,21 @@ export function generateHarmoniousPalette(mode = 'random') {
     accent,
     textPrimary,
     outline,
+    ...preserveOptionals
+  };
+}
+
+export function generateHarmoniousPalettePair() {
+  const baseHue = Math.floor(Math.random() * 360);
+  const accentHue = (baseHue + [0, 35, 145, 210][Math.floor(Math.random() * 4)]) % 360;
+
+  const dark = {
+    canvas: hslToHex(baseHue, 26, 7),
+    surface: hslToHex(baseHue, 24, 12),
+    well: hslToHex(baseHue, 26, 9),
+    accent: hslToHex(accentHue, 88, 64),
+    textPrimary: hslToHex(baseHue, 20, 97),
+    outline: hslToHex(baseHue, 32, 3),
     textMuted: null,
     border: null,
     income: null,
@@ -417,35 +560,76 @@ export function generateHarmoniousPalette(mode = 'random') {
     transfer: null,
     info: null
   };
+
+  const light = deriveOppositePalette(dark, 'light');
+  return { dark, light };
+}
+
+export function generateHarmoniousPalette(mode = 'random') {
+  const pair = generateHarmoniousPalettePair();
+  if (mode === 'light') return pair.light;
+  if (mode === 'dark') return pair.dark;
+  return Math.random() > 0.4 ? pair.dark : pair.light;
+}
+
+function sanitizeSinglePalette(rawPalette, targetMode) {
+  const p = rawPalette && typeof rawPalette === 'object' ? rawPalette : {};
+  const fallback = targetMode === 'light' ? PORCELAIN_PALETTE : OBSIDIAN_PALETTE;
+  const sanitizeOptional = (val) => (val && isValidHex(val) ? normalizeHex(val) : null);
+
+  return {
+    canvas: normalizeHex(p.canvas, fallback.canvas),
+    surface: normalizeHex(p.surface, fallback.surface),
+    well: normalizeHex(p.well, fallback.well),
+    accent: normalizeHex(p.accent, targetMode === 'light' ? '#2563EB' : '#C8FF2E'),
+    textPrimary: normalizeHex(p.textPrimary, fallback.textPrimary),
+    outline: normalizeHex(p.outline, fallback.outline),
+    textMuted: sanitizeOptional(p.textMuted),
+    border: sanitizeOptional(p.border),
+    income: sanitizeOptional(p.income),
+    expense: sanitizeOptional(p.expense),
+    transfer: sanitizeOptional(p.transfer),
+    info: sanitizeOptional(p.info)
+  };
 }
 
 export function sanitizeCustomTheme(raw, fallbackIndex = 1) {
   if (!raw || typeof raw !== 'object') return null;
-  const p = raw.palette && typeof raw.palette === 'object' ? raw.palette : raw;
-  const canvas = normalizeHex(p.canvas, OBSIDIAN_PALETTE.canvas);
-  const dark = isColorDark(canvas);
-  const fallback = dark ? OBSIDIAN_PALETTE : PORCELAIN_PALETTE;
 
-  const sanitizeOptional = (val) => (val && isValidHex(val) ? normalizeHex(val) : null);
+  let dark;
+  let light;
+
+  if (raw.dark || raw.light) {
+    if (raw.dark && raw.light) {
+      dark = sanitizeSinglePalette(raw.dark, 'dark');
+      light = sanitizeSinglePalette(raw.light, 'light');
+    } else if (raw.dark) {
+      dark = sanitizeSinglePalette(raw.dark, 'dark');
+      light = deriveOppositePalette(dark, 'light');
+    } else {
+      light = sanitizeSinglePalette(raw.light, 'light');
+      dark = deriveOppositePalette(light, 'dark');
+    }
+  } else {
+    const legacy = raw.palette && typeof raw.palette === 'object' ? raw.palette : raw;
+    const legacyCanvas = normalizeHex(legacy.canvas, OBSIDIAN_PALETTE.canvas);
+    if (isColorDark(legacyCanvas)) {
+      dark = sanitizeSinglePalette(legacy, 'dark');
+      light = deriveOppositePalette(dark, 'light');
+    } else {
+      light = sanitizeSinglePalette(legacy, 'light');
+      dark = deriveOppositePalette(light, 'dark');
+    }
+  }
 
   return {
     id: String(raw.id || `custom-${Date.now()}-${fallbackIndex}`).replace(/[^a-zA-Z0-9_-]/g, ''),
     name: String(raw.name || `Custom Theme ${fallbackIndex}`).trim().slice(0, 32) || `Custom Theme ${fallbackIndex}`,
     updatedAt: raw.updatedAt || new Date().toISOString(),
-    palette: {
-      canvas,
-      surface: normalizeHex(p.surface, fallback.surface),
-      well: normalizeHex(p.well, fallback.well),
-      accent: normalizeHex(p.accent, dark ? '#C8FF2E' : '#2563EB'),
-      textPrimary: normalizeHex(p.textPrimary, fallback.textPrimary),
-      outline: normalizeHex(p.outline, fallback.outline),
-      textMuted: sanitizeOptional(p.textMuted),
-      border: sanitizeOptional(p.border),
-      income: sanitizeOptional(p.income),
-      expense: sanitizeOptional(p.expense),
-      transfer: sanitizeOptional(p.transfer),
-      info: sanitizeOptional(p.info)
-    }
+    dark,
+    light,
+    // Keep palette alias pointing to dark for any legacy consumer compatibility.
+    palette: dark
   };
 }
 
@@ -467,6 +651,46 @@ export function saveCustomThemes(themes) {
     localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(cleaned));
   } catch {}
   return cleaned;
+}
+
+export function loadInitialThemePreferences(customThemes = []) {
+  try {
+    const rawPref = localStorage.getItem(THEME_KEY);
+    const rawMode = localStorage.getItem(THEME_MODE_KEY);
+
+    if (rawMode === 'system' || rawMode === 'dark' || rawMode === 'light') {
+      const family =
+        !rawPref || rawPref === 'system' || rawPref === 'dark' || rawPref === 'light'
+          ? 'default'
+          : rawPref;
+      return { family, mode: rawMode };
+    }
+
+    if (rawPref === 'system' || rawPref === 'dark' || rawPref === 'light') {
+      return { family: 'default', mode: rawPref };
+    }
+
+    if (rawPref && rawPref.startsWith('preset:')) {
+      const preset = BUILT_IN_THEME_FAMILIES.find((item) => item.family === rawPref);
+      return {
+        family: preset ? preset.family : 'default',
+        mode: preset?.nativeMode || 'dark'
+      };
+    }
+
+    if (rawPref && rawPref.startsWith('custom:')) {
+      const customId = rawPref.slice('custom:'.length);
+      const custom = customThemes.find((item) => item.id === customId);
+      if (custom) {
+        return {
+          family: rawPref,
+          mode: isColorDark(custom.dark.canvas) ? 'dark' : 'light'
+        };
+      }
+    }
+  } catch {}
+
+  return { family: 'default', mode: 'dark' };
 }
 
 export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, isSignatureDark = false } = {}) {
@@ -574,81 +798,98 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
   };
 }
 
-export function resolveThemeDefinition(themePref = 'dark', systemPrefersDark = true, customThemes = []) {
-  const pref = String(themePref || 'dark');
+export function findThemeFamily(themeFamily = 'default', customThemes = []) {
+  const key = String(themeFamily || 'default');
 
-  if (pref === 'system') {
-    const targetId = systemPrefersDark ? 'dark' : 'light';
-    const def = BUILT_IN_THEMES.find((t) => t.id === targetId);
-    return {
-      id: def.id,
-      pref: 'system',
-      name: `Auto · ${def.name}`,
-      shortName: def.name,
-      isCustom: false,
-      palette: synthesizeFullPalette(def.palette, {
-        isSignatureDark: def.id === 'dark',
-        isSignatureLight: def.id === 'light'
-      })
-    };
+  if (key === 'default' || key === 'dark' || key === 'light' || key === 'system') {
+    return { ...BUILT_IN_THEME_FAMILIES[0], isCustom: false };
   }
 
-  if (pref === 'dark' || pref === 'light') {
-    const def = BUILT_IN_THEMES.find((t) => t.id === pref);
-    return {
-      id: def.id,
-      pref: def.pref,
-      name: def.name,
-      shortName: def.name,
-      isCustom: false,
-      palette: synthesizeFullPalette(def.palette, {
-        isSignatureDark: def.id === 'dark',
-        isSignatureLight: def.id === 'light'
-      })
-    };
+  if (key.startsWith('preset:')) {
+    const found = BUILT_IN_THEME_FAMILIES.find((item) => item.family === key || item.id === key.slice(7));
+    if (found) return { ...found, isCustom: false };
   }
 
-  if (pref.startsWith('preset:')) {
-    const presetId = pref.slice('preset:'.length);
-    const def = BUILT_IN_THEMES.find((t) => t.id === presetId);
-    if (def) {
+  if (key.startsWith('custom:')) {
+    const customId = key.slice('custom:'.length);
+    const found = Array.isArray(customThemes) ? customThemes.find((item) => item.id === customId) : null;
+    if (found) {
       return {
-        id: def.id,
-        pref: def.pref,
-        name: def.name,
-        shortName: def.name,
-        isCustom: false,
-        palette: synthesizeFullPalette(def.palette, {
-          isSignatureDark: def.id === 'dark',
-          isSignatureLight: def.id === 'light'
-        })
+        id: found.id,
+        family: `custom:${found.id}`,
+        name: found.name,
+        tagline: 'Custom dual-mode theme',
+        dark: found.dark,
+        light: found.light,
+        isCustom: true
       };
     }
   }
 
-  if (pref.startsWith('custom:')) {
-    const customId = pref.slice('custom:'.length);
-    const custom = Array.isArray(customThemes) ? customThemes.find((t) => t.id === customId) : null;
-    if (custom) {
-      return {
-        id: custom.id,
-        pref,
-        name: custom.name,
-        shortName: custom.name,
-        isCustom: true,
-        palette: synthesizeFullPalette(custom.palette)
-      };
+  return { ...BUILT_IN_THEME_FAMILIES[0], isCustom: false };
+}
+
+export function resolveThemeDefinition(
+  themeFamilyOrLegacy = 'default',
+  themeModeOrSystemBool = 'dark',
+  systemPrefersDarkOrCustom = true,
+  maybeCustomThemes = []
+) {
+  // Support legacy 3-arg call signature: resolveThemeDefinition(pref, systemPrefersDark, customThemes)
+  let familyInput = themeFamilyOrLegacy;
+  let modeInput = themeModeOrSystemBool;
+  let systemPrefersDark = true;
+  let customThemes = [];
+
+  if (typeof themeModeOrSystemBool === 'boolean') {
+    systemPrefersDark = themeModeOrSystemBool;
+    customThemes = Array.isArray(systemPrefersDarkOrCustom) ? systemPrefersDarkOrCustom : [];
+    if (familyInput === 'system') {
+      familyInput = 'default';
+      modeInput = 'system';
+    } else if (familyInput === 'dark' || familyInput === 'light') {
+      modeInput = familyInput;
+      familyInput = 'default';
+    } else if (String(familyInput || '').startsWith('preset:')) {
+      const found = findThemeFamily(familyInput, customThemes);
+      modeInput = found.nativeMode || 'dark';
+    } else if (String(familyInput || '').startsWith('custom:')) {
+      const found = findThemeFamily(familyInput, customThemes);
+      modeInput = isColorDark(found.dark?.canvas) ? 'dark' : 'light';
+    } else {
+      modeInput = 'dark';
     }
+  } else {
+    systemPrefersDark = Boolean(systemPrefersDarkOrCustom);
+    customThemes = Array.isArray(maybeCustomThemes) ? maybeCustomThemes : [];
   }
 
-  const fallback = BUILT_IN_THEMES[0];
+  const normalizedMode = modeInput === 'system' || modeInput === 'light' || modeInput === 'dark' ? modeInput : 'dark';
+  const effectiveMode = normalizedMode === 'system' ? (systemPrefersDark ? 'dark' : 'light') : normalizedMode;
+  const familyDef = findThemeFamily(familyInput, customThemes);
+  const rawVariant = effectiveMode === 'light' ? familyDef.light : familyDef.dark;
+  const isSignature = familyDef.family === 'default';
+
+  const palette = synthesizeFullPalette(rawVariant, {
+    isSignatureDark: isSignature && effectiveMode === 'dark',
+    isSignatureLight: isSignature && effectiveMode === 'light'
+  });
+
+  const modeLabel = normalizedMode === 'system' ? `Auto (${effectiveMode === 'dark' ? 'Dark' : 'Light'})` : effectiveMode === 'dark' ? 'Dark' : 'Light';
+
   return {
-    id: fallback.id,
-    pref: fallback.pref,
-    name: fallback.name,
-    shortName: fallback.name,
-    isCustom: false,
-    palette: synthesizeFullPalette(fallback.palette, { isSignatureDark: true })
+    id: familyDef.id,
+    family: familyDef.family,
+    pref: familyDef.family,
+    mode: normalizedMode,
+    resolvedMode: effectiveMode,
+    name: familyDef.name,
+    shortName: familyDef.name,
+    displayName: `${familyDef.name} · ${modeLabel}`,
+    isCustom: Boolean(familyDef.isCustom),
+    palette,
+    darkPalette: synthesizeFullPalette(familyDef.dark, { isSignatureDark: isSignature }),
+    lightPalette: synthesizeFullPalette(familyDef.light, { isSignatureLight: isSignature })
   };
 }
 
@@ -790,9 +1031,7 @@ export function buildCssVarsForPalette(palette) {
     '--v-app-frame-shadow': isDark
       ? '0 12px 48px rgba(0, 0, 0, 0.65)'
       : `0 12px 48px rgba(${outlineRgb}, 0.1)`,
-    '--v-input-shadow': isDark
-      ? 'inset 0 2px 0 rgba(0, 0, 0, 0.4)'
-      : 'none',
+    '--v-input-shadow': isDark ? 'inset 0 2px 0 rgba(0, 0, 0, 0.4)' : 'none',
     '--v-seg-shadow': isDark
       ? 'inset 0 2px 0 rgba(0, 0, 0, 0.45)'
       : `inset 0 1px 2px rgba(${outlineRgb}, 0.08)`,
@@ -855,14 +1094,24 @@ export function applyThemeToDocument(themeDef) {
   }
 
   try {
-    if (themeDef.pref && themeDef.pref !== 'preview') {
+    if (themeDef.family && themeDef.family !== 'preview') {
+      const darkPalette = themeDef.darkPalette || p;
+      const lightPalette = themeDef.lightPalette || p;
       localStorage.setItem(
         THEME_PAINT_CACHE_KEY,
         JSON.stringify({
-          pref: themeDef.pref,
-          isDark,
-          canvasHex: p.canvas,
-          vars
+          family: themeDef.family,
+          mode: themeDef.mode || (isDark ? 'dark' : 'light'),
+          dark: {
+            isDark: Boolean(darkPalette.isDark),
+            canvasHex: darkPalette.canvas,
+            vars: buildCssVarsForPalette(darkPalette)
+          },
+          light: {
+            isDark: Boolean(lightPalette.isDark),
+            canvasHex: lightPalette.canvas,
+            vars: buildCssVarsForPalette(lightPalette)
+          }
         })
       );
     }
@@ -872,7 +1121,7 @@ export function applyThemeToDocument(themeDef) {
 export function getThemeTokens(themeInput) {
   let resolved;
   if (typeof themeInput === 'boolean') {
-    resolved = resolveThemeDefinition(themeInput ? 'dark' : 'light', themeInput, []);
+    resolved = resolveThemeDefinition('default', themeInput ? 'dark' : 'light', themeInput, []);
   } else if (themeInput && typeof themeInput === 'object' && themeInput.palette) {
     resolved = {
       ...themeInput,
@@ -881,7 +1130,7 @@ export function getThemeTokens(themeInput) {
   } else if (typeof themeInput === 'string') {
     resolved = resolveThemeDefinition(themeInput, true, []);
   } else {
-    resolved = resolveThemeDefinition('dark', true, []);
+    resolved = resolveThemeDefinition('default', 'dark', true, []);
   }
 
   const p = resolved.palette;
@@ -889,12 +1138,18 @@ export function getThemeTokens(themeInput) {
 
   return {
     id: resolved.id,
-    pref: resolved.pref,
+    family: resolved.family || 'default',
+    pref: resolved.pref || resolved.family || 'default',
+    mode: resolved.mode || (isDark ? 'dark' : 'light'),
+    resolvedMode: resolved.resolvedMode || (isDark ? 'dark' : 'light'),
     name: resolved.name,
     shortName: resolved.shortName,
+    displayName: resolved.displayName || resolved.name,
     isCustom: Boolean(resolved.isCustom),
     isDark,
     palette: p,
+    darkPalette: resolved.darkPalette || p,
+    lightPalette: resolved.lightPalette || p,
     bg: 'v-bg',
     appFrame: 'v-app-frame',
     surfaceHalo: 'v-surface-halo',
