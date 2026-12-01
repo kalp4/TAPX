@@ -11,6 +11,7 @@ import {
   writeTransactionChange
 } from './ledger';
 import {
+  AUTO_PRIVACY_KEY,
   CUSTOM_THEMES_KEY,
   DEFAULT_ACCOUNTS_TEMPLATE,
   DEFAULT_CATEGORIES_TEMPLATE,
@@ -21,14 +22,18 @@ import {
   SEEDED_KEY_PREFIX,
   SHARED_ICLOUD_SHORTCUT_URL,
   SOUND_KEY,
+  SURFACE_STYLE_KEY,
   THEME_KEY,
-  THEME_MODE_KEY
+  THEME_MODE_KEY,
+  THEME_UPDATED_AT_KEY
 } from './constants';
 import {
   applyThemeToDocument,
+  buildCloudThemePayload,
   getThemeTokens,
   loadCustomThemes,
   loadInitialThemePreferences,
+  mergeCloudThemePayload,
   resolveThemeDefinition,
   sanitizeCustomTheme,
   saveCustomThemes,
@@ -44,10 +49,12 @@ import {
   findMatchingCategoryObj,
   formatDayGroupLabel,
   formatDisplayAmount,
+  formatNoteWithSplitTag,
   getInitialSyncSession,
   getPersonalExpenseAmount,
   hasOAuthParamsInUrl,
   isSettlementTx,
+  parseNoteTags,
   parseShortcutCategoryTag,
   roundMoney
 } from './analytics';
@@ -95,7 +102,8 @@ const DEFAULT_SPLIT_CONFIG = {
   mode: 'fraction',
   divisor: 2,
   isCustomN: false,
-  customShare: ''
+  customShare: '',
+  splitWith: ''
 };
 
 let lastSwUpdateCheckAt = 0;
@@ -256,6 +264,21 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [initialThemePrefs] = useState(() => loadInitialThemePreferences(customThemes));
   const [themePref, setThemePref] = useState(initialThemePrefs.family);
   const [themeMode, setThemeMode] = useState(initialThemePrefs.mode);
+  const [surfaceStyle, setSurfaceStyle] = useState(() => {
+    try { return localStorage.getItem(SURFACE_STYLE_KEY) === 'flat' ? 'flat' : 'tactile'; } catch { return 'tactile'; }
+  });
+  const [autoPrivacy, setAutoPrivacy] = useState(() => {
+    try { return localStorage.getItem(AUTO_PRIVACY_KEY) === 'on'; } catch { return false; }
+  });
+  const [themeSyncStatus, setThemeSyncStatus] = useState(() =>
+    typeof navigator !== 'undefined' && navigator.onLine ? 'local' : 'offline'
+  );
+  const themeUpdatedAtRef = useRef((() => {
+    try { return localStorage.getItem(THEME_UPDATED_AT_KEY) || ''; } catch { return ''; }
+  })());
+  const cloudThemeSyncTimerRef = useRef(null);
+  const userSettingsHasThemePrefsRef = useRef(false);
+  const activeTabRef = useRef('pad');
   const [previewState, setPreviewState] = useState(null);
   const [privacyMode, setPrivacyMode] = useState(() => {
     try { return localStorage.getItem(PRIVACY_KEY) !== 'off'; } catch { return true; }
@@ -270,6 +293,155 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   useEffect(() => {
     setSoundEnabled(soundEnabled);
   }, [soundEnabled]);
+
+  useEffect(() => {
+    try { localStorage.setItem(SURFACE_STYLE_KEY, surfaceStyle); } catch {}
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.surfaceStyle = surfaceStyle;
+    }
+  }, [surfaceStyle]);
+
+  useEffect(() => {
+    try { localStorage.setItem(AUTO_PRIVACY_KEY, autoPrivacy ? 'on' : 'off'); } catch {}
+  }, [autoPrivacy]);
+
+  useEffect(() => {
+    if (!autoPrivacy) return;
+    const hideBalances = () => {
+      setPrivacyMode(true);
+      try { localStorage.setItem(PRIVACY_KEY, 'on'); } catch {}
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hideBalances();
+    };
+    const onWindowBlur = () => {
+      // Avoid locking when native OS color picker opens inside Theme Studio
+      if (activeTabRef.current !== 'themes') hideBalances();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', hideBalances);
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', hideBalances);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+  }, [autoPrivacy]);
+
+  const themeSnapshotRef = useRef({
+    family: themePref,
+    mode: themeMode,
+    surfaceStyle,
+    autoPrivacy,
+    customThemes,
+    updatedAt: themeUpdatedAtRef.current
+  });
+  themeSnapshotRef.current = {
+    family: themePref,
+    mode: themeMode,
+    surfaceStyle,
+    autoPrivacy,
+    customThemes,
+    updatedAt: themeUpdatedAtRef.current
+  };
+
+  const pushThemePrefsNow = useCallback(
+    async (overrideSnapshot = null) => {
+      if (!userId) return false;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (mountedRef.current) setThemeSyncStatus('offline');
+        return false;
+      }
+      const snapshot = overrideSnapshot || themeSnapshotRef.current;
+      const payload = buildCloudThemePayload(snapshot);
+      if (mountedRef.current) setThemeSyncStatus('syncing');
+      try {
+        const tasks = [supabase.auth.updateUser({ data: { velo_theme_prefs: payload } })];
+        if (userSettingsHasThemePrefsRef.current) {
+          tasks.push(
+            supabase
+              .from('user_settings')
+              .update({ theme_prefs: payload })
+              .eq('user_id', userId)
+          );
+        }
+        const [authRes] = await Promise.all(tasks);
+        if (authRes?.error) throw authRes.error;
+        if (mountedRef.current) setThemeSyncStatus('synced');
+        return true;
+      } catch {
+        if (mountedRef.current) setThemeSyncStatus('local');
+        return false;
+      }
+    },
+    [userId]
+  );
+
+  const scheduleCloudThemePush = useCallback(
+    (partialOverride = {}) => {
+      const nowIso = partialOverride.updatedAt || new Date().toISOString();
+      themeUpdatedAtRef.current = nowIso;
+      try { localStorage.setItem(THEME_UPDATED_AT_KEY, nowIso); } catch {}
+      const nextSnapshot = {
+        ...themeSnapshotRef.current,
+        ...partialOverride,
+        updatedAt: nowIso
+      };
+      themeSnapshotRef.current = nextSnapshot;
+      if (!userId) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setThemeSyncStatus('offline');
+        return;
+      }
+      setThemeSyncStatus('syncing');
+      clearTimeout(cloudThemeSyncTimerRef.current);
+      cloudThemeSyncTimerRef.current = setTimeout(() => {
+        pushThemePrefsNow(nextSnapshot);
+      }, 850);
+    },
+    [userId, pushThemePrefsNow]
+  );
+
+  const handleSetThemeMode = useCallback(
+    (nextMode) => {
+      if (nextMode !== 'dark' && nextMode !== 'light' && nextMode !== 'system') return;
+      setThemeMode(nextMode);
+      scheduleCloudThemePush({ mode: nextMode });
+    },
+    [scheduleCloudThemePush]
+  );
+
+  const handleSelectTheme = useCallback(
+    (nextFamily, nextMode = null) => {
+      setPreviewState(null);
+      setThemePref(nextFamily);
+      const validMode = nextMode === 'dark' || nextMode === 'light' || nextMode === 'system' ? nextMode : null;
+      if (validMode) setThemeMode(validMode);
+      scheduleCloudThemePush({
+        family: nextFamily,
+        ...(validMode ? { mode: validMode } : {})
+      });
+    },
+    [scheduleCloudThemePush]
+  );
+
+  const handleChangeSurfaceStyle = useCallback(
+    (nextStyle) => {
+      const normalized = nextStyle === 'flat' ? 'flat' : 'tactile';
+      setSurfaceStyle(normalized);
+      scheduleCloudThemePush({ surfaceStyle: normalized });
+    },
+    [scheduleCloudThemePush]
+  );
+
+  const handleToggleAutoPrivacy = useCallback(
+    (enabled) => {
+      const next = Boolean(enabled);
+      setAutoPrivacy(next);
+      scheduleCloudThemePush({ autoPrivacy: next });
+    },
+    [scheduleCloudThemePush]
+  );
 
   useEffect(() => {
     if (!window.matchMedia) return;
@@ -315,6 +487,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   // Navigation Dock & Scrubbing State
   const [activeTab, setActiveTab] = useState('pad');
+  activeTabRef.current = activeTab;
   const [tabDirection, setTabDirection] = useState('right');
   const [isDockExpanded, setIsDockExpanded] = useState(false);
   const [scrubProgress, setScrubProgress] = useState(null);
@@ -358,6 +531,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [activityAccountFilter, setActivityAccountFilter] = useState('all');
   const [activityTypeFilter, setActivityTypeFilter] = useState('all');
   const [activitySplitOnly, setActivitySplitOnly] = useState(false);
+  const [activityPersonFilter, setActivityPersonFilter] = useState('all');
   const [activitySearch, setActivitySearch] = useState('');
   const [activityLimit, setActivityLimit] = useState(ACTIVITY_PAGE_STEP);
   const [settingsSection, setSettingsSection] = useState('shortcut');
@@ -407,6 +581,18 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         setThemeMode(event.newValue || 'dark');
         return;
       }
+      if (event.key === SURFACE_STYLE_KEY) {
+        setSurfaceStyle(event.newValue === 'flat' ? 'flat' : 'tactile');
+        return;
+      }
+      if (event.key === AUTO_PRIVACY_KEY) {
+        setAutoPrivacy(event.newValue === 'on');
+        return;
+      }
+      if (event.key === THEME_UPDATED_AT_KEY) {
+        themeUpdatedAtRef.current = event.newValue || '';
+        return;
+      }
       if (event.key === CUSTOM_THEMES_KEY) {
         setCustomThemes(loadCustomThemes());
         return;
@@ -426,6 +612,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       clearTimeout(dockTimerRef.current);
       clearTimeout(deleteTimerRef.current);
       clearTimeout(copiedTimerRef.current);
+      clearTimeout(cloudThemeSyncTimerRef.current);
     };
   }, [readOfflineQueue, userId]);
 
@@ -600,7 +787,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         if (!mountedRef.current) return false;
 
         // Execute initial workspace queries in parallel to cut cold-start DB waterfall latency.
-        const [settingsRes, accountsRes, categoriesRes, firstTxRes] = await Promise.all([
+        const [settingsRes, accountsRes, categoriesRes, firstTxRes, authUserRes] = await Promise.all([
           supabase.from('user_settings').select('*').eq('user_id', uid).maybeSingle(),
           supabase.from('wallets').select('*').eq('user_id', uid).order('created_at', { ascending: true }),
           supabase.from('categories').select('*').eq('user_id', uid).order('created_at', { ascending: true }),
@@ -609,7 +796,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             .select('*')
             .eq('user_id', uid)
             .order('created_at', { ascending: false })
-            .range(0, TX_PAGE_SIZE - 1)
+            .range(0, TX_PAGE_SIZE - 1),
+          supabase.auth.getUser().catch(() => ({ data: { user: null } }))
         ]);
 
         if (settingsRes.error) throw settingsRes.error;
@@ -718,6 +906,55 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         if (!mountedRef.current || snapshotVersion !== dataVersionRef.current || mutationLockRef.current) return false;
         if (userSettings) {
           setSettings({ currency: userSettings.currency || '₹', shortcut_token: userSettings.shortcut_token || '' });
+          userSettingsHasThemePrefsRef.current = Object.prototype.hasOwnProperty.call(userSettings, 'theme_prefs');
+        }
+
+        const authRemotePrefs = authUserRes?.data?.user?.user_metadata?.velo_theme_prefs;
+        const dbRemotePrefs = userSettings?.theme_prefs;
+        const authTs = Date.parse(authRemotePrefs?.updatedAt || '') || 0;
+        const dbTs = Date.parse(dbRemotePrefs?.updatedAt || '') || 0;
+        const remoteThemePayload =
+          authRemotePrefs && dbRemotePrefs
+            ? authTs >= dbTs
+              ? authRemotePrefs
+              : dbRemotePrefs
+            : authRemotePrefs || dbRemotePrefs || null;
+
+        if (remoteThemePayload && typeof remoteThemePayload === 'object') {
+          const mergedPrefs = mergeCloudThemePayload(themeSnapshotRef.current, remoteThemePayload);
+          if (mergedPrefs.changed) {
+            const persistedCustom = saveCustomThemes(mergedPrefs.customThemes);
+            setCustomThemes(persistedCustom);
+            setThemePref(mergedPrefs.family);
+            setThemeMode(mergedPrefs.mode);
+            setSurfaceStyle(mergedPrefs.surfaceStyle);
+            setAutoPrivacy(mergedPrefs.autoPrivacy);
+            if (mergedPrefs.updatedAt) {
+              themeUpdatedAtRef.current = mergedPrefs.updatedAt;
+              try { localStorage.setItem(THEME_UPDATED_AT_KEY, mergedPrefs.updatedAt); } catch {}
+            }
+          }
+          if (mergedPrefs.needsPush) {
+            pushThemePrefsNow(mergedPrefs);
+          } else {
+            setThemeSyncStatus('synced');
+          }
+        } else {
+          const snap = themeSnapshotRef.current;
+          const hasLocalPrefs =
+            snap.customThemes.length > 0 ||
+            snap.family !== 'default' ||
+            snap.mode !== 'dark' ||
+            snap.surfaceStyle === 'flat' ||
+            Boolean(snap.autoPrivacy);
+          if (hasLocalPrefs) {
+            const nowIso = snap.updatedAt || new Date().toISOString();
+            themeUpdatedAtRef.current = nowIso;
+            try { localStorage.setItem(THEME_UPDATED_AT_KEY, nowIso); } catch {}
+            pushThemePrefsNow({ ...snap, updatedAt: nowIso });
+          } else {
+            setThemeSyncStatus('synced');
+          }
         }
 
         const reconciled = withPendingEntries(fetchedAccounts, fetchedTx, queueRef.current);
@@ -743,7 +980,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         setIsSyncing(false);
       }
     },
-    [flushOfflineQueue]
+    [flushOfflineQueue, pushThemePrefsNow]
   );
 
   useEffect(() => {
@@ -751,7 +988,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       setIsOnline(true);
       if (userId) fetchWorkspaceData(userId, { force: true });
     };
-    const onOffline = () => setIsOnline(false);
+    const onOffline = () => {
+      setIsOnline(false);
+      setThemeSyncStatus('offline');
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
@@ -837,6 +1077,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   const handleSaveCustomTheme = useCallback(
     (draftTheme, nextMode = null) => {
+      const currentList = themeSnapshotRef.current.customThemes || customThemes;
       const customId =
         draftTheme.id ||
         `custom-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now()}`;
@@ -848,22 +1089,26 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           light: draftTheme.light,
           updatedAt: new Date().toISOString()
         },
-        customThemes.length + 1
+        currentList.length + 1
       );
-      setCustomThemes((prev) => {
-        const exists = prev.some((item) => item.id === nextEntry.id);
-        const nextList = exists
-          ? prev.map((item) => (item.id === nextEntry.id ? nextEntry : item))
-          : [nextEntry, ...prev];
-        return saveCustomThemes(nextList);
+      const exists = currentList.some((item) => item.id === nextEntry.id);
+      const nextList = exists
+        ? currentList.map((item) => (item.id === nextEntry.id ? nextEntry : item))
+        : [nextEntry, ...currentList];
+      const savedList = saveCustomThemes(nextList);
+      setCustomThemes(savedList);
+      const nextFamily = `custom:${nextEntry.id}`;
+      setThemePref(nextFamily);
+      const validMode = nextMode === 'dark' || nextMode === 'light' || nextMode === 'system' ? nextMode : null;
+      if (validMode) setThemeMode(validMode);
+      scheduleCloudThemePush({
+        customThemes: savedList,
+        family: nextFamily,
+        ...(validMode ? { mode: validMode } : {})
       });
-      setThemePref(`custom:${nextEntry.id}`);
-      if (nextMode === 'dark' || nextMode === 'light' || nextMode === 'system') {
-        setThemeMode(nextMode);
-      }
       return nextEntry;
     },
-    [customThemes.length]
+    [customThemes, scheduleCloudThemePush]
   );
 
   const resolveDockSlotIndex = useCallback((clientX) => {
@@ -1059,6 +1304,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     isSubmittingTxRef.current = true;
     const id = newEntryId();
     const tempId = `temp-${id}`;
+    const trimmedNote = note.trim();
+    const formattedNote = splitCheck.isSplit
+      ? formatNoteWithSplitTag(trimmedNote, splitConfig.splitWith)
+      : trimmedNote;
     const insertPayload = {
       id,
       user_id: userId,
@@ -1068,7 +1317,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       type: entryType,
       amount: numericAmount,
       ...(splitCheck.isSplit ? { my_share: splitCheck.myShare } : {}),
-      note: note.trim(),
+      note: formattedNote,
       source: 'app',
       created_at: buildIsoTimestampForDate(entryDate)
     };
@@ -1227,7 +1476,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
     const id = newEntryId();
     const tempId = `temp-${id}`;
-    const parentNote = parseShortcutCategoryTag(parentTx.note).cleanNote;
+    const { cleanNote: parentNote, splitWith: parentSplitWith } = parseNoteTags(parentTx.note);
+    const paybackTitle = [parentSplitWith, parentNote].filter(Boolean).join(' · ');
     const insertPayload = {
       id,
       user_id: userId,
@@ -1236,7 +1486,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       category_id: null,
       type: 'income',
       amount: settleAmount,
-      note: parentNote ? `Payback · ${parentNote}` : 'Split Payback',
+      note: paybackTitle ? `Payback · ${paybackTitle}` : 'Split Payback',
       source: 'app',
       split_parent_id: parentTx.id,
       created_at: buildIsoTimestampForDate(draft.date)
@@ -1263,6 +1513,96 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       await flushOfflineQueue();
     } catch {
       if (queueRef.current.some((item) => item.tempId === tempId)) {
+        showToast('Saved locally. Tap Pending to retry synchronization.');
+      }
+    }
+    return true;
+  };
+
+  const settlePersonSplits = async (personBalance, targetWalletId) => {
+    const currency = settings?.currency || '₹';
+    const walletId = targetWalletId || accounts[0]?.id;
+    if (!walletId) {
+      playError();
+      showToast('Select an account for payback.');
+      return false;
+    }
+    const pendingIdSet = new Set(personBalance?.pendingTxIds || []);
+    if (pendingIdSet.size === 0) {
+      playError();
+      showToast('Nothing pending to settle.');
+      return false;
+    }
+
+    const pendingParents = transactions.filter((tx) => pendingIdSet.has(tx.id));
+    const settleableParents = pendingParents.filter((tx) => !String(tx.id).startsWith('temp-'));
+    if (settleableParents.length === 0) {
+      playError();
+      showToast('Wait for pending split entry to finish syncing.');
+      return false;
+    }
+
+    const createdAtBase = buildIsoTimestampForDate(getTodayDateString());
+    const entries = settleableParents
+      .map((parentTx, idx) => {
+        const pendingAmt = splitSummary.splitInfoById.get(parentTx.id)?.pendingOwed || 0;
+        if (pendingAmt <= 0) return null;
+        const id = newEntryId();
+        const tempId = `temp-${id}`;
+        const { cleanNote: pNote } = parseNoteTags(parentTx.note);
+        const timestampMs = Date.parse(createdAtBase) + idx;
+        return {
+          tempId,
+          payload: {
+            id,
+            user_id: userId,
+            wallet_id: walletId,
+            to_wallet_id: null,
+            category_id: null,
+            type: 'income',
+            amount: pendingAmt,
+            note: pNote ? `Payback · ${personBalance.name} · ${pNote}` : `Payback · ${personBalance.name}`,
+            source: 'app',
+            split_parent_id: parentTx.id,
+            created_at: Number.isFinite(timestampMs) ? new Date(timestampMs).toISOString() : createdAtBase
+          }
+        };
+      })
+      .filter(Boolean);
+
+    if (entries.length === 0) return false;
+
+    try {
+      mutateOfflineQueue((items) => [
+        ...items,
+        ...entries.map((entry) => ({ tempId: entry.tempId, action: 'insert_tx', payload: entry.payload }))
+      ]);
+    } catch {
+      showToast('Device storage is unavailable.');
+      return false;
+    }
+
+    const totalSettled = roundMoney(entries.reduce((sum, entry) => sum + entry.payload.amount, 0));
+    dataVersionRef.current++;
+    setTransactions((prev) => {
+      let next = prev;
+      for (const entry of entries) {
+        next = insertTransactionSorted(next, { ...entry.payload, id: entry.tempId, pendingSync: true });
+      }
+      return next;
+    });
+    setAccounts((prev) => applyChanges(prev, new Map([[walletId, totalSettled]])));
+    playSuccess('income');
+    showToast(
+      navigator.onLine
+        ? `+${currency}${totalSettled.toLocaleString('en-IN')} settled from ${personBalance.name}`
+        : `+${currency}${totalSettled.toLocaleString('en-IN')} settled offline`
+    );
+
+    try {
+      await flushOfflineQueue();
+    } catch {
+      if (entries.some((entry) => queueRef.current.some((q) => q.tempId === entry.tempId))) {
         showToast('Saved locally. Tap Pending to retry synchronization.');
       }
     }
@@ -1320,11 +1660,12 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         : originalTx.created_at;
 
     const shouldIncludeMyShare =
-      originalTx.type === 'expense' && (nextMyShare !== null || originalTx.my_share !== undefined && originalTx.my_share !== null);
+      originalTx.type === 'expense' && (nextMyShare !== null || (originalTx.my_share !== undefined && originalTx.my_share !== null));
+    const nextSplitWith = originalTx.type === 'expense' && nextMyShare !== null ? draft.splitWith || '' : '';
 
     const updatedFields = {
       amount: newAmount,
-      note: draft.note.trim(),
+      note: formatNoteWithSplitTag(draft.note, nextSplitWith),
       wallet_id: nextAccountId,
       to_wallet_id: nextDestId,
       category_id: originalTx.type === 'transfer' || isSettlementTx(originalTx) ? null : draft.categoryId || null,
@@ -1499,12 +1840,12 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   const resolveTxCategory = useCallback(
     (tx) => {
-      const { cleanNote, tagCategoryName } = parseShortcutCategoryTag(tx?.note);
+      const { cleanNote, tagCategoryName, splitWith } = parseNoteTags(tx?.note);
       if (tagCategoryName) {
         const matched = findMatchingCategoryObj(tagCategoryName, categories);
-        if (matched) return { category: matched, cleanNote };
+        if (matched) return { category: matched, cleanNote, splitWith };
       }
-      return { category: categoryById.get(tx?.category_id) || null, cleanNote };
+      return { category: categoryById.get(tx?.category_id) || null, cleanNote, splitWith };
     },
     [categories, categoryById]
   );
@@ -1558,17 +1899,42 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         const info = splitSummary.splitInfoById.get(tx.id);
         if (!info || info.pendingOwed <= 0) return false;
       }
+      if (activityPersonFilter !== 'all') {
+        const splitInfo = splitSummary.splitInfoById.get(tx.id);
+        const splitPersonKey =
+          splitInfo?.personKey || (splitInfo?.splitWith ? splitInfo.splitWith.trim().toLowerCase() : '');
+        const parentPerson = tx.split_parent_id
+          ? splitSummary.parentPersonByTxId?.get(tx.split_parent_id)
+          : null;
+        const settlementPersonKey =
+          typeof parentPerson === 'string'
+            ? parentPerson.trim().toLowerCase()
+            : parentPerson?.key || (parentPerson?.name ? parentPerson.name.trim().toLowerCase() : '');
+        if (splitPersonKey !== activityPersonFilter && settlementPersonKey !== activityPersonFilter) {
+          return false;
+        }
+      }
       if (!query) return true;
       const source = accountById.get(tx.wallet_id);
       const dest = accountById.get(tx.to_wallet_id);
-      const { category, cleanNote } = resolveTxCategory(tx);
-      return [cleanNote, source?.name, dest?.name, category?.name, String(tx.amount || '')]
+      const { category, cleanNote, splitWith } = resolveTxCategory(tx);
+      return [cleanNote, splitWith, source?.name, dest?.name, category?.name, String(tx.amount || '')]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
         .includes(query);
     });
-  }, [transactions, activityAccountFilter, activityTypeFilter, activitySplitOnly, deferredSearch, accountById, resolveTxCategory, splitSummary]);
+  }, [
+    transactions,
+    activityAccountFilter,
+    activityTypeFilter,
+    activitySplitOnly,
+    activityPersonFilter,
+    deferredSearch,
+    accountById,
+    resolveTxCategory,
+    splitSummary
+  ]);
 
   const matchingSummary = useMemo(() => {
     let inflow = 0;
@@ -1619,14 +1985,14 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
-    const headers = ['Date', 'Time', 'Type', 'Category', 'Account', 'To Account', 'Amount', 'My Share', 'Currency', 'Note', 'Source'];
+    const headers = ['Date', 'Time', 'Type', 'Category', 'Account', 'To Account', 'Amount', 'My Share', 'Split With', 'Currency', 'Note', 'Source'];
     const lines = [headers.map(escapeCsvCell).join(',')];
 
     rows.forEach((tx) => {
       const d = tx.created_at ? new Date(tx.created_at) : new Date();
       const source = accountById.get(tx.wallet_id);
       const dest = accountById.get(tx.to_wallet_id);
-      const { category, cleanNote } = resolveTxCategory(tx);
+      const { category, cleanNote, splitWith } = resolveTxCategory(tx);
       const isSettlement = isSettlementTx(tx);
       lines.push(
         [
@@ -1638,6 +2004,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           dest?.name || '',
           Number(tx.amount || 0).toFixed(2),
           tx.type === 'expense' ? getPersonalExpenseAmount(tx).toFixed(2) : '',
+          splitWith || '',
           settings?.currency || '₹',
           cleanNote || '',
           tx.source || 'app'
@@ -1765,7 +2132,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   return (
     <div
-      className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none app-safe-top flex flex-col max-w-md md:max-w-4xl md:px-3 lg:px-0 lg:max-w-none lg:flex-row mx-auto overflow-hidden relative select-none`}
+      className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none app-safe-top flex flex-col max-w-md md:max-w-4xl md:px-3 lg:px-0 lg:max-w-none lg:flex-row mx-auto overflow-hidden overscroll-x-none relative select-none`}
     >
       {/* Desktop & iPad Landscape Left Sidebar Rail */}
       <aside
@@ -1791,7 +2158,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             type="button"
             onClick={() => {
               playQuickChip();
-              setThemeMode(isDark ? 'light' : 'dark');
+              handleSetThemeMode(isDark ? 'light' : 'dark');
             }}
             aria-label={`Switch ${theme.name} to ${isDark ? 'Light' : 'Dark'} mode`}
             title={`Switch ${theme.name} to ${isDark ? 'Light' : 'Dark'} mode`}
@@ -1969,7 +2336,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           )}
         </header>
 
-        <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden px-5 lg:px-7 xl:px-9">
+        <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden overscroll-x-none px-5 lg:px-7 xl:px-9">
           {activeTab === 'pad' && (
             <KeypadTab
               key="tab-pad"
@@ -2050,6 +2417,9 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 setActivityTypeFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityTypeFilter(next); }}
                 activitySplitOnly={activitySplitOnly}
                 setActivitySplitOnly={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySplitOnly(next); }}
+                activityPersonFilter={activityPersonFilter}
+                setActivityPersonFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityPersonFilter(next); }}
+                onSettlePersonSplits={(person, walletId) => runMutation(() => settlePersonSplits(person, walletId))}
                 splitSummary={splitSummary}
                 matchingSummary={matchingSummary}
                 groupedTransactions={groupedTransactions}
@@ -2122,7 +2492,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 tabTransitionClass={tabTransitionClass}
                 themePref={themePref}
                 themeMode={themeMode}
-                setThemeMode={setThemeMode}
+                setThemeMode={handleSetThemeMode}
+                surfaceStyle={surfaceStyle}
+                onChangeSurfaceStyle={handleChangeSurfaceStyle}
+                autoPrivacy={autoPrivacy}
+                onToggleAutoPrivacy={handleToggleAutoPrivacy}
                 onOpenThemesTab={openThemesTab}
                 soundEnabled={soundEnabled}
                 onToggleSound={(enabled) => {
@@ -2181,23 +2555,24 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 tabTransitionClass={tabTransitionClass}
                 themePref={themePref}
                 themeMode={themeMode}
-                setThemeMode={setThemeMode}
+                setThemeMode={handleSetThemeMode}
+                surfaceStyle={surfaceStyle}
+                onChangeSurfaceStyle={handleChangeSurfaceStyle}
+                themeSyncStatus={themeSyncStatus}
                 systemPrefersDark={systemPrefersDark}
                 customThemes={customThemes}
-                onSelectTheme={(nextFamily, nextMode = null) => {
-                  setPreviewState(null);
-                  setThemePref(nextFamily);
-                  if (nextMode === 'dark' || nextMode === 'light' || nextMode === 'system') {
-                    setThemeMode(nextMode);
-                  }
-                }}
+                onSelectTheme={handleSelectTheme}
                 onSaveCustomTheme={handleSaveCustomTheme}
                 onDeleteCustomTheme={(customId) =>
                   confirmOrRunDelete(customId, async () => {
-                    setCustomThemes((prev) => saveCustomThemes(prev.filter((item) => item.id !== customId)));
-                    if (themePref === `custom:${customId}`) {
-                      setThemePref('default');
+                    const currentList = themeSnapshotRef.current.customThemes || customThemes;
+                    const savedList = saveCustomThemes(currentList.filter((item) => item.id !== customId));
+                    setCustomThemes(savedList);
+                    const nextFamily = themePref === `custom:${customId}` ? 'default' : themePref;
+                    if (nextFamily !== themePref) {
+                      setThemePref(nextFamily);
                     }
+                    scheduleCloudThemePush({ customThemes: savedList, family: nextFamily });
                     playDelete();
                     showToast('Custom theme deleted');
                     return true;

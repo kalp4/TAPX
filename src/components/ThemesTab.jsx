@@ -335,12 +335,20 @@ function ColorSlotInput({ theme, label, hint, value, autoValue, isOptional = fal
   );
 }
 
+const SURFACE_DEPTH_OPTIONS = [
+  { id: 'tactile', label: '3D Tactile' },
+  { id: 'flat', label: 'Flat' }
+];
+
 export function ThemesTab({
   theme,
   tabTransitionClass,
   themePref,
   themeMode,
   setThemeMode,
+  surfaceStyle = 'tactile',
+  onChangeSurfaceStyle = null,
+  themeSyncStatus = 'local',
   systemPrefersDark,
   customThemes,
   onSelectTheme,
@@ -612,24 +620,54 @@ export function ThemesTab({
             </div>
           </div>
 
-          <div
-            className={`px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-display font-bold min-w-0 max-w-[200px] sm:max-w-[260px] ${theme.well}`}
-          >
-            <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {themeSyncStatus && (
               <span
-                className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
-                style={{ backgroundColor: theme.canvasHex }}
-              />
-              <span
-                className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
-                style={{ backgroundColor: theme.surfaceHex }}
-              />
-              <span
-                className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
-                style={{ backgroundColor: theme.accentHex }}
-              />
-            </span>
-            <span className={`truncate ${theme.textPrimary}`}>{theme.displayName}</span>
+                title={
+                  themeSyncStatus === 'synced'
+                    ? 'Themes and preferences synced across devices'
+                    : themeSyncStatus === 'syncing'
+                    ? 'Syncing theme preferences to cloud'
+                    : themeSyncStatus === 'offline'
+                    ? 'Offline: changes queued locally'
+                    : 'Saved on this device'
+                }
+                className={`px-2 py-1 rounded-full text-[10px] font-display font-bold shrink-0 ${theme.well} ${
+                  themeSyncStatus === 'synced'
+                    ? theme.incomeText
+                    : themeSyncStatus === 'syncing'
+                    ? theme.textAccent
+                    : theme.textMuted
+                }`}
+              >
+                {themeSyncStatus === 'synced'
+                  ? '☁️ Synced'
+                  : themeSyncStatus === 'syncing'
+                  ? '☁️ Syncing…'
+                  : themeSyncStatus === 'offline'
+                  ? '📡 Offline'
+                  : '💾 Local'}
+              </span>
+            )}
+            <div
+              className={`px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-display font-bold min-w-0 max-w-[180px] sm:max-w-[240px] ${theme.well}`}
+            >
+              <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
+                  style={{ backgroundColor: theme.canvasHex }}
+                />
+                <span
+                  className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
+                  style={{ backgroundColor: theme.surfaceHex }}
+                />
+                <span
+                  className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
+                  style={{ backgroundColor: theme.accentHex }}
+                />
+              </span>
+              <span className={`truncate ${theme.textPrimary}`}>{theme.displayName}</span>
+            </div>
           </div>
         </div>
 
@@ -662,9 +700,9 @@ export function ThemesTab({
           key="themes-gallery"
           className="flex-1 min-h-0 custom-scroll space-y-3.5 pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6 animate-tab"
         >
-          {/* Quick Filter & Dual-Mode Info Strip */}
+          {/* Quick Filter, Surface Style & Dual-Mode Info Strip */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar py-0.5">
               {GALLERY_FILTERS.map((filter) => (
                 <SelectionChip
                   key={filter.id}
@@ -681,9 +719,22 @@ export function ThemesTab({
               ))}
             </div>
 
-            <span className={`text-[11px] font-semibold ${theme.textMuted}`}>
-              Every theme includes both Dark &amp; Light modes
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              {onChangeSurfaceStyle && (
+                <SegmentedControl
+                  theme={theme}
+                  variant="compact"
+                  soundMode="chip"
+                  ariaLabel="Surface depth style"
+                  options={SURFACE_DEPTH_OPTIONS}
+                  value={surfaceStyle}
+                  onChange={onChangeSurfaceStyle}
+                />
+              )}
+              <span className={`text-[11px] font-semibold ${theme.textMuted}`}>
+                Dark &amp; Light pairs
+              </span>
+            </div>
           </div>
 
           {/* Custom Themes Section */}

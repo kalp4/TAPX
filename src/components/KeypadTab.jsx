@@ -144,12 +144,15 @@ export function KeypadTab({
   const splitPreview = isSplitActive
     ? computeSplitShareFromPreset(numericAmount, splitConfig)
     : { isSplit: false, myShare: numericAmount, owed: 0, invalid: false };
-  const splitBadgeText =
+  const splitBadgeLabel =
     splitConfig?.mode === 'owed'
       ? 'Owed'
       : splitConfig?.mode === 'custom'
       ? 'Custom'
       : `1/${Math.max(2, Math.floor(Number(splitConfig?.divisor) || 2))}`;
+  const splitBadgeText = splitConfig?.splitWith?.trim()
+    ? `${splitConfig.splitWith.trim()} · ${splitBadgeLabel}`
+    : splitBadgeLabel;
 
   const desktopAmountScaleClass =
     amountFontSizeClass === 'text-[28px]'
@@ -282,7 +285,7 @@ export function KeypadTab({
 
   return (
     <div
-      className={`flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar md:grid md:grid-cols-12 md:gap-5 md:items-start lg:gap-6 lg:items-stretch lg:overflow-hidden lg:pb-6 ${tabTransitionClass}`}
+      className={`flex-1 min-h-0 w-full max-w-full flex flex-col gap-2 overflow-y-auto overflow-x-hidden overscroll-y-contain overscroll-x-none touch-pan-y no-scrollbar md:grid md:grid-cols-12 md:gap-5 md:items-start lg:gap-6 lg:items-stretch lg:overflow-hidden lg:pb-6 ${tabTransitionClass}`}
     >
       <div className="contents md:flex md:flex-col md:gap-3 md:col-span-7 xl:col-span-5 md:min-w-0 lg:min-h-0 lg:overflow-y-auto lg:custom-scroll lg:pr-1 lg:pb-1">
         <SegmentedControl
@@ -291,12 +294,12 @@ export function KeypadTab({
           options={ENTRY_TYPE_OPTIONS}
           value={entryType}
           onChange={setEntryType}
-          className="shrink-0"
+          className="shrink-0 w-full"
         />
 
         {/* Primary Amount Display & Context Controls */}
         <div
-          className={`py-2 px-3.5 md:py-4 md:px-5 rounded-3xl flex flex-col items-center justify-center relative shrink-0 overflow-hidden transition-colors duration-200 ${heroSurfaceClass}`}
+          className={`w-full max-w-full py-2 px-3.5 md:py-4 md:px-5 rounded-3xl flex flex-col items-center justify-center relative shrink-0 overflow-hidden transition-colors duration-200 ${heroSurfaceClass}`}
         >
           <div
             aria-hidden="true"
@@ -410,7 +413,7 @@ export function KeypadTab({
           </div>
 
           {amountStr === '0' && recurringPresets.length > 0 ? (
-            <div className={`relative z-10 w-full flex items-center gap-1.5 ${isSplitActive ? 'mt-1.5 md:mt-2' : 'mt-2'} overflow-x-auto no-scrollbar justify-start sm:justify-center md:flex-wrap md:overflow-visible -mx-1 px-1 pb-1 md:mx-0 md:px-0`}>
+            <div className={`relative z-10 w-full flex items-center gap-1.5 ${isSplitActive ? 'mt-1.5 md:mt-2' : 'mt-2'} overflow-x-auto touch-pan-x no-scrollbar justify-start sm:justify-center md:flex-wrap md:overflow-visible px-0.5 pb-1 md:px-0`}>
               {recurringPresets.map((preset) => (
                 <button
                   key={preset.key}
@@ -452,6 +455,7 @@ export function KeypadTab({
                 splitState={splitConfig}
                 onChange={setSplitConfig}
                 compact
+                splitPeople={splitSummary?.knownSplitPeople || []}
               />
             </div>
           )}
@@ -521,8 +525,8 @@ export function KeypadTab({
       </div>
 
       {/* Account & Category Selectors */}
-      <div className="space-y-1.5 shrink-0">
-        <div className="space-y-1">
+      <div className="w-full min-w-0 space-y-1.5 shrink-0 overflow-hidden">
+        <div className="w-full min-w-0 space-y-1">
           <div className="flex items-center justify-between px-0.5">
             <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
               {entryType === 'transfer' ? 'From Account → To Account' : 'Select Account'}
@@ -538,7 +542,7 @@ export function KeypadTab({
             )}
           </div>
 
-          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:pb-1">
+          <div className="w-full flex gap-2 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:px-0 md:pb-1">
             {accounts.length === 0 ? (
               <SelectionChip theme={theme} active={false} onClick={onOpenNewAccount}>
                 + Add your first account
@@ -571,7 +575,7 @@ export function KeypadTab({
           </div>
 
           {entryType === 'transfer' && accounts.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:pb-1">
+            <div className="w-full flex gap-2 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:px-0 md:pb-1">
               {accounts
                 .filter((account) => account.id !== selectedAccountId)
                 .map((account, index) => {
@@ -615,7 +619,7 @@ export function KeypadTab({
                 + Custom
               </button>
             </div>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:pb-1">
+            <div className="w-full flex gap-2 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:px-0 md:pb-1">
               {filteredCategories.length === 0 ? (
                 <SelectionChip
                   theme={theme}
@@ -648,7 +652,7 @@ export function KeypadTab({
       </div>
 
       {/* Numeric Keypad & Desktop Activity Rail */}
-      <div className="flex-1 min-h-[232px] flex flex-col justify-end gap-2 md:flex-none md:col-span-5 md:min-h-0 md:min-w-0 md:justify-start md:gap-3 lg:h-full xl:col-span-4">
+      <div className="w-full min-w-0 flex-1 min-h-[232px] flex flex-col justify-end gap-2 md:flex-none md:col-span-5 md:min-h-0 md:min-w-0 md:justify-start md:gap-3 lg:h-full xl:col-span-4">
         <div className="flex-1 min-h-[176px] max-h-[296px] md:flex-none md:min-h-0 md:max-h-none lg:h-[264px] xl:h-[304px] grid grid-cols-3 grid-rows-4 gap-2 md:gap-2.5">
           {NUMPAD_KEYS.map((key) => (
             <button

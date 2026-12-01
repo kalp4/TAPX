@@ -13,6 +13,16 @@ const SOUND_OPTIONS = [
   { id: false, label: '🔇 Muted' }
 ];
 
+const SURFACE_STYLE_OPTIONS = [
+  { id: 'tactile', label: 'Tactile' },
+  { id: 'flat', label: 'Flat' }
+];
+
+const AUTO_PRIVACY_OPTIONS = [
+  { id: false, label: 'Manual' },
+  { id: true, label: 'Auto' }
+];
+
 const SETTINGS_SECTIONS = [
   { id: 'shortcut', label: 'Shortcut Setup' },
   { id: 'budgets', label: 'Categories' }
@@ -24,6 +34,10 @@ export function SettingsTab({
   themePref,
   themeMode,
   setThemeMode,
+  surfaceStyle,
+  onChangeSurfaceStyle,
+  autoPrivacy,
+  onToggleAutoPrivacy,
   onOpenThemesTab,
   soundEnabled,
   onToggleSound,
@@ -84,14 +98,20 @@ export function SettingsTab({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5 xl:gap-6 lg:items-start">
         <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:col-span-5 xl:col-span-4">
           <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="min-w-0 flex-1">
-            <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Appearance</p>
-            <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>
-              {theme.displayName || theme.name || 'Select interface theme'}
-            </p>
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Appearance</p>
+              <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>
+                {theme.displayName || theme.name || 'Select interface theme'}
+              </p>
+            </div>
+            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-display font-bold shrink-0 ${theme.well} ${theme.textSecondary}`}>
+              {themePref !== 'default' ? 'Custom Pack' : 'Signature'}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <SegmentedControl
               theme={theme}
               variant="compact"
@@ -104,29 +124,53 @@ export function SettingsTab({
               type="button"
               onClick={onOpenThemesTab}
               aria-label="Open Theme Studio"
-              title={`Theme Studio · ${theme.name || 'More themes'}`}
-              className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 tactile-press ${
-                themePref !== 'default'
-                  ? theme.pillActive
-                  : theme.pillIdle
-              }`}
+              title={`Theme Studio · ${theme.name || 'More themes & custom builder'}`}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-display font-bold flex items-center gap-1.5 shrink-0 tactile-press ${theme.pillActive}`}
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4.098 19.902a3.75 3.75 0 0 0 5.304 0l6.401-6.402M6.75 21A3.75 3.75 0 0 1 3 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 0 0 3.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008Z"
-                />
-              </svg>
-              {themePref !== 'default' && (
+              <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
                 <span
-                  aria-hidden="true"
-                  className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
+                  className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
+                  style={{ backgroundColor: theme.canvasHex }}
+                />
+                <span
+                  className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
                   style={{ backgroundColor: theme.accentHex }}
                 />
-              )}
+              </span>
+              <span>Themes</span>
+              <span aria-hidden="true">›</span>
             </button>
           </div>
+        </div>
+
+        <div className={`pt-2.5 border-t border-dashed flex items-center justify-between gap-2 ${theme.divider}`}>
+          <div className="min-w-0">
+            <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Surface Depth</p>
+            <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>3D tactile shadows or flat minimal</p>
+          </div>
+          <SegmentedControl
+            theme={theme}
+            variant="compact"
+            soundMode="chip"
+            options={SURFACE_STYLE_OPTIONS}
+            value={surfaceStyle}
+            onChange={onChangeSurfaceStyle}
+          />
+        </div>
+
+        <div className={`pt-2.5 border-t border-dashed flex items-center justify-between gap-2 ${theme.divider}`}>
+          <div className="min-w-0">
+            <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Balance Privacy</p>
+            <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>Auto-hide balances on app switch</p>
+          </div>
+          <SegmentedControl
+            theme={theme}
+            variant="compact"
+            soundMode="chip"
+            options={AUTO_PRIVACY_OPTIONS}
+            value={autoPrivacy}
+            onChange={onToggleAutoPrivacy}
+          />
         </div>
 
         <div className={`pt-2.5 border-t border-dashed flex items-center justify-between ${theme.divider}`}>

@@ -2,6 +2,9 @@ export const THEME_KEY = 'tapx_theme_pref';
 export const THEME_MODE_KEY = 'tapx_theme_mode';
 export const CUSTOM_THEMES_KEY = 'tapx_custom_themes_v1';
 export const THEME_PAINT_CACHE_KEY = 'tapx_theme_paint_v1';
+export const SURFACE_STYLE_KEY = 'tapx_surface_style_v1';
+export const AUTO_PRIVACY_KEY = 'tapx_auto_privacy_v1';
+export const THEME_UPDATED_AT_KEY = 'tapx_theme_updated_at_v1';
 
 const HEX_RE = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -659,6 +662,135 @@ export function saveCustomThemes(themes) {
     localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(cleaned));
   } catch {}
   return cleaned;
+}
+
+function compactPaletteForCloud(palette) {
+  if (!palette || typeof palette !== 'object') return {};
+  const out = {
+    canvas: palette.canvas,
+    surface: palette.surface,
+    well: palette.well,
+    accent: palette.accent,
+    textPrimary: palette.textPrimary,
+    outline: palette.outline
+  };
+  for (const opt of ['textMuted', 'border', 'income', 'expense', 'transfer', 'info']) {
+    if (palette[opt]) out[opt] = palette[opt];
+  }
+  return out;
+}
+
+export function buildCloudThemePayload({
+  family = 'default',
+  mode = 'dark',
+  surfaceStyle = 'tactile',
+  autoPrivacy = false,
+  customThemes = [],
+  updatedAt = new Date().toISOString()
+} = {}) {
+  return {
+    v: 1,
+    family: String(family || 'default'),
+    mode: mode === 'system' || mode === 'light' || mode === 'dark' ? mode : 'dark',
+    surfaceStyle: surfaceStyle === 'flat' ? 'flat' : 'tactile',
+    autoPrivacy: Boolean(autoPrivacy),
+    updatedAt,
+    customThemes: (Array.isArray(customThemes) ? customThemes : []).slice(0, 12).map((item) => ({
+      id: item.id,
+      name: item.name,
+      updatedAt: item.updatedAt || updatedAt,
+      dark: compactPaletteForCloud(item.dark),
+      light: compactPaletteForCloud(item.light)
+    }))
+  };
+}
+
+export function mergeCloudThemePayload(localState, remotePayload) {
+  const local = localState || {};
+  const localCustom = Array.isArray(local.customThemes) ? local.customThemes : [];
+
+  if (!remotePayload || typeof remotePayload !== 'object') {
+    return {
+      family: local.family || 'default',
+      mode: local.mode || 'dark',
+      surfaceStyle: local.surfaceStyle === 'flat' ? 'flat' : 'tactile',
+      autoPrivacy: Boolean(local.autoPrivacy),
+      customThemes: localCustom,
+      updatedAt: local.updatedAt || '',
+      changed: false,
+      needsPush: false
+    };
+  }
+
+  const remoteCustom = Array.isArray(remotePayload.customThemes)
+    ? remotePayload.customThemes.map((item, idx) => sanitizeCustomTheme(item, idx + 1)).filter(Boolean)
+    : [];
+
+  const byId = new Map();
+  for (const item of localCustom) byId.set(item.id, item);
+  for (const rItem of remoteCustom) {
+    const lItem = byId.get(rItem.id);
+    if (!lItem) {
+      byId.set(rItem.id, rItem);
+    } else {
+      const lTime = Date.parse(lItem.updatedAt || '') || 0;
+      const rTime = Date.parse(rItem.updatedAt || '') || 0;
+      if (rTime > lTime) byId.set(rItem.id, rItem);
+    }
+  }
+  const mergedCustom = Array.from(byId.values())
+    .sort((a, b) => (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0))
+    .slice(0, 16);
+
+  const localTs = Date.parse(local.updatedAt || '') || 0;
+  const remoteTs = Date.parse(remotePayload.updatedAt || '') || 0;
+  const preferRemote = remoteTs > localTs;
+
+  const chosenFamily = preferRemote
+    ? String(remotePayload.family || 'default')
+    : String(local.family || 'default');
+  const familyExists =
+    chosenFamily === 'default' ||
+    chosenFamily.startsWith('preset:') ||
+    mergedCustom.some((c) => `custom:${c.id}` === chosenFamily);
+
+  const finalFamily = familyExists ? chosenFamily : 'default';
+  const finalMode = preferRemote
+    ? remotePayload.mode === 'system' || remotePayload.mode === 'light' || remotePayload.mode === 'dark'
+      ? remotePayload.mode
+      : local.mode || 'dark'
+    : local.mode || 'dark';
+  const finalSurface = preferRemote
+    ? remotePayload.surfaceStyle === 'flat'
+      ? 'flat'
+      : 'tactile'
+    : local.surfaceStyle === 'flat'
+    ? 'flat'
+    : 'tactile';
+  const finalAutoPrivacy = preferRemote ? Boolean(remotePayload.autoPrivacy) : Boolean(local.autoPrivacy);
+  const finalUpdatedAt = preferRemote ? remotePayload.updatedAt : local.updatedAt || remotePayload.updatedAt || '';
+
+  const customChanged =
+    mergedCustom.length !== localCustom.length ||
+    mergedCustom.some((item, i) => item.id !== localCustom[i]?.id || item.updatedAt !== localCustom[i]?.updatedAt);
+
+  const changed =
+    customChanged ||
+    finalFamily !== local.family ||
+    finalMode !== local.mode ||
+    finalSurface !== local.surfaceStyle ||
+    finalAutoPrivacy !== Boolean(local.autoPrivacy);
+
+  return {
+    family: finalFamily,
+    mode: finalMode,
+    surfaceStyle: finalSurface,
+    autoPrivacy: finalAutoPrivacy,
+    customThemes: mergedCustom,
+    updatedAt: finalUpdatedAt,
+    changed,
+    needsPush: !preferRemote && (localTs > remoteTs || mergedCustom.length > remoteCustom.length)
+  };
 }
 
 export function loadInitialThemePreferences(customThemes = []) {

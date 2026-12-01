@@ -7,7 +7,7 @@ import {
   getCategoryAccentColor,
   isSettlementTx,
   isSplitExpense,
-  parseShortcutCategoryTag,
+  parseNoteTags,
   roundMoney
 } from '../analytics';
 import { playQuickChip } from '../sounds';
@@ -264,20 +264,21 @@ export function CategoryModal({
 }
 
 function deriveInitialSplitState(transaction) {
+  const splitWith = parseNoteTags(transaction?.note).splitWith || '';
   if (!isSplitExpense(transaction)) {
-    return { enabled: false, mode: 'fraction', divisor: 2, isCustomN: false, customShare: '' };
+    return { enabled: false, mode: 'fraction', divisor: 2, isCustomN: false, customShare: '', splitWith: '' };
   }
   const total = Number(transaction.amount) || 0;
   const share = Number(transaction.my_share);
   if (share === 0) {
-    return { enabled: true, mode: 'owed', divisor: 2, isCustomN: false, customShare: '0' };
+    return { enabled: true, mode: 'owed', divisor: 2, isCustomN: false, customShare: '0', splitWith };
   }
   for (let n = 2; n <= 12; n++) {
     if (roundMoney(total / n) === roundMoney(share)) {
-      return { enabled: true, mode: 'fraction', divisor: n, isCustomN: n > 4, customShare: String(share) };
+      return { enabled: true, mode: 'fraction', divisor: n, isCustomN: n > 4, customShare: String(share), splitWith };
     }
   }
-  return { enabled: true, mode: 'custom', divisor: 2, isCustomN: false, customShare: String(share) };
+  return { enabled: true, mode: 'custom', divisor: 2, isCustomN: false, customShare: String(share), splitWith };
 }
 
 export function TransactionModal({
@@ -305,7 +306,7 @@ export function TransactionModal({
   const existingSettledAmount = existingSplitInfo?.settledAmount || 0;
   const isPendingSync = Boolean(transaction.pendingSync || String(transaction.id).startsWith('temp-'));
 
-  const { cleanNote, tagCategoryName } = parseShortcutCategoryTag(transaction.note);
+  const { cleanNote, tagCategoryName } = parseNoteTags(transaction.note);
   const resolvedCategory =
     (tagCategoryName && findMatchingCategoryObj(tagCategoryName, categories)) ||
     categories.find((c) => c.id === transaction.category_id);
@@ -375,7 +376,8 @@ export function TransactionModal({
       walletId,
       toWalletId,
       categoryId,
-      myShare: nextMyShare
+      myShare: nextMyShare,
+      splitWith: transaction.type === 'expense' && splitState.enabled ? splitState.splitWith || '' : ''
     });
   };
 
@@ -465,7 +467,7 @@ export function TransactionModal({
             <p className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>Linked Split Expense</p>
             <p className={`font-display font-bold truncate ${theme.textPrimary}`}>
               {parentSplitTx
-                ? `${parseShortcutCategoryTag(parentSplitTx.note).cleanNote || 'Split expense'} · ${currencySymbol}${Number(
+                ? `${parseNoteTags(parentSplitTx.note).cleanNote || 'Split expense'} · ${currencySymbol}${Number(
                     parentSplitTx.amount || 0
                   ).toLocaleString('en-IN')}`
                 : 'Original split removed'}
@@ -573,6 +575,7 @@ export function TransactionModal({
               splitState={splitState}
               onChange={setSplitState}
               settledFloor={existingSettledAmount}
+              splitPeople={splitSummary?.knownSplitPeople || []}
             />
           )}
 

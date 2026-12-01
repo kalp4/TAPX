@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../tests";
 
 @layer base {
   * {
@@ -91,10 +92,14 @@
   :root,
   html {
     width: 100%;
+    max-width: 100%;
     height: 100%;
     min-height: 100%;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    overscroll-behavior-x: none;
     background-color: var(--v-canvas, #0E0F13);
   }
 
@@ -103,17 +108,26 @@
     position: fixed;
     inset: 0;
     width: 100%;
+    max-width: 100%;
     height: 100%;
     min-height: 100%;
     margin: 0;
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
+    overscroll-behavior-x: none;
     touch-action: manipulation;
     -webkit-overflow-scrolling: touch;
     background-color: inherit;
     font-family: 'Plus Jakarta Sans', ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  input,
+  textarea,
+  select {
+    user-select: text;
+    -webkit-user-select: text;
   }
 
   :focus-visible {
@@ -130,6 +144,8 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior-y: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -832,6 +848,44 @@
   .v-heatmap-high-text {
     color: var(--v-on-expense);
   }
+}
+
+/* Minimal / Flat Surface Mode Override */
+html[data-surface-style='flat'] .v-card,
+html[data-surface-style='flat'] .v-card-elevated,
+html[data-surface-style='flat'] .v-hero-card,
+html[data-surface-style='flat'] .v-hero-card-expense,
+html[data-surface-style='flat'] .v-hero-card-income,
+html[data-surface-style='flat'] .v-hero-card-transfer,
+html[data-surface-style='flat'] .v-hero-card-warning,
+html[data-surface-style='flat'] .v-pill-idle,
+html[data-surface-style='flat'] .v-pill-active,
+html[data-surface-style='flat'] .v-pill-selected-border,
+html[data-surface-style='flat'] .v-chip-soft,
+html[data-surface-style='flat'] .v-numpad-key,
+html[data-surface-style='flat'] .v-numpad-key-special,
+html[data-surface-style='flat'] .v-numpad-key-delete,
+html[data-surface-style='flat'] .v-cta-idle,
+html[data-surface-style='flat'] .v-primary-btn-expense,
+html[data-surface-style='flat'] .v-primary-btn-income,
+html[data-surface-style='flat'] .v-primary-btn-transfer,
+html[data-surface-style='flat'] .v-danger-btn,
+html[data-surface-style='flat'] .v-toast-bg,
+html[data-surface-style='flat'] .v-sheet-bg,
+html[data-surface-style='flat'] .v-nav-lens,
+html[data-surface-style='flat'] .v-segmented-thumb,
+html[data-surface-style='flat'] .v-icon-badge {
+  box-shadow: none !important;
+}
+
+html[data-surface-style='flat'] .v-nav-dock {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22) !important;
+}
+
+html[data-surface-style='flat'] .v-pill-idle,
+html[data-surface-style='flat'] .v-card,
+html[data-surface-style='flat'] .v-list-row {
+  border-color: var(--v-card-border);
 }
 
 /* Tactile Control Depress Transition */

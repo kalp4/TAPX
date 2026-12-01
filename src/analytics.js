@@ -104,6 +104,10 @@ export function computeSplitSummary(transactions = []) {
   }
 
   const splitInfoById = new Map();
+  const personBuckets = new Map();
+  const knownPeopleOrder = [];
+  const knownPeopleSeen = new Set();
+  const parentPersonByTxId = new Map();
   let totalPendingOwed = 0;
   let pendingSplitCount = 0;
 
@@ -116,6 +120,38 @@ export function computeSplitSummary(transactions = []) {
     const settledAmount = roundMoney(bucket?.totalSettled || 0);
     const pendingOwed = roundMoney(Math.max(0, originalOwed - settledAmount));
     const isSettled = pendingOwed <= 0;
+    const splitWith = parseSplitWithTag(tx.note).splitWith;
+
+    if (splitWith) {
+      parentPersonByTxId.set(tx.id, splitWith);
+      const personKey = splitWith.toLowerCase();
+      if (!knownPeopleSeen.has(personKey)) {
+        knownPeopleSeen.add(personKey);
+        knownPeopleOrder.push(splitWith);
+      }
+      let pBucket = personBuckets.get(personKey);
+      if (!pBucket) {
+        pBucket = {
+          key: personKey,
+          name: splitWith,
+          totalOwed: 0,
+          settledAmount: 0,
+          pendingOwed: 0,
+          pendingCount: 0,
+          totalCount: 0,
+          pendingTxIds: []
+        };
+        personBuckets.set(personKey, pBucket);
+      }
+      pBucket.totalOwed = roundMoney(pBucket.totalOwed + originalOwed);
+      pBucket.settledAmount = roundMoney(pBucket.settledAmount + Math.min(originalOwed, settledAmount));
+      pBucket.totalCount += 1;
+      if (pendingOwed > 0) {
+        pBucket.pendingOwed = roundMoney(pBucket.pendingOwed + pendingOwed);
+        pBucket.pendingCount += 1;
+        pBucket.pendingTxIds.push(tx.id);
+      }
+    }
 
     if (pendingOwed > 0) {
       totalPendingOwed = roundMoney(totalPendingOwed + pendingOwed);
@@ -129,13 +165,21 @@ export function computeSplitSummary(transactions = []) {
       settledAmount,
       pendingOwed,
       isSettled,
+      splitWith: splitWith || null,
       settlements: bucket?.items || []
     });
   }
 
+  const personBalances = Array.from(personBuckets.values()).sort(
+    (a, b) => b.pendingOwed - a.pendingOwed || b.totalOwed - a.totalOwed || a.name.localeCompare(b.name)
+  );
+
   return {
     settlementsByParentId,
     splitInfoById,
+    personBalances,
+    knownSplitPeople: knownPeopleOrder.slice(0, 12),
+    parentPersonByTxId,
     totalPendingOwed,
     pendingSplitCount
   };
@@ -193,6 +237,37 @@ export function parseShortcutCategoryTag(rawNote) {
     cleanNote: text.replace(/\[cat:[^\]]+\]/gi, '').replace(/\s+/g, ' ').trim(),
     tagCategoryName: match[1].trim()
   };
+}
+
+export function parseSplitWithTag(rawNote) {
+  const text = String(rawNote || '');
+  if (!text || text.indexOf('[') === -1 || !text.toLowerCase().includes('[with:')) {
+    return { cleanNote: text, splitWith: null };
+  }
+  const match = text.match(/\[with:([^\]]+)\]/i);
+  if (!match) return { cleanNote: text, splitWith: null };
+  const person = match[1].replace(/[\[\]]/g, '').trim();
+  return {
+    cleanNote: text.replace(/\[with:[^\]]+\]/gi, '').replace(/\s+/g, ' ').trim(),
+    splitWith: person || null
+  };
+}
+
+export function parseNoteTags(rawNote) {
+  const { cleanNote: withoutCat, tagCategoryName } = parseShortcutCategoryTag(rawNote);
+  const { cleanNote, splitWith } = parseSplitWithTag(withoutCat);
+  return { cleanNote, tagCategoryName, splitWith };
+}
+
+export function formatNoteWithSplitTag(rawNote, splitWith) {
+  const cleanNote = parseSplitWithTag(rawNote).cleanNote.trim();
+  const cleanPerson = String(splitWith || '')
+    .replace(/[\[\]]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 32);
+  if (!cleanPerson) return cleanNote;
+  return cleanNote ? `${cleanNote} [with:${cleanPerson}]` : `[with:${cleanPerson}]`;
 }
 
 export function cleanCategoryString(value) {

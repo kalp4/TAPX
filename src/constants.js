@@ -1,8 +1,11 @@
 export {
+  AUTO_PRIVACY_KEY,
   CUSTOM_THEMES_KEY,
+  SURFACE_STYLE_KEY,
   THEME_KEY,
   THEME_MODE_KEY,
   THEME_PAINT_CACHE_KEY,
+  THEME_UPDATED_AT_KEY,
   getContrastInkColor,
   getThemeTokens
 } from './themes.js';

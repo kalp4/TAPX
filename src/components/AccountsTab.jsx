@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ACCOUNT_COLORS, getContrastInkColor } from '../constants';
 import { formatTimeOnly, getCategoryAccentColor, isSettlementTx } from '../analytics';
 import { playQuickChip } from '../sounds';
-import { EmptyState, SegmentedControl } from './Controls';
+import { EmptyState, SegmentedControl, SelectionChip } from './Controls';
 
 const ACTIVITY_TYPE_FILTERS = [
   { id: 'all', label: 'All', ariaLabel: 'All transactions' },
@@ -26,6 +26,9 @@ export function AccountsTab({
   setActivityTypeFilter,
   activitySplitOnly,
   setActivitySplitOnly,
+  activityPersonFilter = 'all',
+  setActivityPersonFilter = null,
+  onSettlePersonSplits = null,
   splitSummary,
   matchingSummary = null,
   groupedTransactions,
@@ -39,44 +42,166 @@ export function AccountsTab({
   onOpenEditTransaction
 }) {
   const accountById = useMemo(() => new Map(accounts.map((item) => [item.id, item])), [accounts]);
+  const [settlingPersonKey, setSettlingPersonKey] = useState(null);
+  const [settleWalletId, setSettleWalletId] = useState(() => accounts[0]?.id || '');
+
+  const personBalances = splitSummary?.personBalances || [];
+  const selectedPerson =
+    activityPersonFilter !== 'all'
+      ? personBalances.find((p) => p.key === activityPersonFilter) || null
+      : null;
 
   const renderSplitBanner = (visibilityClass) =>
-    (splitSummary?.totalPendingOwed > 0 || activitySplitOnly) && (
-      <button
-        type="button"
-        aria-pressed={activitySplitOnly}
-        onClick={() => {
-          playQuickChip();
-          setActivitySplitOnly((prev) => !prev);
-        }}
-        className={`shrink-0 w-full px-3.5 py-2 rounded-2xl ${visibilityClass} items-center justify-between text-xs font-display font-bold tactile-press ${
-          activitySplitOnly ? theme.pillActive : theme.card
-        }`}
-      >
-        <span className="flex items-center gap-2 min-w-0">
-          <span aria-hidden="true">🤝</span>
-          <span className="truncate">
-            Owed to you:{' '}
-            <span className="tabular-nums">
-              {privacyMode
-                ? `${currencySymbol}••••`
-                : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
+    (splitSummary?.totalPendingOwed > 0 || activitySplitOnly || personBalances.length > 0) && (
+      <div className={`shrink-0 w-full ${visibilityClass} flex-col gap-1.5`}>
+        {(splitSummary?.totalPendingOwed > 0 || activitySplitOnly) && (
+          <button
+            type="button"
+            aria-pressed={activitySplitOnly}
+            onClick={() => {
+              playQuickChip();
+              setActivitySplitOnly((prev) => {
+                if (prev && setActivityPersonFilter) setActivityPersonFilter('all');
+                return !prev;
+              });
+            }}
+            className={`w-full px-3.5 py-2 rounded-2xl flex items-center justify-between text-xs font-display font-bold tactile-press ${
+              activitySplitOnly ? theme.pillActive : theme.card
+            }`}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <span aria-hidden="true">🤝</span>
+              <span className="truncate">
+                Owed to you:{' '}
+                <span className="tabular-nums">
+                  {privacyMode
+                    ? `${currencySymbol}••••`
+                    : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
+                </span>
+              </span>
+              <span className={`text-[10.5px] font-semibold ${activitySplitOnly ? 'opacity-80' : theme.textMuted}`}>
+                · {splitSummary.pendingSplitCount} pending
+              </span>
             </span>
-          </span>
-          <span className={`text-[10.5px] font-semibold ${activitySplitOnly ? 'opacity-80' : theme.textMuted}`}>
-            · {splitSummary.pendingSplitCount} pending
-          </span>
-        </span>
-        <span
-          className={`px-2 py-0.5 rounded-full text-[10.5px] shrink-0 ${
-            activitySplitOnly
-              ? `${theme.transferBadge} border ${theme.badgeBorder}`
-              : theme.textSecondary
-          }`}
-        >
-          {activitySplitOnly ? 'Showing Pending ✕' : 'Filter'}
-        </span>
-      </button>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10.5px] shrink-0 ${
+                activitySplitOnly
+                  ? `${theme.transferBadge} border ${theme.badgeBorder}`
+                  : theme.textSecondary
+              }`}
+            >
+              {activitySplitOnly ? 'Showing Pending ✕' : 'Filter'}
+            </span>
+          </button>
+        )}
+
+        {personBalances.length > 0 && setActivityPersonFilter && (
+          <div className="w-full flex items-center gap-1.5 overflow-x-auto touch-pan-x no-scrollbar px-0.5 py-0.5">
+            {personBalances.map((person) => {
+              const active = activityPersonFilter === person.key;
+              return (
+                <button
+                  key={person.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    playQuickChip();
+                    setSettlingPersonKey(null);
+                    setActivityPersonFilter(active ? 'all' : person.key);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold flex items-center gap-1.5 shrink-0 tactile-press ${
+                    active ? theme.pillActive : theme.pillIdle
+                  }`}
+                >
+                  <span>{person.name}</span>
+                  <span
+                    className={`tabular-nums ${
+                      active
+                        ? 'opacity-90'
+                        : person.pendingOwed > 0
+                        ? theme.transferText
+                        : theme.incomeText
+                    }`}
+                  >
+                    {person.pendingOwed > 0
+                      ? privacyMode
+                        ? `${currencySymbol}•••`
+                        : `${currencySymbol}${person.pendingOwed.toLocaleString('en-IN')}`
+                      : '✓'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {selectedPerson && selectedPerson.pendingOwed > 0 && onSettlePersonSplits && (
+          <div className={`p-2.5 rounded-2xl space-y-2 ${theme.card}`}>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <span className={`font-display font-bold ${theme.textPrimary}`}>{selectedPerson.name}</span>{' '}
+                <span className={`font-semibold ${theme.textMuted}`}>
+                  owes{' '}
+                  <strong className={`font-display tabular-nums ${theme.transferText}`}>
+                    {privacyMode
+                      ? `${currencySymbol}••••`
+                      : `${currencySymbol}${selectedPerson.pendingOwed.toLocaleString('en-IN')}`}
+                  </strong>{' '}
+                  ({selectedPerson.pendingCount})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playQuickChip();
+                  if (!settleWalletId && accounts[0]?.id) setSettleWalletId(accounts[0].id);
+                  setSettlingPersonKey((prev) => (prev === selectedPerson.key ? null : selectedPerson.key));
+                }}
+                className={`px-3 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${
+                  settlingPersonKey === selectedPerson.key ? theme.pillIdle : theme.primaryBtnIncome
+                }`}
+              >
+                {settlingPersonKey === selectedPerson.key ? 'Cancel' : '🤝 Settle All'}
+              </button>
+            </div>
+
+            {settlingPersonKey === selectedPerson.key && accounts.length > 0 && (
+              <div className="space-y-2 pt-1 border-t border-dashed border-current/15 animate-tab">
+                <div className="flex gap-1.5 overflow-x-auto touch-pan-x no-scrollbar px-0.5 py-0.5">
+                  {accounts.map((w, index) => (
+                    <SelectionChip
+                      key={w.id}
+                      theme={theme}
+                      active={(settleWalletId || accounts[0]?.id) === w.id}
+                      accentColor={w.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length]}
+                      onClick={() => {
+                        playQuickChip();
+                        setSettleWalletId(w.id);
+                      }}
+                    >
+                      <span>{w.icon}</span>
+                      <span>{w.name}</span>
+                    </SelectionChip>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const targetWallet = settleWalletId || accounts[0]?.id;
+                    if (!targetWallet) return;
+                    const ok = await onSettlePersonSplits(selectedPerson, targetWallet);
+                    if (ok) setSettlingPersonKey(null);
+                  }}
+                  className={`w-full py-2 rounded-full text-xs font-display font-bold tactile-press ${theme.primaryBtnIncome}`}
+                >
+                  Confirm +{currencySymbol}
+                  {selectedPerson.pendingOwed.toLocaleString('en-IN')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     );
 
   return (
@@ -101,7 +226,7 @@ export function AccountsTab({
             )}
           </div>
 
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2.5 md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:mx-0 md:px-0 md:pb-1 lg:flex lg:flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden lg:pb-6 lg:pr-0.5 xl:grid xl:grid-cols-2 xl:auto-rows-max xl:gap-2.5">
+          <div className="w-full flex gap-2.5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 pt-0.5 pb-2.5 md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:px-0 md:pb-1 lg:flex lg:flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden lg:pb-6 lg:pr-0.5 xl:grid xl:grid-cols-2 xl:auto-rows-max xl:gap-2.5">
             {accounts.map((account, index) => {
               const isFiltered = activityAccountFilter === account.id;
               const accent = account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
@@ -414,12 +539,12 @@ export function AccountsTab({
                               }`}
                             >
                               {splitInfo.pendingOwed > 0
-                                ? `🤝 ${
+                                ? `🤝 ${splitInfo.splitWith ? `${splitInfo.splitWith} · ` : ''}${
                                     privacyMode
                                       ? `${currencySymbol}•••`
                                       : `${currencySymbol}${splitInfo.pendingOwed.toLocaleString('en-IN')}`
                                   } owed`
-                                : '✓ Settled'}
+                                : `✓ ${splitInfo.splitWith ? `${splitInfo.splitWith} settled` : 'Settled'}`}
                             </span>
                           )}
                         </div>

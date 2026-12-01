@@ -579,7 +579,8 @@ export function SplitSharePicker({
   splitState,
   onChange,
   compact = false,
-  settledFloor = 0
+  settledFloor = 0,
+  splitPeople = []
 }) {
   const preview = computeSplitShareFromPreset(totalAmount, splitState);
   const customDivisor = Math.max(2, Math.min(99, Math.floor(Number(splitState.divisor) || 5)));
@@ -741,6 +742,58 @@ export function SplitSharePicker({
           />
         </div>
       )}
+
+      <div className="space-y-1.5">
+        <div className={`flex items-center justify-between gap-2 px-3 py-1 rounded-full text-[11px] min-w-0 ${theme.notePill}`}>
+          <span className={`font-display font-bold shrink-0 ${theme.textSecondary}`}>With</span>
+          <input
+            type="text"
+            maxLength={32}
+            placeholder="Person (e.g. Rahul)"
+            aria-label="Split with person"
+            value={splitState.splitWith || ''}
+            onChange={(e) => onChange({ ...splitState, enabled: true, splitWith: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
+            className={`min-w-0 flex-1 text-right bg-transparent text-[16px] md:text-[11.5px] leading-snug font-semibold focus:outline-none ${theme.textPrimary}`}
+          />
+          {splitState.splitWith && (
+            <button
+              type="button"
+              aria-label="Clear person"
+              onClick={() => onChange({ ...splitState, splitWith: '' })}
+              className={`text-[10.5px] font-bold px-1 rounded-full ${theme.textMuted}`}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        {splitPeople.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x no-scrollbar px-0.5 pb-0.5">
+            {splitPeople.slice(0, 6).map((person) => {
+              const selected = String(splitState.splitWith || '').trim().toLowerCase() === person.toLowerCase();
+              return (
+                <button
+                  key={person}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    playQuickChip();
+                    onChange({ ...splitState, enabled: true, splitWith: selected ? '' : person });
+                  }}
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-display font-bold shrink-0 tactile-press ${
+                    selected ? theme.pillActive : theme.pillIdle
+                  }`}
+                >
+                  {person}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {(!compact || exceedsSettled || (splitState.mode === 'custom' && preview.invalid && totalAmount > 0)) && (
         <div className="flex items-center justify-between px-1 text-[11px] font-semibold">

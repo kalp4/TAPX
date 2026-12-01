@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AUTO_PRIVACY_KEY,
   BUILT_IN_THEME_FAMILIES,
   CURATED_THEMES,
   CUSTOM_THEMES_KEY,
+  SURFACE_STYLE_KEY,
   THEME_KEY,
   THEME_MODE_KEY,
+  THEME_UPDATED_AT_KEY,
+  buildCloudThemePayload,
   buildCssVarsForPalette,
   createStarterPalette,
   deriveOppositePalette,
@@ -17,6 +21,7 @@ import {
   isColorDark,
   loadCustomThemes,
   loadInitialThemePreferences,
+  mergeCloudThemePayload,
   normalizeHex,
   resolveThemeDefinition,
   sanitizeCustomTheme,
@@ -288,4 +293,95 @@ test('hex helpers and contrast ink behave reliably', () => {
   assert.equal(getContrastInkColor('#FFFFFF', false), '#111318');
   assert.equal(getContrastInkColor('#0E0F13', true), '#F7F8FA');
   assert.ok(getContrastRatio(ensureAccessibleColor('#C8FF2E', '#FFFFFF', 4.5), '#FFFFFF') >= 4.5);
+});
+
+test('cloud theme payload builder and merge logic reconcile cross-device preferences safely', () => {
+  const starterDark = createStarterPalette('dark');
+  const starterLight = createStarterPalette('light');
+  const customA = sanitizeCustomTheme({
+    id: 'custom-a',
+    name: 'Nordic Slate',
+    updatedAt: '2026-10-01T10:00:00.000Z',
+    dark: starterDark,
+    light: starterLight
+  });
+  const customB = sanitizeCustomTheme({
+    id: 'custom-b',
+    name: 'Matcha Tea',
+    updatedAt: '2026-10-02T12:00:00.000Z',
+    dark: starterDark,
+    light: starterLight
+  });
+
+  const remotePayload = buildCloudThemePayload({
+    family: `custom:${customB.id}`,
+    mode: 'light',
+    surfaceStyle: 'flat',
+    autoPrivacy: true,
+    customThemes: [customB],
+    updatedAt: '2026-10-03T08:00:00.000Z'
+  });
+
+  assert.equal(remotePayload.v, 1);
+  assert.equal(remotePayload.surfaceStyle, 'flat');
+  assert.equal(remotePayload.autoPrivacy, true);
+  assert.ok(SURFACE_STYLE_KEY && AUTO_PRIVACY_KEY && THEME_UPDATED_AT_KEY);
+
+  // Remote is newer -> remote prefs win while merging custom packs from both devices
+  const mergedRemoteWins = mergeCloudThemePayload(
+    {
+      family: 'default',
+      mode: 'dark',
+      surfaceStyle: 'tactile',
+      autoPrivacy: false,
+      customThemes: [customA],
+      updatedAt: '2026-10-02T08:00:00.000Z'
+    },
+    remotePayload
+  );
+
+  assert.equal(mergedRemoteWins.changed, true);
+  assert.equal(mergedRemoteWins.needsPush, false);
+  assert.equal(mergedRemoteWins.family, `custom:${customB.id}`);
+  assert.equal(mergedRemoteWins.mode, 'light');
+  assert.equal(mergedRemoteWins.surfaceStyle, 'flat');
+  assert.equal(mergedRemoteWins.autoPrivacy, true);
+  assert.equal(mergedRemoteWins.customThemes.length, 2);
+
+  // Local is newer -> local prefs win and needsPush is flagged
+  const mergedLocalWins = mergeCloudThemePayload(
+    {
+      family: 'preset:cyber-cherry',
+      mode: 'system',
+      surfaceStyle: 'tactile',
+      autoPrivacy: false,
+      customThemes: [customA],
+      updatedAt: '2026-10-05T09:00:00.000Z'
+    },
+    remotePayload
+  );
+
+  assert.equal(mergedLocalWins.family, 'preset:cyber-cherry');
+  assert.equal(mergedLocalWins.mode, 'system');
+  assert.equal(mergedLocalWins.surfaceStyle, 'tactile');
+  assert.equal(mergedLocalWins.needsPush, true);
+  assert.equal(mergedLocalWins.customThemes.length, 2);
+
+  // Missing selected custom theme in remote falls back cleanly to default
+  const mergedDangling = mergeCloudThemePayload(
+    {
+      family: 'default',
+      mode: 'dark',
+      surfaceStyle: 'tactile',
+      autoPrivacy: false,
+      customThemes: [],
+      updatedAt: '2026-10-01T00:00:00.000Z'
+    },
+    {
+      ...remotePayload,
+      family: 'custom:deleted-pack',
+      customThemes: []
+    }
+  );
+  assert.equal(mergedDangling.family, 'default');
 });

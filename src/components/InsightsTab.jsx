@@ -212,7 +212,7 @@ export function InsightsTab({
       <div className="space-y-2 shrink-0">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center md:items-start lg:items-center gap-2 lg:flex-1 lg:min-w-0">
-            <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 py-1.5 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:py-0.5">
+            <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 py-1.5 md:flex-wrap md:overflow-visible md:px-0 md:py-0.5">
               {RANGE_PRESETS.map((preset) => (
                 <SelectionChip
                   key={preset.id}
@@ -1210,6 +1210,21 @@ export function InsightsTab({
                           <span className={theme.incomeText}>Settled: +{formatAmount(analyticsData.totalSettledInPeriod)}</span>
                           <span className={theme.transferText}>Pending: {formatAmount(splitSummary?.totalPendingOwed || 0)}</span>
                         </div>
+                        {splitSummary?.personBalances?.some((p) => p.pendingOwed > 0) && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {splitSummary.personBalances
+                              .filter((p) => p.pendingOwed > 0)
+                              .slice(0, 6)
+                              .map((person) => (
+                                <span
+                                  key={person.key}
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-display font-bold tabular-nums border ${theme.transferSoft} ${theme.transferSoftBorder}`}
+                                >
+                                  {person.name} · {formatAmount(person.pendingOwed)}
+                                </span>
+                              ))}
+                          </div>
+                        )}
                       </div>
                     )}
 
