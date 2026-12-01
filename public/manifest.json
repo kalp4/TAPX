@@ -1,6 +1,6 @@
 {
-  "name": "TAPX",
-  "short_name": "TAPX",
+  "name": "Velo",
+  "short_name": "Velo",
   "start_url": "/?quickAdd=true",
   "display": "standalone",
   "background_color": "#0E0F13",

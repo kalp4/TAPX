@@ -152,7 +152,7 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('TAPX Render Error:', error, errorInfo);
+    console.error('Velo Render Error:', error, errorInfo);
   }
 
   render() {
@@ -1473,7 +1473,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     const monthTag = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(/\s+/g, '-');
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `TAPX-${analyticsRange === 'month' ? monthTag : analyticsRange.toUpperCase()}-Ledger.csv`);
+    link.setAttribute('download', `Velo-${analyticsRange === 'month' ? monthTag : analyticsRange.toUpperCase()}-Ledger.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

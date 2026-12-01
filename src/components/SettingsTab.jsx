@@ -150,7 +150,7 @@ export function SettingsTab({
                 </li>
                 <li>
                   Open iPhone <strong>Settings → Accessibility → Touch → Back Tap → Double Tap</strong> and assign{' '}
-                  <strong>TAPX</strong>.
+                  <strong>Velo</strong>.
                 </li>
               </ol>
             </div>

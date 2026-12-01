@@ -1,29 +1,30 @@
-# TAPX
+# Velo
 
 A multi-wallet personal expense tracker and Progressive Web App (PWA) with a serverless webhook API for iOS Back Tap Shortcuts.
 
-**Production:** [xtap.vercel.app](https://xtap.vercel.app) · **Privacy Policy:** [xtap.vercel.app/privacy.html](https://xtap.vercel.app/privacy.html)
+**Production:** [velo-cash.vercel.app](https://velo-cash.vercel.app) · **Privacy Policy:** [velo-cash.vercel.app/privacy.html](https://velo-cash.vercel.app/privacy.html)
 
 ## Overview
 
 Logging small daily transactions often fails because opening an app, waiting for authentication, and navigating forms introduces too much friction.
 
-TAPX solves this in two ways:
+Velo solves this in two ways:
 1. **Headless Ingestion (`/api/shortcut`):** A stateless Vercel Serverless Function that lets iOS Shortcuts (triggered via iPhone Back Tap) fetch live account metadata and commit transactions directly to PostgreSQL from the Lock Screen.
-2. **Optimistic Offline-Ready PWA:** A React 19 web client that hydrates synchronously from `localStorage` (`tapx_local_cache_v4`), applies optimistic balance updates, queues offline entries (`tapx_offline_queue_v1`), and reconciles with Supabase in the background.
+2. **Optimistic Offline-Ready PWA:** A React 19 web client that hydrates synchronously from `localStorage`, applies optimistic balance updates, queues offline entries, and reconciles with Supabase in the background.
 
 ## Key Features
 
-- **Tactile Keypad & Multi-Wallet Tracking:** Fast expense, income, and inter-wallet transfer entry with quick-add chips (`+₹50`, `+₹100`, `+₹500`, `+₹1k`) and instant balance previews.
+- **Tactile Keypad & Multi-Wallet Tracking:** Fast expense, income, and inter-wallet transfer entry with quick-add chips (`+₹50`, `+₹100`, `+₹500`, `+₹1k`), recurring presets, and instant balance previews.
+- **Split & Reimbursable Expenses:** Built-in split presets (`1/2`, `1/3`, `1/4`, `1/n`, `All Owed`, `Custom`) track your personal share (`my_share`), monitor pending amounts owed, record partial or full payback settlements (`split_parent_id`), and exclude reimbursements from Insights income and personal spend averages.
 - **iPhone Back Tap Integration:** One-tap iCloud Shortcut setup with revocable per-user security tokens and fuzzy wallet/category matching.
-- **Organized Insights & CSV Export:** Period presets (`7D`, `This Month`, `Last Month`, `30D`, `90D`, `All`, `Custom`), interactive SVG category donut, spending trend chart, day-of-week heatmap, time-of-day & ticket-size habits, current-month budget guardrails, and UTF-8 BOM CSV export.
-- **Custom Accounts & 110+ Icon Library:** Searchable emoji picker with custom keyboard emoji input, custom sticker colors, and optional monthly category limits.
+- **Organized Insights & CSV Export:** Period presets (`7D`, `This Month`, `Last Month`, `30D`, `90D`, `All`, `Custom`), interactive SVG category donut, spending rhythm chart, weekday equalizer, time-of-day & spend-tier habits, current-month budget guardrails, and UTF-8 BOM CSV export.
+- **Custom Accounts & 110+ Icon Library:** Searchable emoji picker with custom keyboard emoji input, vibrant swatch colors, and optional monthly category limits.
 - **Zero-Dependency Sound & Haptics Engine:** Synthesized Web Audio API keypad pops, chimes, and cross-platform haptics (Vibration API + iOS 17.4+ Taptic switch fallback) with a persistent mute toggle.
-- **Charcoal & Warm Sand Theme:** Auto (system), Light, and Dark modes with fixed viewport locking and persistent privacy balance masking.
+- **Obsidian & Electric Lime Theme:** Auto (system), Light, and Dark modes with fixed viewport locking, accessible focus rings, reduced-motion support, and persistent privacy balance masking.
 
 ## Architecture
 
-- **Frontend (`src/`):** React 19, Vite 6, and Tailwind CSS. Modularized into UI components, analytics computation, theme/icon constants, and Web Audio synthesis.
+- **Frontend (`src/`):** React 19, Vite 6, and Tailwind CSS v4. Modularized into view tabs, shared UI controls/modals, analytics computation, offline ledger reconciliation, theme/icon constants, and Web Audio synthesis.
 - **Serverless API (`api/`):** Node.js handlers deployed on Vercel:
   - `api/shortcut.js`: Normalizes JSON, URL-encoded form data, or shorthand query strings from Apple Shortcuts, resolves fuzzy wallet/category matches, and invokes database RPCs.
   - `api/keepalive.js`: Triggered daily at `08:00 UTC` via Vercel Cron (`vercel.json`) to run a lightweight RPC ping and prevent Supabase project hibernation (supports optional `CRON_SECRET` Bearer auth).
@@ -32,31 +33,42 @@ TAPX solves this in two ways:
 ## Repository Structure
 
 ```text
-tapx/
+velo/
 ├── api/
-│   ├── keepalive.js            # Daily cron handler to prevent database pausing
-│   └── shortcut.js             # Webhook endpoint for Apple Shortcuts
+│   ├── keepalive.js                        # Daily cron handler to prevent database pausing
+│   └── shortcut.js                         # Webhook endpoint for Apple Shortcuts
 ├── public/
-│   ├── favicon.svg             # Vector application icon
-│   ├── logo.png                # 512x512 PWA icon
-│   ├── manifest.json           # Web App Manifest
-│   └── privacy.html            # Static privacy policy for OAuth verification
+│   ├── favicon.svg                         # Vector application icon
+│   ├── logo.png                            # 512x512 PWA icon
+│   ├── manifest.json                       # Web App Manifest
+│   └── privacy.html                        # Static privacy policy for OAuth verification
 ├── src/
 │   ├── components/
-│   │   ├── Modals.jsx          # Logo, NavIcon, IconLibraryPicker, LoginScreen & bottom-sheet modals
-│   │   └── Tabs.jsx            # Keypad, Accounts, Insights, and Settings views
-│   ├── analytics.js            # Session hydration, date windows, and spending analytics engine
-│   ├── App.jsx                 # Core application state, sync queue, and ErrorBoundary
-│   ├── constants.js            # Theme tokens, defaults, storage keys, and 110+ icon catalog
-│   ├── index.css               # Viewport lock and scroll container rules
-│   ├── main.jsx                # Application entry point
-│   ├── sounds.js               # Web Audio API sound synthesizer and haptics
-│   └── supabaseClient.js       # Supabase client singleton
-├── .oxlintrc.json              # Oxlint ruleset
-├── index.html                  # App shell and pre-paint theme script
-├── package.json                # Dependencies and build scripts
-├── vercel.json                 # Cron definitions and SPA/API routing rewrites
-└── vite.config.js              # Vite bundler configuration
+│   │   ├── AccountsTab.jsx                 # Account carousel, search/type/split filters, and feed
+│   │   ├── Controls.jsx                    # BrandLogo, NavIcon, BottomSheet, IconPicker, SplitSharePicker
+│   │   ├── InsightsTab.jsx                 # Overview, Breakdown donut/budgets, and Habits analytics
+│   │   ├── KeypadTab.jsx                   # Fast entry keypad, presets, split selector, and live balances
+│   │   ├── Modals.jsx                      # AuthScreen, AccountModal, CategoryModal, TransactionModal
+│   │   └── SettingsTab.jsx                 # Theme/sound toggles, Back Tap setup, and category budgets
+│   ├── analytics.js                        # Session hydration, date windows, splits, and spending analytics
+│   ├── App.jsx                             # Core application state, sync queue, SW updates, and ErrorBoundary
+│   ├── constants.js                        # Obsidian & Electric Lime tokens, defaults, and 110+ icon catalog
+│   ├── index.css                           # Viewport lock, tactile dock styling, focus rings, and motion rules
+│   ├── ledger.js                           # Offline queue reconciliation and transactional balance mutations
+│   ├── main.jsx                            # Application entry point
+│   ├── sounds.js                           # Web Audio API sound synthesizer and haptics
+│   └── supabaseClient.js                   # Supabase client singleton
+├── supabase/
+│   └── migrations/
+│       └── 001_add_split_expenses.sql      # Schema migration for my_share and split_parent_id
+├── tests/
+│   ├── ledger.test.js                      # Offline queue retry and balance integrity tests
+│   └── split.test.js                       # Split share, settlement summary, and Insights exclusion tests
+├── .oxlintrc.json                          # Oxlint ruleset
+├── index.html                              # App shell, pre-paint theme script, and iOS Web Clip icon generator
+├── package.json                            # Dependencies and build scripts
+├── vercel.json                             # Cron definitions and SPA/API routing rewrites
+└── vite.config.js                          # Vite and PWA bundler configuration
 ```
 
 ## Webhook API Reference
@@ -116,7 +128,7 @@ Parses a single freeform string for amount, direction (`+` or keywords like `inc
 
 ## Database Schema
 
-Configure a Supabase project with the following tables and RPC functions:
+Configure a Supabase project with the following tables and RPC functions (and apply `supabase/migrations/001_add_split_expenses.sql` for split expense support):
 
 ### Tables
 
@@ -142,7 +154,8 @@ Configure a Supabase project with the following tables and RPC functions:
   - `to_wallet_id` (`uuid`, nullable, references `wallets.id` on delete set null)
   - `category_id` (`uuid`, nullable, references `categories.id` on delete set null)
   - `type` (`text`: `'expense'` | `'income'` | `'transfer'`)
-  - `amount` (`numeric`), `note` (`text`), `source` (`text`: `'app'` | `'shortcut'`)
+  - `amount` (`numeric`), `my_share` (`numeric`, nullable), `split_parent_id` (`uuid`, nullable, references `transactions.id` on delete set null)
+  - `note` (`text`), `source` (`text`: `'app'` | `'shortcut'`)
   - `created_at` (`timestamptz`, default `now()`)
 
 ### Required PostgreSQL RPC Functions
@@ -161,14 +174,14 @@ Configure a Supabase project with the following tables and RPC functions:
 
 1. Clone the repository and install dependencies:
    ```bash
-   git clone [https://github.com/kalp4/TAPX](https://github.com/kalp4/TAPX)
-   cd TAPX
+   git clone https://github.com/kalp4/velo.git
+   cd velo
    npm install
    ```
 
 2. Create a `.env` file in the root directory:
    ```env
-   VITE_SUPABASE_URL=[https://your-project-ref.supabase.co](https://your-project-ref.supabase.co)
+   VITE_SUPABASE_URL=https://your-project-ref.supabase.co
    VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
    ```
    *Both variables must also be configured in your Vercel project settings so the serverless functions in `api/` can initialize Supabase. Optionally add `CRON_SECRET` in Vercel to lock down `/api/keepalive` to Vercel Cron requests.*
@@ -178,7 +191,12 @@ Configure a Supabase project with the following tables and RPC functions:
    npm run dev
    ```
 
-4. Build and preview for production:
+4. Run the test suite:
+   ```bash
+   node --test tests/*.test.js
+   ```
+
+5. Build and preview for production:
    ```bash
    npm run build
    npm run preview
@@ -186,10 +204,10 @@ Configure a Supabase project with the following tables and RPC functions:
 
 ## iOS Shortcut Configuration
 
-1. Sign in to TAPX and open **Settings → Shortcut Setup**.
+1. Sign in to Velo and open **Settings → Shortcut Setup**.
 2. Tap **Copy Personal URL & Install Shortcut** (or open the [shared iCloud Shortcut template](https://www.icloud.com/shortcuts/dbde4b0b294c4fbca2ba72264897c13a)).
 3. Paste your personal URL when prompted and tap **Add Shortcut**.
-4. Bind it to hardware gestures in iOS **Settings → Accessibility → Touch → Back Tap → Double Tap** and choose **TAPX**.
+4. Bind it to hardware gestures in iOS **Settings → Accessibility → Touch → Back Tap → Double Tap** and choose **Velo**.
 
 ## Author
 **Kalp Patel**
