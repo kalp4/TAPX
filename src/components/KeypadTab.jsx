@@ -1,6 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { ACCOUNT_COLORS } from '../constants';
-import { computeSplitShareFromPreset, getCategoryAccentColor } from '../analytics';
+import {
+  computeSplitShareFromPreset,
+  formatDayGroupLabel,
+  getCategoryAccentColor,
+  isSettlementTx
+} from '../analytics';
 import { playQuickChip } from '../sounds';
 import { SegmentedControl, SelectionChip, SplitSharePicker } from './Controls';
 
@@ -63,13 +68,59 @@ export function KeypadTab({
   onOpenNewAccount,
   onOpenNewCategory,
   splitConfig,
-  setSplitConfig
+  setSplitConfig,
+  recentTransactions = [],
+  resolveTxCategory,
+  onOpenEditTransaction,
+  hasOpenModal = false
 }) {
   const clearHoldTimerRef = useRef(null);
   const didLongClearRef = useRef(false);
+  const digitPressRef = useRef(onDigitPress);
+  const submitRef = useRef(onSubmitTransaction);
+  digitPressRef.current = onDigitPress;
+  submitRef.current = onSubmitTransaction;
+
   const cancelClearHold = () => clearTimeout(clearHoldTimerRef.current);
 
   useEffect(() => () => clearTimeout(clearHoldTimerRef.current), []);
+
+  useEffect(() => {
+    const handlePhysicalKeyDown = (event) => {
+      if (hasOpenModal || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      const tagName = target?.tagName;
+      if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+
+      if (/^[0-9]$/.test(event.key) || event.key === '.') {
+        event.preventDefault();
+        digitPressRef.current(event.key);
+        return;
+      }
+      if (event.key === 'Backspace') {
+        event.preventDefault();
+        digitPressRef.current('DEL');
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        digitPressRef.current('CLEAR');
+        return;
+      }
+      if (event.key === 'Enter') {
+        if (tagName === 'A' || (tagName === 'BUTTON' && !target.hasAttribute('data-keypad-key'))) {
+          return;
+        }
+        event.preventDefault();
+        submitRef.current();
+      }
+    };
+
+    window.addEventListener('keydown', handlePhysicalKeyDown);
+    return () => window.removeEventListener('keydown', handlePhysicalKeyDown);
+  }, [hasOpenModal]);
 
   const numericAmount = parseFloat(amountStr) || 0;
   const currentBalance = Number(selectedAccount?.balance || 0);
@@ -95,6 +146,13 @@ export function KeypadTab({
       : splitConfig?.mode === 'custom'
       ? 'Custom'
       : `1/${Math.max(2, Math.floor(Number(splitConfig?.divisor) || 2))}`;
+
+  const desktopAmountScaleClass =
+    amountFontSizeClass === 'text-[28px]'
+      ? 'md:text-[34px]'
+      : amountFontSizeClass === 'text-[34px]'
+      ? 'md:text-[42px]'
+      : 'md:text-[50px]';
 
   const primaryBtnClass =
     entryType === 'income'
@@ -129,117 +187,117 @@ export function KeypadTab({
 
   return (
     <div
-      className={`flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar ${tabTransitionClass}`}
-      style={{ paddingBottom: 'calc(84px + max(10px, env(safe-area-inset-bottom)))' }}
+      className={`flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar pb-[calc(84px+max(10px,env(safe-area-inset-bottom)))] md:grid md:grid-cols-12 md:gap-5 md:items-start lg:items-stretch lg:pb-6 ${tabTransitionClass}`}
     >
-      <SegmentedControl
-        theme={theme}
-        ariaLabel="Transaction type"
-        options={ENTRY_TYPE_OPTIONS}
-        value={entryType}
-        onChange={setEntryType}
-        className="shrink-0"
-      />
-
-      {/* Primary Amount Display & Context Controls */}
-      <div
-        className={`py-2 px-3.5 rounded-3xl flex flex-col items-center justify-center relative shrink-0 overflow-hidden transition-colors duration-200 ${heroSurfaceClass}`}
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-          style={{ background: heroAmbientGradient }}
+      <div className="contents md:flex md:flex-col md:gap-3 md:col-span-7 md:min-w-0">
+        <SegmentedControl
+          theme={theme}
+          ariaLabel="Transaction type"
+          options={ENTRY_TYPE_OPTIONS}
+          value={entryType}
+          onChange={setEntryType}
+          className="shrink-0"
         />
 
-        <div className="relative z-10 w-full flex items-center justify-between gap-2 mb-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <label
-              className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-display font-bold cursor-pointer tactile-press ${
-                isCustomDate ? `${theme.transferBadge} border ${theme.badgeBorder}` : theme.pillIdle
-              }`}
-            >
-              <span aria-hidden="true">📅</span>
-              <span>{dateChipLabel}</span>
-              <input
-                type="date"
-                aria-label="Transaction date"
-                max={todayDateStr}
-                value={entryDate}
-                onChange={(e) => {
-                  playQuickChip();
-                  setEntryDate(e.target.value || todayDateStr);
-                }}
-                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-              />
-            </label>
+        {/* Primary Amount Display & Context Controls */}
+        <div
+          className={`py-2 px-3.5 md:py-4 md:px-5 rounded-3xl flex flex-col items-center justify-center relative shrink-0 overflow-hidden transition-colors duration-200 ${heroSurfaceClass}`}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+            style={{ background: heroAmbientGradient }}
+          />
 
-            {entryType === 'expense' && (
-              <button
-                type="button"
-                aria-pressed={isSplitActive}
-                onClick={() => {
-                  playQuickChip();
-                  setSplitConfig((prev) => ({ ...prev, enabled: !prev.enabled }));
-                }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${
-                  isSplitActive ? `${theme.transferBadge} border ${theme.badgeBorder}` : theme.pillIdle
+          <div className="relative z-10 w-full flex items-center justify-between gap-2 mb-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <label
+                className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-display font-bold cursor-pointer tactile-press ${
+                  isCustomDate ? `${theme.transferBadge} border ${theme.badgeBorder}` : theme.pillIdle
                 }`}
               >
-                <span aria-hidden="true">🤝</span>
-                <span>{isSplitActive ? splitBadgeText : 'Split'}</span>
-              </button>
-            )}
+                <span aria-hidden="true">📅</span>
+                <span>{dateChipLabel}</span>
+                <input
+                  type="date"
+                  aria-label="Transaction date"
+                  max={todayDateStr}
+                  value={entryDate}
+                  onChange={(e) => {
+                    playQuickChip();
+                    setEntryDate(e.target.value || todayDateStr);
+                  }}
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                />
+              </label>
+
+              {entryType === 'expense' && (
+                <button
+                  type="button"
+                  aria-pressed={isSplitActive}
+                  onClick={() => {
+                    playQuickChip();
+                    setSplitConfig((prev) => ({ ...prev, enabled: !prev.enabled }));
+                  }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${
+                    isSplitActive ? `${theme.transferBadge} border ${theme.badgeBorder}` : theme.pillIdle
+                  }`}
+                >
+                  <span aria-hidden="true">🤝</span>
+                  <span>{isSplitActive ? splitBadgeText : 'Split'}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {isCustomDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playQuickChip();
+                    setEntryDate(todayDateStr);
+                  }}
+                  aria-label="Reset date to today"
+                  className={`px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold tactile-press ${theme.pillIdle}`}
+                >
+                  Today
+                </button>
+              )}
+              {amountStr !== '0' && (
+                <button
+                  type="button"
+                  onClick={() => onDigitPress('CLEAR')}
+                  aria-label="Reset amount"
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {isCustomDate && (
-              <button
-                type="button"
-                onClick={() => {
-                  playQuickChip();
-                  setEntryDate(todayDateStr);
-                }}
-                aria-label="Reset date to today"
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold tactile-press ${theme.pillIdle}`}
-              >
-                Today
-              </button>
-            )}
-            {amountStr !== '0' && (
-              <button
-                type="button"
-                onClick={() => onDigitPress('CLEAR')}
-                aria-label="Reset amount"
-                className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${theme.pillIdle}`}
-              >
-                Reset
-              </button>
-            )}
+          <div
+            className={`relative z-10 ${amountFontSizeClass} ${desktopAmountScaleClass} leading-none font-display font-bold tracking-tight tabular-nums transition-transform duration-100 my-0.5 md:my-1.5 ${
+              isAmountAnimating ? 'scale-[1.06] -rotate-1' : 'scale-100'
+            } ${
+              willOverdraw
+                ? theme.expenseText
+                : entryType === 'income'
+                ? theme.incomeText
+                : entryType === 'transfer'
+                ? theme.transferText
+                : theme.textAccent
+            }`}
+          >
+            <span className={`text-2xl mr-1 font-display ${theme.textMuted}`}>
+              {entryType === 'income' ? '+' : entryType === 'expense' && amountStr !== '0' ? '-' : ''}
+              {currencySymbol}
+            </span>
+            <span className={amountStr === '0' ? 'opacity-45' : ''}>{integerDisplay}</span>
+            {decimalDisplay !== undefined && <span className="text-[0.68em] opacity-85">.{decimalDisplay}</span>}
           </div>
-        </div>
 
-        <div
-          className={`relative z-10 ${amountFontSizeClass} leading-none font-display font-bold tracking-tight tabular-nums transition-transform duration-100 my-0.5 ${
-            isAmountAnimating ? 'scale-[1.06] -rotate-1' : 'scale-100'
-          } ${
-            willOverdraw
-              ? theme.expenseText
-              : entryType === 'income'
-              ? theme.incomeText
-              : entryType === 'transfer'
-              ? theme.transferText
-              : theme.textAccent
-          }`}
-        >
-          <span className={`text-2xl mr-1 font-display ${theme.textMuted}`}>
-            {entryType === 'income' ? '+' : entryType === 'expense' && amountStr !== '0' ? '-' : ''}
-            {currencySymbol}
-          </span>
-          <span className={amountStr === '0' ? 'opacity-45' : ''}>{integerDisplay}</span>
-          {decimalDisplay !== undefined && <span className="text-[0.68em] opacity-85">.{decimalDisplay}</span>}
-        </div>
-
-        <div className={`relative z-10 mt-1.5 w-full max-w-[280px] rounded-full px-4 py-1.5 transition-colors ${theme.notePill}`}>
+          <div className={`relative z-10 mt-1.5 w-full max-w-[280px] md:max-w-sm rounded-full px-4 py-1.5 transition-colors ${theme.notePill}`}>
           <input
             ref={noteInputRef}
             type="text"
@@ -384,7 +442,7 @@ export function KeypadTab({
             )}
           </div>
 
-          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:pb-1">
             {accounts.length === 0 ? (
               <SelectionChip theme={theme} active={false} onClick={onOpenNewAccount}>
                 + Add your first account
@@ -417,7 +475,7 @@ export function KeypadTab({
           </div>
 
           {entryType === 'transfer' && accounts.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:pb-1">
               {accounts
                 .filter((account) => account.id !== selectedAccountId)
                 .map((account, index) => {
@@ -461,7 +519,7 @@ export function KeypadTab({
                 + Custom
               </button>
             </div>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:pb-1">
               {filteredCategories.length === 0 ? (
                 <SelectionChip
                   theme={theme}
@@ -490,15 +548,17 @@ export function KeypadTab({
             </div>
           </div>
         )}
+        </div>
       </div>
 
-      {/* Numeric Keypad */}
-      <div className="flex-1 min-h-0 flex flex-col justify-end gap-2">
-        <div className="flex-1 min-h-[164px] max-h-[296px] grid grid-cols-3 grid-rows-4 gap-2">
+      {/* Numeric Keypad & Desktop Recent Entries */}
+      <div className="flex-1 min-h-0 flex flex-col justify-end gap-2 md:flex-none md:col-span-5 md:min-w-0 md:justify-start md:gap-3">
+        <div className="flex-1 min-h-[164px] max-h-[296px] md:flex-none md:min-h-0 md:max-h-none grid grid-cols-3 grid-rows-4 gap-2 md:gap-2.5">
           {NUMPAD_KEYS.map((key) => (
             <button
               key={key}
               type="button"
+              data-keypad-key={key}
               aria-label={key === 'DEL' ? 'Delete last digit' : key === '.' ? 'Decimal point' : `Digit ${key}`}
               onClick={(event) => {
                 if (key !== 'DEL' || !didLongClearRef.current || event.detail === 0) onDigitPress(key);
@@ -517,7 +577,7 @@ export function KeypadTab({
               onPointerUp={cancelClearHold}
               onPointerLeave={cancelClearHold}
               onPointerCancel={cancelClearHold}
-              className={`h-full min-h-[38px] max-h-[68px] rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
+              className={`h-full min-h-[38px] max-h-[68px] md:h-[58px] lg:h-[60px] md:max-h-[64px] rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
                 key === 'DEL'
                   ? theme.numpadKeyDelete
                   : key === '.'
@@ -543,7 +603,7 @@ export function KeypadTab({
         <button
           type="button"
           onClick={onSubmitTransaction}
-          className={`w-full py-3 rounded-full font-display font-bold text-sm tracking-wide transition-all duration-150 tactile-press shrink-0 ${
+          className={`w-full py-3 md:py-3.5 rounded-full font-display font-bold text-sm tracking-wide transition-all duration-150 tactile-press shrink-0 ${
             numericAmount <= 0 ? theme.ctaIdle : primaryBtnClass
           }`}
         >
@@ -556,6 +616,83 @@ export function KeypadTab({
             : `Save ${entryType === 'transfer' ? 'Transfer ⇄' : entryType === 'income' ? 'Income 💰' : 'Expense 💸'}`}
           {isCustomDate ? ` · ${dateChipLabel}` : ''}
         </button>
+
+        {recentTransactions.length > 0 && (
+          <div className={`hidden lg:flex lg:flex-col p-3.5 rounded-3xl space-y-2 ${theme.card}`}>
+            <div className="flex items-center justify-between px-0.5">
+              <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
+                Recent Entries
+              </span>
+              <span className={`text-[10.5px] font-semibold ${theme.textMuted}`}>Click to edit</span>
+            </div>
+            <div className="space-y-1.5">
+              {recentTransactions.slice(0, 4).map((tx, index) => {
+                const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
+                const destinationAccount = accounts.find((item) => item.id === tx.to_wallet_id);
+                const resolved = resolveTxCategory ? resolveTxCategory(tx) : { category: null, cleanNote: tx.note || '' };
+                const isSettlement = isSettlementTx(tx);
+                const badgeColor =
+                  tx.type === 'transfer'
+                    ? theme.transferHex
+                    : isSettlement
+                    ? theme.infoHex
+                    : tx.type === 'income'
+                    ? theme.incomeHex
+                    : getCategoryAccentColor(resolved.category, index);
+
+                return (
+                  <button
+                    key={tx.id}
+                    type="button"
+                    onClick={() => onOpenEditTransaction?.(tx)}
+                    className={`w-full p-2 rounded-2xl flex items-center justify-between gap-2 text-left cursor-pointer tactile-press ${theme.listRow}`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
+                        style={{ backgroundColor: badgeColor }}
+                      >
+                        {tx.type === 'transfer'
+                          ? '⇄'
+                          : isSettlement
+                          ? '🤝'
+                          : resolved.category?.icon || (tx.type === 'income' ? '💰' : '💸')}
+                      </span>
+                      <div className="min-w-0">
+                        <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>
+                          {tx.type === 'transfer'
+                            ? `${sourceAccount?.name || 'Account'} → ${destinationAccount?.name || 'Account'}`
+                            : resolved.cleanNote ||
+                              (isSettlement ? 'Split Payback' : resolved.category?.name) ||
+                              (tx.type === 'income' ? 'Income' : 'Expense')}
+                        </p>
+                        <p className={`text-[10.5px] font-medium truncate ${theme.textMuted}`}>
+                          {sourceAccount?.name || 'Account'}
+                          {tx.created_at ? ` · ${formatDayGroupLabel(tx.created_at)}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-xs font-display font-bold tabular-nums shrink-0 ${
+                        tx.type === 'income'
+                          ? theme.incomeText
+                          : tx.type === 'transfer'
+                          ? theme.transferText
+                          : theme.textPrimary
+                      }`}
+                    >
+                      {privacyMode
+                        ? `${currencySymbol}•••`
+                        : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
+                            tx.amount || 0
+                          ).toLocaleString('en-IN')}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1492,7 +1492,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   if ((isAuthChecking && !session) || (isLoggingIn && !session)) {
     return (
-      <div className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col items-center justify-center gap-4 p-6 max-w-md mx-auto overflow-hidden`}>
+      <div className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col items-center justify-center gap-4 p-6 max-w-md md:max-w-3xl lg:max-w-[1240px] mx-auto overflow-hidden`}>
         <BrandLogo className="w-20 h-20 animate-bounce" />
         <div
           className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${
@@ -1518,284 +1518,442 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const activeTabIndex = Math.max(0, NAV_TABS.findIndex((t) => t.id === activeTab));
   const visualLensIndex = scrubProgress !== null ? scrubProgress : activeTabIndex;
   const tabTransitionClass = tabDirection === 'right' ? 'animate-tab-right' : 'animate-tab-left';
+  const hasOpenModal = Boolean(accountDraft || categoryDraft || editingTransaction);
+
+  const formattedTotalBalance = privacyMode
+    ? `${currencySymbol}•••••`
+    : `${currencySymbol}${Number(totalBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+  const syncStatusNode = !isOnline ? (
+    <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border flex items-center gap-1 ${theme.transferBadge} ${theme.badgeBorder}`}>
+      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+      Offline{offlineQueue.length > 0 ? ` · ${offlineQueue.length}` : ''}
+    </span>
+  ) : offlineQueue.length > 0 ? (
+    <button
+      type="button"
+      onClick={() => fetchWorkspaceData(userId, { force: true })}
+      className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border flex items-center gap-1 ${theme.infoBadge} ${theme.badgeBorder}`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-current animate-ping" />
+      {isSyncing ? 'Syncing' : 'Pending'} {offlineQueue.length}
+    </button>
+  ) : (
+    <span
+      role="status"
+      aria-label={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
+      title={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
+      className={`w-2.5 h-2.5 rounded-full border transition-colors duration-300 ${theme.badgeBorder} ${
+        isSyncing ? `${theme.transferBar} animate-pulse` : theme.incomeBar
+      }`}
+    />
+  );
+
+  const renderPrivacyToggle = () => (
+    <button
+      type="button"
+      onClick={() => {
+        playQuickChip();
+        setPrivacyMode((prev) => {
+          const next = !prev;
+          try { localStorage.setItem(PRIVACY_KEY, next ? 'on' : 'off'); } catch {}
+          return next;
+        });
+      }}
+      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+      aria-pressed={privacyMode}
+      title={privacyMode ? 'Show balances' : 'Hide balances'}
+      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 tactile-press ${theme.pillIdle}`}
+    >
+      {privacyMode ? (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+        </svg>
+      ) : (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+        </svg>
+      )}
+    </button>
+  );
+
+  const desktopTabMeta = {
+    pad: { title: 'Keypad', subtitle: 'Type digits on your keyboard · Enter to save' },
+    wallets: { title: 'Accounts', subtitle: `${accounts.length} wallets · ${matchingTransactions.length} entries` },
+    analytics: { title: 'Insights', subtitle: analyticsData.windowLabel },
+    settings: { title: 'Settings', subtitle: 'Back Tap shortcut, categories & preferences' }
+  }[activeTab] || { title: 'Velo', subtitle: '' };
 
   return (
     <div
-      className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col max-w-md mx-auto overflow-hidden relative select-none`}
-      style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 22px)' }}
+      className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col max-w-md md:max-w-3xl md:px-2 lg:px-0 lg:max-w-[1240px] lg:flex-row mx-auto overflow-hidden relative select-none pt-[calc(env(safe-area-inset-top,0px)+22px)] lg:pt-0`}
     >
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}
-          className={`fixed left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
-        >
-          <span>{toast.message}</span>
-          {toast.onUndo && (
-            <button
-              type="button"
-              onClick={toast.onUndo}
-              className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] tactile-press ${theme.toastUndoBtn}`}
-            >
-              Undo
-            </button>
-          )}
+      {/* Desktop & iPad Landscape Left Sidebar Rail */}
+      <aside
+        aria-label="Workspace sidebar"
+        className={`hidden lg:flex lg:flex-col lg:w-[250px] xl:w-[270px] shrink-0 border-r p-5 gap-4 overflow-y-auto custom-scroll ${theme.divider} ${
+          isDark ? 'bg-[#12141A]/55' : 'bg-[#FFFFFF]/70'
+        }`}
+        style={{
+          paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)',
+          paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)'
+        }}
+      >
+        <div className="flex items-center gap-3 px-1">
+          <BrandLogo className="w-10 h-10" />
+          <div className="min-w-0">
+            <span className={`block text-xl font-display font-bold tracking-tight leading-none ${theme.textPrimary}`}>
+              Velo
+            </span>
+            <span className={`block text-[10.5px] font-semibold mt-0.5 ${theme.textMuted}`}>
+              Multi-Wallet Ledger
+            </span>
+          </div>
         </div>
-      )}
 
-      {dbError && (
-        <div role="alert" className={`relative z-10 mx-5 mt-1 p-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shrink-0 ${theme.warningBanner}`}>
-          <span className="truncate">{dbError}</span>
-          <button type="button" onClick={() => fetchWorkspaceData(userId, { force: true })} className="ml-2 underline font-extrabold shrink-0">
-            Retry
-          </button>
-        </div>
-      )}
-
-      <header className="relative z-10 px-5 pt-0.5 pb-1.5 flex items-center justify-between gap-2 shrink-0">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className={`text-[11px] font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
+        <div className={`p-3.5 rounded-3xl space-y-2.5 ${theme.card}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
               Total Balance
             </span>
-            {!isOnline ? (
-              <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border flex items-center gap-1 ${theme.transferBadge} ${theme.badgeBorder}`}>
-                <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                Offline{offlineQueue.length > 0 ? ` · ${offlineQueue.length}` : ''}
-              </span>
-            ) : offlineQueue.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => fetchWorkspaceData(userId, { force: true })}
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border flex items-center gap-1 ${theme.infoBadge} ${theme.badgeBorder}`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-current animate-ping" />
-                {isSyncing ? 'Syncing' : 'Pending'} {offlineQueue.length}
-              </button>
-            ) : (
-              <span
-                role="status"
-                aria-label={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
-                title={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
-                className={`w-2.5 h-2.5 rounded-full border transition-colors duration-300 ${theme.badgeBorder} ${
-                  isSyncing ? `${theme.transferBar} animate-pulse` : theme.incomeBar
-                }`}
-              />
-            )}
+            {syncStatusNode}
           </div>
-
-          <div className="flex items-center gap-2">
-            <span className={`text-[28px] leading-tight font-display font-bold tracking-tight tabular-nums ${theme.textPrimary}`}>
-              {privacyMode ? `${currencySymbol}•••••` : `${currencySymbol}${Number(totalBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-[23px] leading-tight font-display font-bold tracking-tight tabular-nums truncate ${theme.textPrimary}`}>
+              {formattedTotalBalance}
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                playQuickChip();
-                setPrivacyMode((prev) => {
-                  const next = !prev;
-                  try { localStorage.setItem(PRIVACY_KEY, next ? 'on' : 'off'); } catch {}
-                  return next;
-                });
-              }}
-              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-              aria-pressed={privacyMode}
-              title={privacyMode ? 'Show balances' : 'Hide balances'}
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 tactile-press ${theme.pillIdle}`}
-            >
-              {privacyMode ? (
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
-                </svg>
-              ) : (
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                </svg>
-              )}
-            </button>
+            {renderPrivacyToggle()}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              playModalOpen();
+              setPendingDeleteId(null);
+              setAccountDraft({ mode: 'create' });
+            }}
+            aria-label="Add new account"
+            className={`w-full py-2 rounded-full text-xs font-display font-bold tactile-press ${theme.pillActive}`}
+          >
+            + Account
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            playModalOpen();
-            setPendingDeleteId(null);
-            setAccountDraft({ mode: 'create' });
-          }}
-          aria-label="Add new account"
-          className={`px-3.5 py-2 rounded-full text-xs font-display font-bold shrink-0 tactile-press ${theme.pillActive}`}
+        <nav
+          role="tablist"
+          aria-label="Desktop navigation"
+          aria-orientation="vertical"
+          className="flex-1 space-y-1.5"
         >
-          + Account
-        </button>
-      </header>
+          {NAV_TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectTab(tab.id)}
+                className={`w-full px-3.5 py-2.5 rounded-2xl text-sm font-display flex items-center gap-3 transition-all tactile-press ${
+                  active
+                    ? theme.pillActive
+                    : `${theme.textSecondary} border border-transparent ${
+                        isDark ? 'hover:bg-[#171920] hover:text-[#F7F8FA]' : 'hover:bg-[#FFFFFF] hover:text-[#111318]'
+                      }`
+                }`}
+              >
+                <NavIcon id={tab.id} active={active} isDark={isDark} />
+                <span className={active ? 'font-extrabold' : 'font-semibold'}>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden px-5">
-        {activeTab === 'pad' && (
-          <KeypadTab
-            key="tab-pad"
-            theme={theme}
-            tabTransitionClass={tabTransitionClass}
-            privacyMode={privacyMode}
-            entryType={entryType}
-            setEntryType={handleEntryTypeChange}
-            entryDate={entryDate}
-            setEntryDate={setEntryDate}
-            todayDateStr={getTodayDateString()}
-            setSelectedCategoryId={setSelectedCategoryId}
-            amountStr={amountStr}
-            formattedDisplayAmount={formattedDisplayAmount}
-            amountFontSizeClass={amountFontSizeClass}
-            isAmountAnimating={isAmountAnimating}
-            currencySymbol={currencySymbol}
-            note={note}
-            setNote={setNote}
-            noteInputRef={noteInputRef}
-            recurringPresets={recurringPresets}
-            onApplyPreset={handleApplyPreset}
-            selectedAccount={selectedAccount}
-            accounts={accounts}
-            selectedAccountId={selectedAccountId}
-            setSelectedAccountId={setSelectedAccountId}
-            destinationAccountId={effectiveDestinationAccountId}
-            setDestinationAccountId={setDestinationAccountId}
-            filteredCategories={filteredCategories}
-            selectedCategoryId={effectiveSelectedCategoryId}
-            onDigitPress={handleDigitPress}
-            onQuickAddAmount={handleQuickAddAmount}
-            onSwapTransferAccounts={handleSwapTransferAccounts}
-            onSubmitTransaction={submitTransaction}
-            splitConfig={splitConfig}
-            setSplitConfig={setSplitConfig}
-            onOpenNewAccount={() => {
-              playModalOpen();
-              setPendingDeleteId(null);
-              setAccountDraft({ mode: 'create' });
-            }}
-            onOpenNewCategory={(type) => {
-              playModalOpen();
-              setPendingDeleteId(null);
-              setCategoryDraft({ mode: 'create', defaultType: type });
-            }}
-          />
-        )}
-
-        {activeTab === 'wallets' && (
-          <AccountsTab
-            key="tab-wallets"
-            theme={theme}
-            isDark={isDark}
-            privacyMode={privacyMode}
-            tabTransitionClass={tabTransitionClass}
-            accounts={accounts}
-            currencySymbol={currencySymbol}
-            activityAccountFilter={activityAccountFilter}
-            setActivityAccountFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityAccountFilter(next); }}
-            activitySearch={activitySearch}
-            setActivitySearch={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySearch(next); }}
-            activityTypeFilter={activityTypeFilter}
-            setActivityTypeFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityTypeFilter(next); }}
-            activitySplitOnly={activitySplitOnly}
-            setActivitySplitOnly={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySplitOnly(next); }}
-            splitSummary={splitSummary}
-            groupedTransactions={groupedTransactions}
-            visibleCount={Math.min(activityLimit, matchingTransactions.length)}
-            totalMatchedCount={matchingTransactions.length}
-            hasMore={matchingTransactions.length > activityLimit}
-            onLoadMore={() => setActivityLimit((count) => count + ACTIVITY_PAGE_STEP)}
-            resolveTxCategory={resolveTxCategory}
-            onOpenEditAccount={(account) => {
-              playModalOpen();
-              setPendingDeleteId(null);
-              setAccountDraft({ mode: 'edit', account });
-            }}
-            onOpenNewAccount={() => {
-              playModalOpen();
-              setPendingDeleteId(null);
-              setAccountDraft({ mode: 'create' });
-            }}
-            onOpenEditTransaction={openEditTransactionModal}
-          />
-        )}
-
-        {activeTab === 'analytics' && (
-          <InsightsTab
-            key="tab-analytics"
-            theme={theme}
-            isDark={isDark}
-            privacyMode={privacyMode}
-            tabTransitionClass={tabTransitionClass}
-            analyticsRange={analyticsRange}
-            setAnalyticsRange={setAnalyticsRange}
-            customStartDate={customStartDate}
-            setCustomStartDate={setCustomStartDate}
-            customEndDate={customEndDate}
-            setCustomEndDate={setCustomEndDate}
-            analyticsData={analyticsData}
-            splitSummary={splitSummary}
-            currencySymbol={currencySymbol}
-            selectedDonutCatId={selectedDonutCatId}
-            setSelectedDonutCatId={setSelectedDonutCatId}
-            selectedBarIdx={selectedBarIdx}
-            setSelectedBarIdx={setSelectedBarIdx}
-            accounts={accounts}
-            resolveTxCategory={resolveTxCategory}
-            onOpenEditTransaction={openEditTransactionModal}
-            onExportCsv={exportCsv}
-          />
-        )}
-
-        {activeTab === 'settings' && (
-          <SettingsTab
-            key="tab-settings"
-            theme={theme}
-            tabTransitionClass={tabTransitionClass}
-            themePref={themePref}
-            setThemePref={setThemePref}
-            soundEnabled={soundEnabled}
-            onToggleSound={(enabled) => {
-              setSoundEnabled(enabled);
-              setSoundEnabledState(enabled);
-              if (enabled) playSuccess('save');
-            }}
-            settingsSection={settingsSection}
-            setSettingsSection={setSettingsSection}
-            shortcutEndpointUrl={shortcutEndpointUrl}
-            copyToClipboard={copyToClipboard}
-            copiedField={copiedField}
-            onInstallShortcut={installAppleShortcut}
-            settings={settings}
-            onRegenerateToken={() => runMutation(regenerateShortcutToken)}
-            categories={categories}
-            currentMonthSpendByCat={analyticsData.currentMonthCatTotals}
-            currencySymbol={currencySymbol}
-            onOpenNewCategory={() => {
-              playModalOpen();
-              setPendingDeleteId(null);
-              setCategoryDraft({ mode: 'create', defaultType: 'expense' });
-            }}
-            onOpenEditCategory={(category) => {
-              playModalOpen();
-              setPendingDeleteId(null);
-              setCategoryDraft({ mode: 'edit', category });
-            }}
-            onDeleteCategory={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
-            pendingDeleteId={pendingDeleteId}
-            session={session}
-            isSyncing={isSyncing}
-            onSync={async () => {
+        <div className={`p-3 rounded-2xl flex items-center justify-between gap-2 ${theme.well}`}>
+          <div className="min-w-0">
+            <p className={`text-[10px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
+              Signed In
+            </p>
+            <p className={`text-[11px] font-semibold truncate ${theme.textPrimary}`}>
+              {session?.user?.email}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={async () => {
               if (!navigator.onLine) return showToast('Offline · Reconnect to sync');
               if (await fetchWorkspaceData(userId, { force: true })) {
                 playSuccess('save');
                 showToast('Synchronized');
               }
             }}
-            onSignOut={handleSignOut}
-          />
+            className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${theme.pillIdle}`}
+          >
+            {isSyncing ? '…' : 'Sync'}
+          </button>
+        </div>
+      </aside>
+
+      {/* Right Main Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden relative">
+        {toast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed lg:absolute left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+56px)] lg:top-4 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
+          >
+            <span>{toast.message}</span>
+            {toast.onUndo && (
+              <button
+                type="button"
+                onClick={toast.onUndo}
+                className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] tactile-press ${theme.toastUndoBtn}`}
+              >
+                Undo
+              </button>
+            )}
+          </div>
         )}
-      </main>
+
+        {dbError && (
+          <div role="alert" className={`relative z-10 mx-5 lg:mx-7 mt-1 lg:mt-4 p-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shrink-0 ${theme.warningBanner}`}>
+            <span className="truncate">{dbError}</span>
+            <button type="button" onClick={() => fetchWorkspaceData(userId, { force: true })} className="ml-2 underline font-extrabold shrink-0">
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Mobile & iPad Portrait Header */}
+        <header className="relative z-10 px-5 pt-0.5 pb-1.5 flex items-center justify-between gap-2 shrink-0 lg:hidden">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className={`text-[11px] font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
+                Total Balance
+              </span>
+              {syncStatusNode}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className={`text-[28px] leading-tight font-display font-bold tracking-tight tabular-nums ${theme.textPrimary}`}>
+                {formattedTotalBalance}
+              </span>
+              {renderPrivacyToggle()}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playModalOpen();
+              setPendingDeleteId(null);
+              setAccountDraft({ mode: 'create' });
+            }}
+            aria-label="Add new account"
+            className={`px-3.5 py-2 rounded-full text-xs font-display font-bold shrink-0 tactile-press ${theme.pillActive}`}
+          >
+            + Account
+          </button>
+        </header>
+
+        {/* Desktop & iPad Landscape Compact Workspace Header */}
+        <header
+          className="hidden lg:flex items-center justify-between gap-3 px-7 pb-3 shrink-0"
+          style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)' }}
+        >
+          <div className="min-w-0">
+            <h1 className={`text-xl font-display font-bold tracking-tight leading-none ${theme.textPrimary}`}>
+              {desktopTabMeta.title}
+            </h1>
+            <p className={`text-xs font-medium mt-1 ${theme.textMuted}`}>
+              {desktopTabMeta.subtitle}
+            </p>
+          </div>
+          {activeTab !== 'settings' && (
+            <button
+              type="button"
+              onClick={() => {
+                playModalOpen();
+                setPendingDeleteId(null);
+                setAccountDraft({ mode: 'create' });
+              }}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-display font-bold shrink-0 tactile-press ${theme.pillIdle}`}
+            >
+              + New Account
+            </button>
+          )}
+        </header>
+
+        <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden px-5 lg:px-7">
+          {activeTab === 'pad' && (
+            <KeypadTab
+              key="tab-pad"
+              theme={theme}
+              tabTransitionClass={tabTransitionClass}
+              privacyMode={privacyMode}
+              entryType={entryType}
+              setEntryType={handleEntryTypeChange}
+              entryDate={entryDate}
+              setEntryDate={setEntryDate}
+              todayDateStr={getTodayDateString()}
+              setSelectedCategoryId={setSelectedCategoryId}
+              amountStr={amountStr}
+              formattedDisplayAmount={formattedDisplayAmount}
+              amountFontSizeClass={amountFontSizeClass}
+              isAmountAnimating={isAmountAnimating}
+              currencySymbol={currencySymbol}
+              note={note}
+              setNote={setNote}
+              noteInputRef={noteInputRef}
+              recurringPresets={recurringPresets}
+              onApplyPreset={handleApplyPreset}
+              selectedAccount={selectedAccount}
+              accounts={accounts}
+              selectedAccountId={selectedAccountId}
+              setSelectedAccountId={setSelectedAccountId}
+              destinationAccountId={effectiveDestinationAccountId}
+              setDestinationAccountId={setDestinationAccountId}
+              filteredCategories={filteredCategories}
+              selectedCategoryId={effectiveSelectedCategoryId}
+              onDigitPress={handleDigitPress}
+              onQuickAddAmount={handleQuickAddAmount}
+              onSwapTransferAccounts={handleSwapTransferAccounts}
+              onSubmitTransaction={submitTransaction}
+              splitConfig={splitConfig}
+              setSplitConfig={setSplitConfig}
+              recentTransactions={transactions.slice(0, 5)}
+              resolveTxCategory={resolveTxCategory}
+              onOpenEditTransaction={openEditTransactionModal}
+              hasOpenModal={hasOpenModal}
+              onOpenNewAccount={() => {
+                playModalOpen();
+                setPendingDeleteId(null);
+                setAccountDraft({ mode: 'create' });
+              }}
+              onOpenNewCategory={(type) => {
+                playModalOpen();
+                setPendingDeleteId(null);
+                setCategoryDraft({ mode: 'create', defaultType: type });
+              }}
+            />
+          )}
+
+          {activeTab === 'wallets' && (
+            <AccountsTab
+              key="tab-wallets"
+              theme={theme}
+              isDark={isDark}
+              privacyMode={privacyMode}
+              tabTransitionClass={tabTransitionClass}
+              accounts={accounts}
+              currencySymbol={currencySymbol}
+              activityAccountFilter={activityAccountFilter}
+              setActivityAccountFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityAccountFilter(next); }}
+              activitySearch={activitySearch}
+              setActivitySearch={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySearch(next); }}
+              activityTypeFilter={activityTypeFilter}
+              setActivityTypeFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityTypeFilter(next); }}
+              activitySplitOnly={activitySplitOnly}
+              setActivitySplitOnly={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySplitOnly(next); }}
+              splitSummary={splitSummary}
+              groupedTransactions={groupedTransactions}
+              visibleCount={Math.min(activityLimit, matchingTransactions.length)}
+              totalMatchedCount={matchingTransactions.length}
+              hasMore={matchingTransactions.length > activityLimit}
+              onLoadMore={() => setActivityLimit((count) => count + ACTIVITY_PAGE_STEP)}
+              resolveTxCategory={resolveTxCategory}
+              onOpenEditAccount={(account) => {
+                playModalOpen();
+                setPendingDeleteId(null);
+                setAccountDraft({ mode: 'edit', account });
+              }}
+              onOpenNewAccount={() => {
+                playModalOpen();
+                setPendingDeleteId(null);
+                setAccountDraft({ mode: 'create' });
+              }}
+              onOpenEditTransaction={openEditTransactionModal}
+            />
+          )}
+
+          {activeTab === 'analytics' && (
+            <InsightsTab
+              key="tab-analytics"
+              theme={theme}
+              isDark={isDark}
+              privacyMode={privacyMode}
+              tabTransitionClass={tabTransitionClass}
+              analyticsRange={analyticsRange}
+              setAnalyticsRange={setAnalyticsRange}
+              customStartDate={customStartDate}
+              setCustomStartDate={setCustomStartDate}
+              customEndDate={customEndDate}
+              setCustomEndDate={setCustomEndDate}
+              analyticsData={analyticsData}
+              splitSummary={splitSummary}
+              currencySymbol={currencySymbol}
+              selectedDonutCatId={selectedDonutCatId}
+              setSelectedDonutCatId={setSelectedDonutCatId}
+              selectedBarIdx={selectedBarIdx}
+              setSelectedBarIdx={setSelectedBarIdx}
+              accounts={accounts}
+              resolveTxCategory={resolveTxCategory}
+              onOpenEditTransaction={openEditTransactionModal}
+              onExportCsv={exportCsv}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsTab
+              key="tab-settings"
+              theme={theme}
+              tabTransitionClass={tabTransitionClass}
+              themePref={themePref}
+              setThemePref={setThemePref}
+              soundEnabled={soundEnabled}
+              onToggleSound={(enabled) => {
+                setSoundEnabled(enabled);
+                setSoundEnabledState(enabled);
+                if (enabled) playSuccess('save');
+              }}
+              settingsSection={settingsSection}
+              setSettingsSection={setSettingsSection}
+              shortcutEndpointUrl={shortcutEndpointUrl}
+              copyToClipboard={copyToClipboard}
+              copiedField={copiedField}
+              onInstallShortcut={installAppleShortcut}
+              settings={settings}
+              onRegenerateToken={() => runMutation(regenerateShortcutToken)}
+              categories={categories}
+              currentMonthSpendByCat={analyticsData.currentMonthCatTotals}
+              currencySymbol={currencySymbol}
+              onOpenNewCategory={() => {
+                playModalOpen();
+                setPendingDeleteId(null);
+                setCategoryDraft({ mode: 'create', defaultType: 'expense' });
+              }}
+              onOpenEditCategory={(category) => {
+                playModalOpen();
+                setPendingDeleteId(null);
+                setCategoryDraft({ mode: 'edit', category });
+              }}
+              onDeleteCategory={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
+              pendingDeleteId={pendingDeleteId}
+              session={session}
+              isSyncing={isSyncing}
+              onSync={async () => {
+                if (!navigator.onLine) return showToast('Offline · Reconnect to sync');
+                if (await fetchWorkspaceData(userId, { force: true })) {
+                  playSuccess('save');
+                  showToast('Synchronized');
+                }
+              }}
+              onSignOut={handleSignOut}
+            />
+          )}
+        </main>
+      </div>
 
       {accountDraft && (
         <AccountModal
@@ -1851,7 +2009,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       {/* Smooth bottom fade for content passing behind the floating dock */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 ${theme.dockScrim}`}
+        className={`lg:hidden pointer-events-none absolute inset-x-0 bottom-0 z-30 ${theme.dockScrim}`}
         style={{ height: 'calc(88px + max(10px, env(safe-area-inset-bottom)))' }}
       />
 
@@ -1859,13 +2017,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       <div
         aria-hidden="true"
         onClick={(e) => e.stopPropagation()}
-        className="pointer-events-auto absolute inset-x-0 bottom-0 z-[35]"
+        className="lg:hidden pointer-events-auto absolute inset-x-0 bottom-0 z-[35]"
         style={{ height: 'calc(66px + max(10px, env(safe-area-inset-bottom)))' }}
       />
 
       {/* Floating Bottom Navigation Dock */}
       <div
-        className="absolute inset-x-0 z-40 flex justify-center pointer-events-none px-4"
+        className="lg:hidden absolute inset-x-0 z-40 flex justify-center pointer-events-none px-4"
         style={{ bottom: 'max(10px, env(safe-area-inset-bottom))' }}
       >
         <nav

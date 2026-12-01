@@ -485,7 +485,7 @@ export function BottomSheet({
       aria-modal="true"
       aria-label={title}
       onClick={dismissSheet}
-      className={`fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end justify-center p-3 transition-opacity duration-200 ${
+      className={`fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end md:items-center justify-center p-3 md:p-6 transition-opacity duration-200 ${
         entered && !closing ? 'opacity-100' : 'opacity-0'
       }`}
     >
@@ -493,9 +493,8 @@ export function BottomSheet({
         onClick={(e) => e.stopPropagation()}
         onSubmit={onSubmit}
         aria-busy={busy}
-        className={`w-full max-w-md max-h-[88dvh] overflow-y-auto custom-scroll rounded-[32px] p-5 pt-2.5 space-y-3.5 ${theme.sheetBg}`}
+        className={`w-full max-w-md md:max-w-lg max-h-[88dvh] overflow-y-auto custom-scroll rounded-[32px] md:rounded-[28px] p-5 pt-2.5 md:pt-5 pb-[max(env(safe-area-inset-bottom,0px),20px)] md:pb-5 space-y-3.5 ${theme.sheetBg}`}
         style={{
-          paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)',
           transform,
           transition: isDragging ? 'none' : 'transform 250ms cubic-bezier(0.32, 0.72, 0, 1)'
         }}
@@ -517,7 +516,7 @@ export function BottomSheet({
           onPointerUp={(e) => {
             if (e.pointerType !== 'touch') finishDrag();
           }}
-          className="pt-1 pb-2 -mx-5 px-5 flex justify-center cursor-grab active:cursor-grabbing touch-none"
+          className="pt-1 pb-2 -mx-5 px-5 flex justify-center md:hidden cursor-grab active:cursor-grabbing touch-none"
           aria-label="Swipe down to close"
         >
           <div className={`w-12 h-1.5 rounded-full ${theme.sheetHandle}`} />

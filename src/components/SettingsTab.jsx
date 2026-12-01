@@ -45,12 +45,43 @@ export function SettingsTab({
   onSync,
   onSignOut
 }) {
+  const renderSessionCard = (visibilityClass) => (
+    <div className={`p-3.5 rounded-3xl ${visibilityClass} items-center justify-between gap-2 ${theme.card}`}>
+      <div className="min-w-0">
+        <p className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
+          Signed In As
+        </p>
+        <p className={`text-xs font-semibold truncate max-w-[180px] ${theme.textPrimary}`}>
+          {session?.user?.email}
+        </p>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          disabled={isSyncing}
+          onClick={onSync}
+          className={`px-3 py-1.5 rounded-full text-xs font-display font-bold tactile-press ${theme.pillIdle}`}
+        >
+          {isSyncing ? 'Syncing…' : 'Sync'}
+        </button>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className={`px-3 py-1.5 rounded-full text-xs font-display font-bold tactile-press ${theme.dangerBtn}`}
+        >
+          Sign Out
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div
-      className={`flex-1 min-h-0 custom-scroll space-y-3 ${tabTransitionClass}`}
-      style={{ paddingBottom: 'calc(94px + max(10px, env(safe-area-inset-bottom)))' }}
+      className={`flex-1 min-h-0 custom-scroll pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6 ${tabTransitionClass}`}
     >
-      <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5 lg:items-start">
+        <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:col-span-5">
+          <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
         <div className="flex items-center justify-between">
           <div>
             <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Appearance</p>
@@ -82,16 +113,17 @@ export function SettingsTab({
         </div>
       </div>
 
-      <SegmentedControl
-        theme={theme}
-        ariaLabel="Settings sections"
-        options={SETTINGS_SECTIONS}
-        value={settingsSection}
-        onChange={setSettingsSection}
-      />
+      <div className="lg:hidden">
+        <SegmentedControl
+          theme={theme}
+          ariaLabel="Settings sections"
+          options={SETTINGS_SECTIONS}
+          value={settingsSection}
+          onChange={setSettingsSection}
+        />
+      </div>
 
-      {settingsSection === 'shortcut' && (
-        <div key="sub-shortcut" className="space-y-3 animate-tab-left">
+      <div className={`space-y-3 ${settingsSection === 'shortcut' ? 'block animate-tab-left' : 'hidden lg:block'}`}>
           <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
             <div className="flex items-center justify-between">
               <div>
@@ -185,27 +217,29 @@ export function SettingsTab({
               >
                 ↻
               </button>
+              </div>
             </div>
           </div>
+
+          {renderSessionCard('hidden lg:flex')}
         </div>
-      )}
 
-      {settingsSection === 'budgets' && (
-        <div key="sub-budgets" className="space-y-2.5 animate-tab-right">
-          <div className="flex items-center justify-between px-1">
-            <span className={`text-[11px] font-display font-bold ${theme.textMuted}`}>
-              {categories.length} Categories
-            </span>
-            <button
-              type="button"
-              onClick={onOpenNewCategory}
-              className={`text-xs px-3.5 py-1.5 rounded-full font-display font-bold tactile-press ${theme.pillActive}`}
-            >
-              + Add Category
-            </button>
-          </div>
+        <div className="contents lg:block lg:col-span-7">
+          <div className={`space-y-2.5 ${settingsSection === 'budgets' ? 'block animate-tab-right' : 'hidden lg:block'}`}>
+            <div className="flex items-center justify-between px-1">
+              <span className={`text-[11px] font-display font-bold ${theme.textMuted}`}>
+                {categories.length} Categories
+              </span>
+              <button
+                type="button"
+                onClick={onOpenNewCategory}
+                className={`text-xs px-3.5 py-1.5 rounded-full font-display font-bold tactile-press ${theme.pillActive}`}
+              >
+                + Add Category
+              </button>
+            </div>
 
-          <div className="space-y-2">
+            <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-2.5 lg:block lg:space-y-2">
             {categories.map((category, index) => {
               const spent = currentMonthSpendByCat[category.id] || 0;
               const budget = Number(category.monthly_budget) || 0;
@@ -263,38 +297,13 @@ export function SettingsTab({
                     <ProgressBar theme={theme} percentage={usagePct} heightClass="h-2.5" />
                   )}
                 </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
-      )}
 
-      <div className={`p-3.5 rounded-3xl flex items-center justify-between gap-2 ${theme.card}`}>
-        <div className="min-w-0">
-          <p className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
-            Signed In As
-          </p>
-          <p className={`text-xs font-semibold truncate max-w-[180px] ${theme.textPrimary}`}>
-            {session?.user?.email}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={isSyncing}
-            onClick={onSync}
-            className={`px-3 py-1.5 rounded-full text-xs font-display font-bold tactile-press ${theme.pillIdle}`}
-          >
-            {isSyncing ? 'Syncing…' : 'Sync'}
-          </button>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className={`px-3 py-1.5 rounded-full text-xs font-display font-bold tactile-press ${theme.dangerBtn}`}
-          >
-            Sign Out
-          </button>
-        </div>
+        {renderSessionCard('flex lg:hidden')}
       </div>
     </div>
   );

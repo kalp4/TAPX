@@ -35,21 +35,24 @@ function formatLocalDateInput(isoTimestamp) {
 export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, onRemoveSavedAccount }) {
   return (
     <div
-      className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col justify-between gap-3 px-7 max-w-md mx-auto custom-scroll select-none relative`}
-      style={{
-        paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)',
-        paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)'
-      }}
+      className={`h-full w-full ${theme.bg} custom-scroll select-none relative md:flex md:flex-col md:items-center md:p-6`}
     >
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 top-24 h-64 z-0 ${theme.surfaceHalo}`}
+        className={`pointer-events-none fixed inset-x-0 top-24 md:inset-0 md:m-auto md:max-w-lg md:h-96 h-64 z-0 ${theme.surfaceHalo}`}
       />
-      {loginError && (
-        <p role="alert" className={`relative z-10 p-3 rounded-2xl text-sm ${theme.warningBanner}`}>
-          {loginError}
-        </p>
-      )}
+      <div
+        className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col justify-between gap-3 px-7 max-w-md mx-auto relative z-10 pt-[max(env(safe-area-inset-top,0px),20px)] pb-[max(env(safe-area-inset-bottom,0px),20px)] md:h-auto md:my-auto md:rounded-[36px] md:p-8 md:gap-6 md:border-2 ${
+          theme.isDark
+            ? 'md:bg-[#171920] md:border-[#32384A] md:shadow-[0_14px_48px_rgba(0,0,0,0.55),0_6px_0_#07080B]'
+            : 'md:bg-[#FFFFFF] md:border-[#111318] md:shadow-[0_14px_44px_rgba(17,19,24,0.12),0_6px_0_#111318]'
+        }`}
+      >
+        {loginError && (
+          <p role="alert" className={`relative z-10 p-3 rounded-2xl text-sm ${theme.warningBanner}`}>
+            {loginError}
+          </p>
+        )}
 
       <div className="relative z-10 flex flex-col items-center text-center space-y-3">
         <div
@@ -149,6 +152,7 @@ export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, on
             Support
           </a>
         </p>
+      </div>
       </div>
     </div>
   );

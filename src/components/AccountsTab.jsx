@@ -37,57 +37,97 @@ export function AccountsTab({
   onOpenNewAccount,
   onOpenEditTransaction
 }) {
+  const renderSplitBanner = (visibilityClass) =>
+    (splitSummary?.totalPendingOwed > 0 || activitySplitOnly) && (
+      <button
+        type="button"
+        aria-pressed={activitySplitOnly}
+        onClick={() => {
+          playQuickChip();
+          setActivitySplitOnly((prev) => !prev);
+        }}
+        className={`shrink-0 w-full px-3.5 py-2 rounded-2xl ${visibilityClass} items-center justify-between text-xs font-display font-bold tactile-press ${
+          activitySplitOnly ? theme.pillActive : theme.card
+        }`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          <span aria-hidden="true">🤝</span>
+          <span className="truncate">
+            Owed to you:{' '}
+            <span className="tabular-nums">
+              {privacyMode
+                ? `${currencySymbol}••••`
+                : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
+            </span>
+          </span>
+          <span className={`text-[10.5px] font-semibold ${activitySplitOnly ? 'opacity-80' : theme.textMuted}`}>
+            · {splitSummary.pendingSplitCount} pending
+          </span>
+        </span>
+        <span
+          className={`px-2 py-0.5 rounded-full text-[10.5px] shrink-0 ${
+            activitySplitOnly
+              ? `${theme.transferBadge} border ${theme.badgeBorder}`
+              : theme.textSecondary
+          }`}
+        >
+          {activitySplitOnly ? 'Showing Pending ✕' : 'Filter'}
+        </span>
+      </button>
+    );
+
   return (
-    <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden ${tabTransitionClass}`}>
-      <div className="shrink-0 space-y-1.5">
-        <div className="flex items-center justify-between">
-          <h3 className={`text-xs font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
-            Accounts ({accounts.length})
-          </h3>
-          {activityAccountFilter !== 'all' && (
-            <button
-              type="button"
-              onClick={() => {
-                playQuickChip();
-                setActivityAccountFilter('all');
-              }}
-              className={`text-[11px] font-display font-bold tactile-press ${theme.transferText}`}
-            >
-              Show All
-            </button>
-          )}
-        </div>
-
-        <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2.5">
-          {accounts.map((account, index) => {
-            const isFiltered = activityAccountFilter === account.id;
-            const accent = account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
-            const filteredInk = getContrastInkColor(accent, isDark);
-            const toggleFilter = () => {
-              playQuickChip();
-              setActivityAccountFilter((prev) => (prev === account.id ? 'all' : account.id));
-            };
-
-            return (
-              <div
-                key={account.id}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isFiltered}
-                onClick={toggleFilter}
-                onKeyDown={(event) => {
-                  if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-                    event.preventDefault();
-                    toggleFilter();
-                  }
+    <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch ${tabTransitionClass}`}>
+      <div className="contents lg:flex lg:flex-col lg:col-span-4 lg:min-h-0 lg:gap-2.5">
+        <div className="shrink-0 lg:shrink lg:flex-1 lg:min-h-0 lg:flex lg:flex-col space-y-1.5">
+          <div className="flex items-center justify-between shrink-0">
+            <h3 className={`text-xs font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
+              Accounts ({accounts.length})
+            </h3>
+            {activityAccountFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => {
+                  playQuickChip();
+                  setActivityAccountFilter('all');
                 }}
-                style={{
-                  backgroundColor: isFiltered ? accent : theme.surfaceHex
-                }}
-                className={`min-w-[176px] p-3.5 pt-4 rounded-[22px] flex flex-col justify-between cursor-pointer transition-all shrink-0 relative overflow-hidden tactile-press ${
-                  isFiltered ? theme.accountCardHero : `${theme.card} account-sheen`
-                }`}
+                className={`text-[11px] font-display font-bold tactile-press ${theme.transferText}`}
               >
+                Show All
+              </button>
+            )}
+          </div>
+
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2.5 md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:mx-0 md:px-0 md:pb-1 lg:flex lg:flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden lg:pb-6 lg:pr-0.5">
+            {accounts.map((account, index) => {
+              const isFiltered = activityAccountFilter === account.id;
+              const accent = account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
+              const filteredInk = getContrastInkColor(accent, isDark);
+              const toggleFilter = () => {
+                playQuickChip();
+                setActivityAccountFilter((prev) => (prev === account.id ? 'all' : account.id));
+              };
+
+              return (
+                <div
+                  key={account.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isFiltered}
+                  onClick={toggleFilter}
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault();
+                      toggleFilter();
+                    }
+                  }}
+                  style={{
+                    backgroundColor: isFiltered ? accent : theme.surfaceHex
+                  }}
+                  className={`min-w-[176px] md:min-w-0 p-3.5 pt-4 rounded-[22px] flex flex-col justify-between cursor-pointer transition-all shrink-0 relative overflow-hidden tactile-press ${
+                    isFiltered ? theme.accountCardHero : `${theme.card} account-sheen`
+                  }`}
+                >
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 top-0 h-1.5"
@@ -173,96 +213,62 @@ export function AccountsTab({
             );
           })}
 
-          <button
-            type="button"
-            onClick={onOpenNewAccount}
-            className={`min-w-[118px] p-3 rounded-[22px] border-2 border-dashed flex flex-col items-center justify-center gap-1 shrink-0 tactile-press ${theme.dashBorder} ${theme.textSecondary}`}
-          >
-            <span className="text-xl font-display font-bold">+</span>
-            <span className="text-[11px] font-display font-bold">New Account</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Search and Type Filter Controls */}
-      <div className="flex items-center gap-2 shrink-0">
-        <div className={`flex-1 flex items-center gap-2 px-3.5 py-2 rounded-full ${theme.input}`}>
-          <svg className={`w-4 h-4 shrink-0 ${theme.textMuted}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-          </svg>
-          <input
-            type="text"
-            aria-label="Search transactions"
-            placeholder="Search note, category..."
-            value={activitySearch}
-            onChange={(e) => setActivitySearch(e.target.value)}
-            className="w-full bg-transparent text-[16px] leading-snug font-medium focus:outline-none"
-          />
-          {activitySearch && (
             <button
               type="button"
-              aria-label="Clear search"
-              onClick={() => setActivitySearch('')}
-              className={`p-0.5 text-xs font-bold rounded-full ${theme.textMuted}`}
+              onClick={onOpenNewAccount}
+              className={`min-w-[118px] md:min-w-0 p-3 lg:py-3.5 rounded-[22px] border-2 border-dashed flex flex-col items-center justify-center gap-1 shrink-0 tactile-press ${theme.dashBorder} ${theme.textSecondary}`}
             >
-              ✕
+              <span className="text-xl font-display font-bold">+</span>
+              <span className="text-[11px] font-display font-bold">New Account</span>
             </button>
-          )}
+          </div>
         </div>
 
-        <SegmentedControl
-          theme={theme}
-          variant="compact"
-          soundMode="chip"
-          options={ACTIVITY_TYPE_FILTERS}
-          value={activityTypeFilter}
-          onChange={setActivityTypeFilter}
-        />
+        {renderSplitBanner('hidden lg:flex')}
       </div>
 
-      {(splitSummary?.totalPendingOwed > 0 || activitySplitOnly) && (
-        <button
-          type="button"
-          aria-pressed={activitySplitOnly}
-          onClick={() => {
-            playQuickChip();
-            setActivitySplitOnly((prev) => !prev);
-          }}
-          className={`shrink-0 w-full px-3.5 py-2 rounded-2xl flex items-center justify-between text-xs font-display font-bold tactile-press ${
-            activitySplitOnly ? theme.pillActive : theme.card
-          }`}
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <span aria-hidden="true">🤝</span>
-            <span className="truncate">
-              Owed to you:{' '}
-              <span className="tabular-nums">
-                {privacyMode
-                  ? `${currencySymbol}••••`
-                  : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
-              </span>
-            </span>
-            <span className={`text-[10.5px] font-semibold ${activitySplitOnly ? 'opacity-80' : theme.textMuted}`}>
-              · {splitSummary.pendingSplitCount} pending
-            </span>
-          </span>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[10.5px] shrink-0 ${
-              activitySplitOnly
-                ? `${theme.transferBadge} border ${theme.badgeBorder}`
-                : theme.textSecondary
-            }`}
-          >
-            {activitySplitOnly ? 'Showing Pending ✕' : 'Filter'}
-          </span>
-        </button>
-      )}
+      {/* Right Pane: Search, Filter & Transaction Feed */}
+      <div className="contents lg:flex lg:flex-col lg:col-span-8 lg:min-h-0 lg:gap-3">
+        {/* Search and Type Filter Controls */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className={`flex-1 min-w-0 flex items-center gap-2 px-3.5 py-2 rounded-full ${theme.input}`}>
+            <svg className={`w-4 h-4 shrink-0 ${theme.textMuted}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+            </svg>
+            <input
+              type="text"
+              aria-label="Search transactions"
+              placeholder="Search note, category..."
+              value={activitySearch}
+              onChange={(e) => setActivitySearch(e.target.value)}
+              className="w-full bg-transparent text-[16px] leading-snug font-medium focus:outline-none"
+            />
+            {activitySearch && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setActivitySearch('')}
+                className={`p-0.5 text-xs font-bold rounded-full ${theme.textMuted}`}
+              >
+                ✕
+              </button>
+            )}
+          </div>
 
-      {/* Transaction Feed */}
-      <div
-        className="flex-1 min-h-0 custom-scroll space-y-3"
-        style={{ paddingBottom: 'calc(94px + max(10px, env(safe-area-inset-bottom)))' }}
-      >
+          <SegmentedControl
+            theme={theme}
+            variant="compact"
+            soundMode="chip"
+            options={ACTIVITY_TYPE_FILTERS}
+            value={activityTypeFilter}
+            onChange={setActivityTypeFilter}
+          />
+        </div>
+
+        {renderSplitBanner('flex lg:hidden')}
+
+        {/* Transaction Feed */}
+        <div className="flex-1 min-h-0 custom-scroll space-y-3 pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6">
         {groupedTransactions.length === 0 ? (
           <EmptyState
             theme={theme}
@@ -426,18 +432,19 @@ export function AccountsTab({
           ))
         )}
 
-        {hasMore && (
-          <button
-            type="button"
-            onClick={() => {
-              playQuickChip();
-              onLoadMore();
-            }}
-            className={`w-full py-2.5 rounded-full text-xs font-display font-bold tactile-press ${theme.pillIdle}`}
-          >
-            Show more ({visibleCount} of {totalMatchedCount})
-          </button>
-        )}
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => {
+                playQuickChip();
+                onLoadMore();
+              }}
+              className={`w-full py-2.5 rounded-full text-xs font-display font-bold tactile-press ${theme.pillIdle}`}
+            >
+              Show more ({visibleCount} of {totalMatchedCount})
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

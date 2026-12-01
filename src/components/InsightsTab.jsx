@@ -130,15 +130,15 @@ export function InsightsTab({
   const maxTimeSlotAmount = Math.max(...analyticsData.timeOfDayBreakdown.map((s) => s.amount), 1);
 
   const hasActivity = analyticsData.filteredTx.length > 0;
-  const scrollPadding = { paddingBottom: 'calc(94px + max(10px, env(safe-area-inset-bottom)))' };
+  const scrollPaddingClass = 'pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6';
   const subtleWellClass = theme.well;
 
   return (
     <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden ${tabTransitionClass}`}>
       {/* Control Strip */}
       <div className="space-y-2 shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 py-1.5">
+        <div className="flex items-center md:items-start gap-2">
+          <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 py-1.5 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:py-0.5">
             {RANGE_PRESETS.map((preset) => (
               <SelectionChip
                 key={preset.id}
@@ -201,7 +201,7 @@ export function InsightsTab({
 
       {/* SECTION 1: OVERVIEW */}
       {activeSection === 'overview' && (
-        <div key="insights-overview" className="flex-1 min-h-0 custom-scroll pt-0.5 space-y-3 animate-tab" style={scrollPadding}>
+        <div key="insights-overview" className={`flex-1 min-h-0 custom-scroll pt-0.5 space-y-3 animate-tab ${scrollPaddingClass}`}>
           {!hasActivity ? (
             <EmptyState
               theme={theme}
@@ -210,9 +210,9 @@ export function InsightsTab({
               subtitle="Log an expense or income from the Keypad, or switch to a wider timeframe."
             />
           ) : (
-            <>
+            <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-stretch">
               {/* Hero Cashflow Card */}
-              <div className={`p-4 rounded-3xl space-y-3.5 ${theme.heroCard}`}>
+              <div className={`p-4 rounded-3xl space-y-3.5 md:flex md:flex-col md:justify-between ${theme.heroCard}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-display font-bold uppercase tracking-wider ${subtleWellClass} ${theme.textSecondary}`}>
                     {analyticsData.windowLabel} · {analyticsData.effectiveDays}{' '}
@@ -466,12 +466,12 @@ export function InsightsTab({
 
               {/* Largest Expenses */}
               {analyticsData.topExpenses.length > 0 && (
-                <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
+                <div className={`p-4 rounded-3xl space-y-2.5 md:col-span-2 ${theme.card}`}>
                   <div className="flex items-center justify-between">
                     <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Largest Expenses</h4>
                     <span className={`text-[11px] font-semibold ${theme.textMuted}`}>Tap to edit</span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-2.5">
                     {analyticsData.topExpenses.map((tx, index) => {
                       const account = accounts.find((item) => item.id === tx.wallet_id);
                       const { category, cleanNote } = resolveTxCategory(tx);
@@ -513,14 +513,14 @@ export function InsightsTab({
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       )}
 
       {/* SECTION 2: BREAKDOWN */}
       {activeSection === 'breakdown' && (
-        <div key="insights-breakdown" className="flex-1 min-h-0 custom-scroll pt-0.5 space-y-3 animate-tab" style={scrollPadding}>
+        <div key="insights-breakdown" className={`flex-1 min-h-0 custom-scroll pt-0.5 space-y-3 animate-tab ${scrollPaddingClass}`}>
           {analyticsData.categoryBreakdown.length === 0 ? (
             <EmptyState
               theme={theme}
@@ -529,8 +529,14 @@ export function InsightsTab({
               subtitle={`No expenses were logged during ${analyticsData.windowLabel}.`}
             />
           ) : (
-            <>
-              <div className={`p-4 rounded-3xl space-y-3.5 ${theme.card}`}>
+            <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-start">
+              <div
+                className={`p-4 rounded-3xl space-y-3.5 ${
+                  analyticsData.budgetedCategories.length === 0 && analyticsData.walletBreakdown.length === 0
+                    ? 'md:col-span-2'
+                    : ''
+                } ${theme.card}`}
+              >
                 <div className="flex items-center justify-between">
                   <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Category Breakdown</h4>
                   <span className={`text-[11px] font-semibold ${theme.textMuted}`}>Tap slice to focus</span>
@@ -657,71 +663,75 @@ export function InsightsTab({
                 </div>
               </div>
 
-              {analyticsData.budgetedCategories.length > 0 && (
-                <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Budget Guardrails · This Month</h4>
-                    <span className={`text-[11px] font-display font-bold tabular-nums shrink-0 ${theme.textAccent}`}>
-                      {formatAmount(analyticsData.totalBudgetSpent)} / {formatAmount(analyticsData.totalBudgetLimit)}
-                    </span>
-                  </div>
-                  <div className="space-y-2.5">
-                    {analyticsData.budgetedCategories.map((item) => (
-                      <div key={item.id} className={`p-2.5 rounded-2xl space-y-1.5 ${subtleWellClass}`}>
-                        <div className="flex items-center justify-between text-xs tabular-nums gap-2">
-                          <span className={`font-display font-bold truncate ${theme.textPrimary}`}>
-                            {item.icon} {item.name}
-                          </span>
-                          <span
-                            className={`text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold shrink-0 ${
-                              item.overBy > 0 ? theme.expenseSoft : theme.incomeSoft
-                            }`}
-                          >
-                            {item.overBy > 0 ? `Over ${formatAmount(item.overBy)}` : `${formatAmount(item.remaining)} left`}
-                          </span>
-                        </div>
-                        <ProgressBar theme={theme} percentage={item.pct} />
-                        <div className={`flex items-center justify-between text-[10.5px] font-semibold tabular-nums ${theme.textMuted}`}>
-                          <span>{formatAmount(item.spent)} spent</span>
-                          <span>
-                            {item.pct}% of {formatAmount(item.limit)}
-                          </span>
-                        </div>
+              {(analyticsData.budgetedCategories.length > 0 || analyticsData.walletBreakdown.length > 0) && (
+                <div className="space-y-3 md:space-y-4">
+                  {analyticsData.budgetedCategories.length > 0 && (
+                    <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Budget Guardrails · This Month</h4>
+                        <span className={`text-[11px] font-display font-bold tabular-nums shrink-0 ${theme.textAccent}`}>
+                          {formatAmount(analyticsData.totalBudgetSpent)} / {formatAmount(analyticsData.totalBudgetLimit)}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                      <div className="space-y-2.5">
+                        {analyticsData.budgetedCategories.map((item) => (
+                          <div key={item.id} className={`p-2.5 rounded-2xl space-y-1.5 ${subtleWellClass}`}>
+                            <div className="flex items-center justify-between text-xs tabular-nums gap-2">
+                              <span className={`font-display font-bold truncate ${theme.textPrimary}`}>
+                                {item.icon} {item.name}
+                              </span>
+                              <span
+                                className={`text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold shrink-0 ${
+                                  item.overBy > 0 ? theme.expenseSoft : theme.incomeSoft
+                                }`}
+                              >
+                                {item.overBy > 0 ? `Over ${formatAmount(item.overBy)}` : `${formatAmount(item.remaining)} left`}
+                              </span>
+                            </div>
+                            <ProgressBar theme={theme} percentage={item.pct} />
+                            <div className={`flex items-center justify-between text-[10.5px] font-semibold tabular-nums ${theme.textMuted}`}>
+                              <span>{formatAmount(item.spent)} spent</span>
+                              <span>
+                                {item.pct}% of {formatAmount(item.limit)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
-              {analyticsData.walletBreakdown.length > 0 && (
-                <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
-                  <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Account Share</h4>
-                  <div className="space-y-2.5">
-                    {analyticsData.walletBreakdown.map((account) => (
-                      <div key={account.id} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs tabular-nums">
-                          <span className={`font-display font-bold ${theme.textPrimary}`}>
-                            {account.icon} {account.name}
-                          </span>
-                          <span className={`font-display font-bold ${theme.textPrimary}`}>
-                            {formatAmount(account.amount)}{' '}
-                            <span className={`text-[11px] font-semibold ${theme.textMuted}`}>({account.pct}%)</span>
-                          </span>
-                        </div>
-                        <ProgressBar theme={theme} percentage={Math.max(6, account.pct)} fillColor={account.color} />
+                  {analyticsData.walletBreakdown.length > 0 && (
+                    <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
+                      <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Account Share</h4>
+                      <div className="space-y-2.5">
+                        {analyticsData.walletBreakdown.map((account) => (
+                          <div key={account.id} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs tabular-nums">
+                              <span className={`font-display font-bold ${theme.textPrimary}`}>
+                                {account.icon} {account.name}
+                              </span>
+                              <span className={`font-display font-bold ${theme.textPrimary}`}>
+                                {formatAmount(account.amount)}{' '}
+                                <span className={`text-[11px] font-semibold ${theme.textMuted}`}>({account.pct}%)</span>
+                              </span>
+                            </div>
+                            <ProgressBar theme={theme} percentage={Math.max(6, account.pct)} fillColor={account.color} />
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       )}
 
       {/* SECTION 3: HABITS */}
       {activeSection === 'habits' && (
-        <div key="insights-habits" className="flex-1 min-h-0 custom-scroll pt-0.5 space-y-3 animate-tab" style={scrollPadding}>
+        <div key="insights-habits" className={`flex-1 min-h-0 custom-scroll pt-0.5 space-y-3 animate-tab ${scrollPaddingClass}`}>
           {analyticsData.expenseCount === 0 ? (
             <EmptyState
               theme={theme}
@@ -730,9 +740,9 @@ export function InsightsTab({
               subtitle="Log expenses during this period to analyze weekday rhythm, time windows, and spend tiers."
             />
           ) : (
-            <>
+            <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-start">
               {/* Concise Non-Duplicated Habit Metrics */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2 md:gap-3 md:col-span-2">
                 <div className={`p-3 rounded-3xl flex flex-col justify-between ${theme.card}`}>
                   <span className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>🎯 Median</span>
                   <p className={`text-base font-display font-bold tabular-nums mt-1 ${theme.textAccent}`}>
@@ -932,7 +942,11 @@ export function InsightsTab({
               </div>
 
               {/* Ticket Size Distribution */}
-              <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
+              <div
+                className={`p-4 rounded-3xl space-y-2.5 ${
+                  analyticsData.smartInsights.length === 0 ? 'md:col-span-2' : ''
+                } ${theme.card}`}
+              >
                 <div className="flex items-center justify-between">
                   <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Spend Tiers</h4>
                   <span className={`text-[11px] font-semibold tabular-nums ${theme.textMuted}`}>
@@ -1004,7 +1018,7 @@ export function InsightsTab({
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       )}
