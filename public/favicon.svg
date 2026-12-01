@@ -1,26 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
-  <!-- Warm Charcoal Squircle Background (#1e1e1c) -->
-  <rect width="512" height="512" rx="112" fill="#1e1e1c" />
+  <!-- Obsidian Squircle Background (#0E0F13) -->
+  <rect width="512" height="512" rx="112" fill="#0E0F13" />
 
-  <!-- Hard Cartoon Drop Shadow Behind Wallet -->
+  <!-- Hard Drop Shadow Behind Wallet -->
   <rect
     x="104"
     y="230"
     width="316"
     height="220"
     rx="44"
-    fill="#111110"
+    fill="#07080B"
   />
 
-  <!-- 3 Rising Chunky Cartoon Bars (Coral, Mint, Sunny Gold) -->
+  <!-- 3 Rising Chunky Bars (Hot Coral, Emerald, Amber) -->
   <rect
     x="160"
     y="148"
     width="56"
     height="118"
     rx="14"
-    fill="#F26B5B"
-    stroke="#111110"
+    fill="#FF5470"
+    stroke="#07080B"
     stroke-width="10"
   />
   <rect
@@ -29,8 +29,8 @@
     width="56"
     height="156"
     rx="14"
-    fill="#52B788"
-    stroke="#111110"
+    fill="#22D38A"
+    stroke="#07080B"
     stroke-width="10"
   />
   <rect
@@ -39,42 +39,42 @@
     width="56"
     height="196"
     rx="14"
-    fill="#F4B942"
-    stroke="#111110"
+    fill="#FFB800"
+    stroke="#07080B"
     stroke-width="10"
   />
 
-  <!-- Main Wallet Body in Warm Sand (#D8CBB3) -->
+  <!-- Main Wallet Body in Electric Lime (#C8FF2E) -->
   <rect
     x="92"
     y="218"
     width="316"
     height="216"
     rx="44"
-    fill="#D8CBB3"
-    stroke="#111110"
+    fill="#C8FF2E"
+    stroke="#07080B"
     stroke-width="11"
   />
 
-  <!-- Wallet Clasp in Charcoal (#282825) -->
+  <!-- Wallet Clasp in Dock Slate (#1E212B) -->
   <rect
     x="320"
     y="296"
     width="102"
     height="64"
     rx="32"
-    fill="#282825"
-    stroke="#111110"
+    fill="#1E212B"
+    stroke="#07080B"
     stroke-width="10"
   />
 
-  <!-- Clasp Button Snap in Sunny Gold (#F4B942) -->
+  <!-- Clasp Button Snap in Electric Lime (#C8FF2E) -->
   <circle
     cx="354"
     cy="328"
     r="13"
-    fill="#F4B942"
-    stroke="#111110"
+    fill="#C8FF2E"
+    stroke="#07080B"
     stroke-width="7"
   />
 </svg>

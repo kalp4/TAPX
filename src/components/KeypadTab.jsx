@@ -111,6 +111,22 @@ export function KeypadTab({
     ? theme.heroCardTransfer
     : theme.heroCard;
 
+  const heroAmbientGradient = willOverdraw
+    ? theme.isDark
+      ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(255, 84, 112, 0.18) 0%, rgba(255, 84, 112, 0) 70%)'
+      : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(244, 63, 94, 0.11) 0%, rgba(244, 63, 94, 0) 70%)'
+    : entryType === 'income'
+    ? theme.isDark
+      ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(34, 211, 138, 0.16) 0%, rgba(34, 211, 138, 0) 70%)'
+      : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(16, 185, 129, 0.11) 0%, rgba(16, 185, 129, 0) 70%)'
+    : entryType === 'transfer'
+    ? theme.isDark
+      ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(255, 184, 0, 0.16) 0%, rgba(255, 184, 0, 0) 70%)'
+      : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(245, 158, 11, 0.11) 0%, rgba(245, 158, 11, 0) 70%)'
+    : theme.isDark
+    ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(200, 255, 46, 0.09) 0%, rgba(200, 255, 46, 0) 70%)'
+    : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(200, 255, 46, 0.16) 0%, rgba(200, 255, 46, 0) 70%)';
+
   return (
     <div
       className={`flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar ${tabTransitionClass}`}
@@ -129,11 +145,17 @@ export function KeypadTab({
       <div
         className={`py-2 px-3.5 rounded-3xl flex flex-col items-center justify-center relative shrink-0 overflow-hidden transition-colors duration-200 ${heroSurfaceClass}`}
       >
-        <div className="w-full flex items-center justify-between gap-2 mb-1">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{ background: heroAmbientGradient }}
+        />
+
+        <div className="relative z-10 w-full flex items-center justify-between gap-2 mb-1">
           <div className="flex items-center gap-1.5 min-w-0">
             <label
               className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-display font-bold cursor-pointer tactile-press ${
-                isCustomDate ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
+                isCustomDate ? `${theme.transferBadge} border ${theme.badgeBorder}` : theme.pillIdle
               }`}
             >
               <span aria-hidden="true">📅</span>
@@ -160,7 +182,7 @@ export function KeypadTab({
                   setSplitConfig((prev) => ({ ...prev, enabled: !prev.enabled }));
                 }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${
-                  isSplitActive ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
+                  isSplitActive ? `${theme.transferBadge} border ${theme.badgeBorder}` : theme.pillIdle
                 }`}
               >
                 <span aria-hidden="true">🤝</span>
@@ -197,15 +219,15 @@ export function KeypadTab({
         </div>
 
         <div
-          className={`${amountFontSizeClass} leading-none font-display font-bold tracking-tight tabular-nums transition-transform duration-100 my-0.5 ${
+          className={`relative z-10 ${amountFontSizeClass} leading-none font-display font-bold tracking-tight tabular-nums transition-transform duration-100 my-0.5 ${
             isAmountAnimating ? 'scale-[1.06] -rotate-1' : 'scale-100'
           } ${
             willOverdraw
-              ? 'text-[#F26B5B]'
+              ? theme.expenseText
               : entryType === 'income'
-              ? 'text-[#52B788]'
+              ? theme.incomeText
               : entryType === 'transfer'
-              ? 'text-[#F4B942]'
+              ? theme.transferText
               : theme.textAccent
           }`}
         >
@@ -217,7 +239,7 @@ export function KeypadTab({
           {decimalDisplay !== undefined && <span className="text-[0.68em] opacity-85">.{decimalDisplay}</span>}
         </div>
 
-        <div className={`mt-1.5 w-full max-w-[280px] rounded-full px-4 py-1.5 transition-colors ${theme.notePill}`}>
+        <div className={`relative z-10 mt-1.5 w-full max-w-[280px] rounded-full px-4 py-1.5 transition-colors ${theme.notePill}`}>
           <input
             ref={noteInputRef}
             type="text"
@@ -234,7 +256,7 @@ export function KeypadTab({
         </div>
 
         {amountStr === '0' && recurringPresets.length > 0 ? (
-          <div className="w-full flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar justify-start sm:justify-center pb-0.5">
+          <div className="relative z-10 w-full flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar justify-start sm:justify-center -mx-1 px-1 pb-1">
             {recurringPresets.map((preset) => (
               <button
                 key={preset.key}
@@ -253,7 +275,7 @@ export function KeypadTab({
             ))}
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 mt-2">
+          <div className="relative z-10 flex items-center gap-1.5 mt-2 pb-0.5">
             {QUICK_ADD_AMOUNTS.map((increment) => (
               <button
                 key={increment}
@@ -268,7 +290,7 @@ export function KeypadTab({
         )}
 
         {isSplitActive && (
-          <div className={`w-full mt-2 pt-2 border-t border-dashed ${theme.divider}`}>
+          <div className={`relative z-10 w-full mt-2 pt-2 border-t border-dashed ${theme.divider}`}>
             <SplitSharePicker
               theme={theme}
               totalAmount={numericAmount}
@@ -282,11 +304,11 @@ export function KeypadTab({
 
         {selectedAccount && (
           <div
-            className={`mt-2 pt-1.5 border-t border-dashed w-full flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold ${theme.divider} ${theme.textMuted}`}
+            className={`relative z-10 mt-2 pt-1.5 border-t border-dashed w-full flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold ${theme.divider} ${theme.textMuted}`}
           >
             <span
               className={`w-2 h-2 rounded-full border shrink-0 ${theme.badgeBorder}`}
-              style={{ backgroundColor: selectedAccount.color || '#D8CBB3' }}
+              style={{ backgroundColor: selectedAccount.color || theme.accentHex }}
               aria-hidden="true"
             />
             <span className={`font-bold ${theme.textSecondary}`}>
@@ -301,7 +323,7 @@ export function KeypadTab({
                 <span aria-hidden="true">→</span>
                 <span
                   className={`font-display font-bold tabular-nums ${
-                    willOverdraw ? 'text-[#F26B5B]' : entryType === 'income' ? 'text-[#52B788]' : theme.textSecondary
+                    willOverdraw ? theme.expenseText : entryType === 'income' ? theme.incomeText : theme.textSecondary
                   }`}
                 >
                   {projectedBalance < 0 ? '-' : ''}
@@ -309,7 +331,7 @@ export function KeypadTab({
                   {Math.abs(projectedBalance).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                 </span>
                 {willOverdraw && (
-                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold bg-[#F26B5B]/20 text-[#F26B5B]">
+                  <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold ${theme.expenseSoft}`}>
                     Negative
                   </span>
                 )}
@@ -320,7 +342,7 @@ export function KeypadTab({
                       Mine {currencySymbol}
                       {splitPreview.myShare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </span>
-                    <span className="font-display font-bold tabular-nums text-[#F4B942]">
+                    <span className={`font-display font-bold tabular-nums ${theme.transferText}`}>
                       Owed {currencySymbol}
                       {splitPreview.owed.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </span>
@@ -332,7 +354,7 @@ export function KeypadTab({
                     <span className={`font-bold ${theme.textSecondary}`}>
                       {destinationAccount.icon} {destinationAccount.name}
                     </span>
-                    <span className="font-display font-bold tabular-nums text-[#52B788]">
+                    <span className={`font-display font-bold tabular-nums ${theme.incomeText}`}>
                       → {currencySymbol}
                       {projectedDestinationBalance.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </span>
@@ -355,14 +377,14 @@ export function KeypadTab({
               <button
                 type="button"
                 onClick={onSwapTransferAccounts}
-                className="text-[11px] font-display font-bold text-[#F4B942] tactile-press"
+                className={`text-[11px] font-display font-bold tactile-press ${theme.transferText}`}
               >
                 ⇄ Swap
               </button>
             )}
           </div>
 
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1.5">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2">
             {accounts.length === 0 ? (
               <SelectionChip theme={theme} active={false} onClick={onOpenNewAccount}>
                 + Add your first account
@@ -395,7 +417,7 @@ export function KeypadTab({
           </div>
 
           {entryType === 'transfer' && accounts.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pt-0.5 pb-1.5 no-scrollbar">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2">
               {accounts
                 .filter((account) => account.id !== selectedAccountId)
                 .map((account, index) => {
@@ -439,7 +461,7 @@ export function KeypadTab({
                 + Custom
               </button>
             </div>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1.5">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2">
               {filteredCategories.length === 0 ? (
                 <SelectionChip
                   theme={theme}
@@ -496,7 +518,11 @@ export function KeypadTab({
               onPointerLeave={cancelClearHold}
               onPointerCancel={cancelClearHold}
               className={`h-full min-h-[38px] max-h-[68px] rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
-                key === 'DEL' || key === '.' ? theme.numpadKeySpecial : theme.numpadKey
+                key === 'DEL'
+                  ? theme.numpadKeyDelete
+                  : key === '.'
+                  ? theme.numpadKeySpecial
+                  : theme.numpadKey
               }`}
             >
               {key === 'DEL' ? (
@@ -517,8 +543,8 @@ export function KeypadTab({
         <button
           type="button"
           onClick={onSubmitTransaction}
-          className={`w-full py-3 rounded-full font-display font-bold text-sm tracking-wide tactile-press shrink-0 ${primaryBtnClass} ${
-            numericAmount <= 0 ? 'opacity-70' : 'opacity-100'
+          className={`w-full py-3 rounded-full font-display font-bold text-sm tracking-wide transition-all duration-150 tactile-press shrink-0 ${
+            numericAmount <= 0 ? theme.ctaIdle : primaryBtnClass
           }`}
         >
           {isSplitActive

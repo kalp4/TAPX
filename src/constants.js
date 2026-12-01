@@ -4,48 +4,48 @@ export const SHARED_ICLOUD_SHORTCUT_URL =
 export const ACCOUNT_TYPES = ['UPI / Wallet', 'Cash', 'Bank', 'Card', 'Savings'];
 
 export const ACCOUNT_COLORS = [
-  '#E07A5F',
-  '#52B788',
-  '#F4B942',
-  '#5C9EAD',
-  '#9B7EDE',
-  '#E56B6F',
-  '#D8CBB3',
-  '#F26B5B',
-  '#4EA8DE',
-  '#80ED99',
-  '#F7A072',
-  '#B5838D'
+  '#FF5470',
+  '#22D38A',
+  '#FFB800',
+  '#38BDF8',
+  '#A78BFA',
+  '#FF7A2F',
+  '#C8FF2E',
+  '#F472B6',
+  '#2DD4BF',
+  '#818CF8',
+  '#FB923C',
+  '#34D399'
 ];
 
 // Keep named alias for shared analytics module compatibility.
 export const WALLET_COLORS = ACCOUNT_COLORS;
 
 export const CHART_COLORS = [
-  '#F26B5B',
-  '#52B788',
-  '#F4B942',
-  '#5C9EAD',
-  '#9B7EDE',
-  '#E07A5F',
-  '#E56B6F',
-  '#D8CBB3'
+  '#FF5470',
+  '#22D38A',
+  '#FFB800',
+  '#38BDF8',
+  '#A78BFA',
+  '#FF7A2F',
+  '#F472B6',
+  '#2DD4BF'
 ];
 
 export const DEFAULT_ACCOUNTS_TEMPLATE = [
-  { name: 'UPI', type: 'UPI / Wallet', balance: 0, color: '#5C9EAD', icon: '⚡' },
-  { name: 'Cash', type: 'Cash', balance: 0, color: '#52B788', icon: '💵' }
+  { name: 'UPI', type: 'UPI / Wallet', balance: 0, color: '#38BDF8', icon: '⚡' },
+  { name: 'Cash', type: 'Cash', balance: 0, color: '#22D38A', icon: '💵' }
 ];
 
 export const DEFAULT_CATEGORIES_TEMPLATE = [
-  { name: 'Food & Drinks', type: 'expense', icon: '🍔', color: '#F26B5B', monthly_budget: null },
-  { name: 'Groceries', type: 'expense', icon: '🛒', color: '#52B788', monthly_budget: null },
-  { name: 'Transport', type: 'expense', icon: '⛽', color: '#F4B942', monthly_budget: null },
-  { name: 'Shopping', type: 'expense', icon: '🛍️', color: '#9B7EDE', monthly_budget: null },
-  { name: 'Entertainment', type: 'expense', icon: '🎬', color: '#E56B6F', monthly_budget: null },
-  { name: 'Bills & Recharge', type: 'expense', icon: '⚡', color: '#5C9EAD', monthly_budget: null },
-  { name: 'Health & Fitness', type: 'expense', icon: '💊', color: '#E07A5F', monthly_budget: null },
-  { name: 'Income & Allowance', type: 'income', icon: '💰', color: '#52B788', monthly_budget: null }
+  { name: 'Food & Drinks', type: 'expense', icon: '🍔', color: '#FF5470', monthly_budget: null },
+  { name: 'Groceries', type: 'expense', icon: '🛒', color: '#22D38A', monthly_budget: null },
+  { name: 'Transport', type: 'expense', icon: '⛽', color: '#FFB800', monthly_budget: null },
+  { name: 'Shopping', type: 'expense', icon: '🛍️', color: '#A78BFA', monthly_budget: null },
+  { name: 'Entertainment', type: 'expense', icon: '🎬', color: '#F472B6', monthly_budget: null },
+  { name: 'Bills & Recharge', type: 'expense', icon: '⚡', color: '#38BDF8', monthly_budget: null },
+  { name: 'Health & Fitness', type: 'expense', icon: '💊', color: '#FF7A2F', monthly_budget: null },
+  { name: 'Income & Allowance', type: 'income', icon: '💰', color: '#22D38A', monthly_budget: null }
 ];
 
 export const NAV_TABS = [
@@ -201,143 +201,229 @@ export const ICON_CATALOG = [
   { icon: '🔥', group: 'Life', tags: 'fire hot streak urgent' }
 ];
 
+export function getContrastInkColor(hex, isDark = true) {
+  const clean = String(hex || '').replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#0E0F13' : '#111318';
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const toLinear = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance > 0.179 ? (isDark ? '#0E0F13' : '#111318') : '#F7F8FA';
+}
+
 export function getThemeTokens(isDark) {
   if (isDark) {
     return {
-      bg: 'bg-[#1e1e1c] text-[#F5EFE6]',
-      appFrame: 'sm:border-x sm:border-[#34342F]/55 sm:shadow-[0_12px_48px_rgba(0,0,0,0.45)]',
+      isDark: true,
+      bg: 'bg-[#0E0F13] text-[#F7F8FA]',
+      appFrame: 'sm:border-x sm:border-[#262A36] sm:shadow-[0_12px_48px_rgba(0,0,0,0.65)]',
       surfaceHalo: 'surface-halo-dark',
       dockScrim: 'dock-scrim-dark',
-      sheetBg: 'bg-[#262623] border-2 border-[#D8CBB3]/30 text-[#F5EFE6] shadow-[0_8px_0_#111110]',
-      sheetHandle: 'bg-[#D8CBB3]/35',
+      sheetBg: 'bg-[#171920] border-2 border-[#32384A] text-[#F7F8FA] shadow-[0_8px_0_#07080B]',
+      sheetHandle: 'bg-[#8B93A7]/45',
       heroCard:
-        'bg-[#282825] surface-sheen-dark border-2 border-[#D8CBB3]/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_5px_0_#111110]',
+        'bg-[#171920] surface-sheen-dark border-2 border-[#32384A] shadow-[inset_0_1px_0_rgba(247,248,250,0.06),0_5px_0_#07080B]',
       heroCardIncome:
-        'bg-[#282825] surface-sheen-dark border-2 border-[#52B788]/60 shadow-[inset_0_1px_0_rgba(82,183,136,0.16),0_5px_0_#111110]',
+        'bg-[#171920] surface-sheen-dark border-2 border-[#22D38A]/65 shadow-[inset_0_1px_0_rgba(34,211,138,0.16),0_5px_0_#07080B]',
       heroCardTransfer:
-        'bg-[#282825] surface-sheen-dark border-2 border-[#F4B942]/60 shadow-[inset_0_1px_0_rgba(244,185,66,0.16),0_5px_0_#111110]',
+        'bg-[#171920] surface-sheen-dark border-2 border-[#FFB800]/65 shadow-[inset_0_1px_0_rgba(255,184,0,0.16),0_5px_0_#07080B]',
       heroCardWarning:
-        'bg-[#282825] surface-sheen-dark border-2 border-[#F26B5B]/75 shadow-[inset_0_1px_0_rgba(242,107,91,0.18),0_5px_0_#111110]',
-      accountCardHero: 'account-sheen border-2 border-[#111110] shadow-[0_4px_0_#111110]',
-      card: 'bg-[#262623] border border-[#3A3934]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_2px_0_#141412]',
+        'bg-[#171920] surface-sheen-dark border-2 border-[#FF5470]/80 shadow-[inset_0_1px_0_rgba(255,84,112,0.18),0_5px_0_#07080B]',
+      accountCardHero: 'account-sheen border-2 border-[#07080B] shadow-[0_4px_0_#07080B]',
+      card: 'bg-[#171920] border border-[#262A36] shadow-[inset_0_1px_0_rgba(247,248,250,0.04),0_2px_0_#07080B]',
       cardElevated:
-        'bg-[#30302c] border-[1.5px] border-[#4A473E] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_3px_0_#111110] active:shadow-[0_1px_0_#111110]',
-      cardSubtle: 'bg-[#20201E] border border-[#32322D]/60',
-      listRow: 'bg-[#262623] border border-[#34342F]/75 hover:bg-[#2C2C28]',
-      notePill: 'bg-[#1B1B19]/85 border border-[#363530]/80 focus-within:border-[#D8CBB3]/55',
+        'bg-[#20242F] border-[1.5px] border-[#32384A] shadow-[inset_0_1px_0_rgba(247,248,250,0.06),0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B]',
+      cardSubtle: 'bg-[#12141A] border border-[#232734]',
+      well: 'bg-[#12141A] border border-[#232734]',
+      listRow: 'bg-[#171920] border border-[#262A36] hover:bg-[#20242F]',
+      notePill: 'bg-[#12141A] border border-[#232734] focus-within:border-[#C8FF2E]/65',
       input:
-        'bg-[#181816] border-[1.5px] border-[#383732]/90 focus-within:border-[#D8CBB3]/65 focus:border-[#D8CBB3]/65 text-[#F5EFE6] placeholder-[#877D6E] shadow-[inset_0_2px_0_rgba(0,0,0,0.35)]',
+        'bg-[#12141A] border-[1.5px] border-[#232734] focus-within:border-[#C8FF2E]/70 focus:border-[#C8FF2E]/70 text-[#F7F8FA] placeholder-[#8B93A7] shadow-[inset_0_2px_0_rgba(0,0,0,0.4)]',
       pillIdle:
-        'bg-[#282825] border border-[#3D3C36]/85 text-[#D8CBB3] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_2px_0_#141412] active:shadow-none',
+        'bg-[#171920] border border-[#262A36] text-[#A8B0C2] shadow-[inset_0_1px_0_rgba(247,248,250,0.04),0_2px_0_#07080B] active:shadow-none hover:border-[#32384A] hover:text-[#F7F8FA]',
       pillActive:
-        'bg-[#D8CBB3] border-2 border-[#111110] text-[#1e1e1c] font-bold shadow-[inset_0_1.5px_0_rgba(255,255,255,0.45),0_3px_0_#111110] active:shadow-[0_1px_0_#111110]',
+        'bg-[#C8FF2E] border-2 border-[#07080B] text-[#0E0F13] font-bold shadow-[inset_0_1.5px_0_rgba(255,255,255,0.5),0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B]',
       pillSelectedBorder:
-        'border-2 border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.3),0_3px_0_#111110] active:shadow-[0_1px_0_#111110]',
+        'border-2 border-[#07080B] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.35),0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B]',
       chipSoft:
-        'bg-[#2D2C28] border border-[#45433B]/85 text-[#D8CBB3] shadow-[0_2px_0_#141412] active:shadow-none hover:bg-[#35342F]',
+        'bg-[#20242F] border border-[#32384A] text-[#F7F8FA] shadow-[0_2px_0_#07080B] active:shadow-none hover:border-[#C8FF2E]/45',
       numpadKey:
-        'bg-[#2A2A27] border-[1.5px] border-[#111110] text-[#F5EFE6] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_3px_0_#111110] active:shadow-[0_1px_0_#111110] hover:bg-[#32322E]',
+        'bg-[#171920] border-[1.5px] border-[#07080B] text-[#F7F8FA] shadow-[inset_0_1px_0_rgba(247,248,250,0.08),0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B] hover:bg-[#20242F]',
       numpadKeySpecial:
-        'bg-[#33312C] border-[1.5px] border-[#111110] text-[#D8CBB3] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_3px_0_#111110] active:shadow-[0_1px_0_#111110]',
+        'bg-[#20242F] border-[1.5px] border-[#07080B] text-[#C8FF2E] shadow-[inset_0_1px_0_rgba(200,255,46,0.12),0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B] hover:bg-[#272C3A]',
+      numpadKeyDelete:
+        'bg-[#20242F] border-[1.5px] border-[#07080B] text-[#A8B0C2] shadow-[inset_0_1px_0_rgba(247,248,250,0.06),0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B] hover:bg-[#FF5470]/16 hover:text-[#FF5470] hover:border-[#FF5470]/60 active:bg-[#FF5470]/22 active:text-[#FF5470]',
+      ctaIdle:
+        'bg-[#171920] text-[#8B93A7] border-2 border-[#262A36] shadow-[inset_0_1px_0_rgba(247,248,250,0.04),0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B]',
       segmentedBg:
-        'bg-[#161614] border border-[#32322D]/85 shadow-[inset_0_2px_0_rgba(0,0,0,0.45)]',
+        'bg-[#12141A] border border-[#232734] shadow-[inset_0_2px_0_rgba(0,0,0,0.45)]',
       segmentedThumb:
-        'bg-[#D8CBB3] border-[1.5px] border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.4),0_2px_0_#111110]',
-      segmentedTextActive: 'text-[#1e1e1c] font-extrabold',
-      outline: 'border-[#111110]',
-      badgeBorder: 'border-[#111110]',
-      iconBadge: 'border border-[#111110] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_0_#111110]',
-      trackBg: 'bg-[#161614] border border-[#34342F]/70',
-      dashBorder: 'border-[#D8CBB3]/35',
-      toastBg: 'bg-[#D8CBB3] text-[#1e1e1c] border-2 border-[#111110] shadow-[0_4px_0_#111110]',
+        'bg-[#C8FF2E] border-[1.5px] border-[#07080B] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.5),0_2px_0_#07080B]',
+      segmentedTextActive: 'text-[#0E0F13] font-extrabold',
+      outline: 'border-[#07080B]',
+      badgeBorder: 'border-[#07080B]',
+      iconBadge: 'border border-[#07080B] shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_2px_0_#07080B]',
+      trackBg: 'bg-[#12141A] border border-[#232734]',
+      dashBorder: 'border-[#32384A]',
+      toastBg: 'bg-[#C8FF2E] text-[#0E0F13] border-2 border-[#07080B] shadow-[0_4px_0_#07080B]',
+      toastUndoBtn: 'bg-[#0E0F13] text-[#C8FF2E] border border-[#07080B]',
       dangerBtn:
-        'bg-[#F26B5B] text-[#1e1e1c] border-2 border-[#111110] shadow-[0_3px_0_#111110] active:shadow-[0_1px_0_#111110]',
-      dangerSoftBtn: 'bg-[#F26B5B]/15 text-[#F26B5B] border border-[#F26B5B]/40',
-      warningBanner: 'bg-[#F26B5B]/15 border border-[#F26B5B]/45 text-[#F26B5B]',
-      textPrimary: 'text-[#F5EFE6]',
-      textAccent: 'text-[#D8CBB3]',
-      textSecondary: 'text-[#B8AA93]',
-      textMuted: 'text-[#968C7C]',
+        'bg-[#FF5470] text-[#0E0F13] border-2 border-[#07080B] shadow-[0_3px_0_#07080B] active:shadow-[0_1px_0_#07080B]',
+      dangerSoftBtn: 'bg-[#FF5470]/15 text-[#FF5470] border border-[#FF5470]/40',
+      warningBanner: 'bg-[#FF5470]/15 border border-[#FF5470]/45 text-[#FF5470]',
+      textPrimary: 'text-[#F7F8FA]',
+      textAccent: 'text-[#C8FF2E]',
+      textSecondary: 'text-[#A8B0C2]',
+      textMuted: 'text-[#8B93A7]',
+      incomeText: 'text-[#22D38A]',
+      expenseText: 'text-[#FF5470]',
+      transferText: 'text-[#FFB800]',
+      infoText: 'text-[#38BDF8]',
+      expenseHoverText: 'hover:text-[#FF5470]',
+      incomeBadge: 'bg-[#22D38A] text-[#0E0F13]',
+      incomeSoft: 'bg-[#22D38A]/18 text-[#22D38A]',
+      expenseBadge: 'bg-[#FF5470] text-[#0E0F13]',
+      expenseSoft: 'bg-[#FF5470]/18 text-[#FF5470]',
+      transferBadge: 'bg-[#FFB800] text-[#0E0F13]',
+      transferSoft: 'bg-[#FFB800]/18 text-[#FFB800]',
+      infoBadge: 'bg-[#38BDF8] text-[#0E0F13]',
+      infoSoft: 'bg-[#38BDF8]/18 text-[#38BDF8]',
+      accentBadge: 'bg-[#C8FF2E] text-[#0E0F13]',
+      incomeBar: 'bg-[#22D38A]',
+      expenseBar: 'bg-[#FF5470]',
+      transferBar: 'bg-[#FFB800]',
+      infoBar: 'bg-[#38BDF8]',
+      swatchRing: 'ring-[#C8FF2E] ring-offset-[#171920]',
+      incomeHex: '#22D38A',
+      expenseHex: '#FF5470',
+      transferHex: '#FFB800',
+      infoHex: '#38BDF8',
+      accentHex: '#C8FF2E',
+      inkHex: '#0E0F13',
+      outlineHex: '#07080B',
+      surfaceHex: '#171920',
+      elevatedHex: '#20242F',
+      wellHex: '#12141A',
+      canvasHex: '#0E0F13',
       dockBar: 'nav-dock-dark',
       dockLens: 'nav-lens-dark',
-      dockTextActive: 'text-[#1e1e1c]',
-      dockTextIdle: 'text-[#B8AA93]',
+      dockTextActive: 'text-[#0E0F13]',
+      dockTextIdle: 'text-[#A8B0C2]',
       primaryBtnExpense:
-        'bg-[#D8CBB3] text-[#1e1e1c] border-2 border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.48),0_4px_0_#111110] active:shadow-[0_2px_0_#111110]',
+        'bg-[#C8FF2E] text-[#0E0F13] border-2 border-[#07080B] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.55),0_4px_0_#07080B] active:shadow-[0_2px_0_#07080B]',
       primaryBtnIncome:
-        'bg-[#52B788] text-[#1e1e1c] border-2 border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.38),0_4px_0_#111110] active:shadow-[0_2px_0_#111110]',
+        'bg-[#22D38A] text-[#0E0F13] border-2 border-[#07080B] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.45),0_4px_0_#07080B] active:shadow-[0_2px_0_#07080B]',
       primaryBtnTransfer:
-        'bg-[#F4B942] text-[#1e1e1c] border-2 border-[#111110] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.45),0_4px_0_#111110] active:shadow-[0_2px_0_#111110]',
-      divider: 'border-[#363632]',
-      stickyHeader: 'bg-[#1e1e1c]'
+        'bg-[#FFB800] text-[#0E0F13] border-2 border-[#07080B] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.5),0_4px_0_#07080B] active:shadow-[0_2px_0_#07080B]',
+      divider: 'border-[#262A36]',
+      stickyHeader: 'bg-[#0E0F13]'
     };
   }
 
   return {
-    bg: 'bg-[#EFE7DA] text-[#1e1e1c]',
-    appFrame: 'sm:border-x sm:border-[#1e1e1c]/12 sm:shadow-[0_12px_48px_rgba(30,30,28,0.1)]',
+    isDark: false,
+    bg: 'bg-[#F3F5F8] text-[#111318]',
+    appFrame: 'sm:border-x sm:border-[#111318]/12 sm:shadow-[0_12px_48px_rgba(17,19,24,0.1)]',
     surfaceHalo: 'surface-halo-light',
     dockScrim: 'dock-scrim-light',
-    sheetBg: 'bg-[#FAF6EE] border-2 border-[#1e1e1c] text-[#1e1e1c] shadow-[0_8px_0_rgba(30,30,28,0.22)]',
-    sheetHandle: 'bg-[#1e1e1c]/20',
+    sheetBg: 'bg-[#FFFFFF] border-2 border-[#111318] text-[#111318] shadow-[0_8px_0_rgba(17,19,24,0.18)]',
+    sheetHandle: 'bg-[#111318]/25',
     heroCard:
-      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#1e1e1c] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#1e1e1c]',
+      'bg-[#FFFFFF] surface-sheen-light border-2 border-[#111318] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#111318]',
     heroCardIncome:
-      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#52B788] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#2D7A56]',
+      'bg-[#FFFFFF] surface-sheen-light border-2 border-[#10B981] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#059669]',
     heroCardTransfer:
-      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#D99B1C] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#B57D0E]',
+      'bg-[#FFFFFF] surface-sheen-light border-2 border-[#F59E0B] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#D97706]',
     heroCardWarning:
-      'bg-[#FAF6EE] surface-sheen-light border-2 border-[#D94F3D] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#D94F3D]',
-    accountCardHero: 'account-sheen border-2 border-[#1e1e1c] shadow-[0_4px_0_#1e1e1c]',
-    card: 'bg-[#FAF6EE] border border-[#1e1e1c]/14 shadow-[inset_0_1px_0_#ffffff,0_2px_0_rgba(30,30,28,0.08)]',
+      'bg-[#FFFFFF] surface-sheen-light border-2 border-[#F43F5E] shadow-[inset_0_1.5px_0_#ffffff,0_5px_0_#E11D48]',
+    accountCardHero: 'account-sheen border-2 border-[#111318] shadow-[0_4px_0_#111318]',
+    card: 'bg-[#FFFFFF] border border-[#111318]/14 shadow-[inset_0_1px_0_#ffffff,0_2px_0_rgba(17,19,24,0.08)]',
     cardElevated:
-      'bg-[#FFFFFF] border-[1.5px] border-[#1e1e1c]/35 shadow-[0_3px_0_rgba(30,30,28,0.16)] active:shadow-[0_1px_0_rgba(30,30,28,0.16)]',
-    cardSubtle: 'bg-[#E6DEC9]/75 border border-[#1e1e1c]/8',
-    listRow: 'bg-[#FAF6EE] border border-[#1e1e1c]/12 hover:bg-[#FFFFFF]',
-    notePill: 'bg-[#EFE7DA]/85 border border-[#1e1e1c]/14 focus-within:border-[#1e1e1c]/50',
+      'bg-[#FFFFFF] border-[1.5px] border-[#111318]/35 shadow-[0_3px_0_rgba(17,19,24,0.14)] active:shadow-[0_1px_0_rgba(17,19,24,0.14)]',
+    cardSubtle: 'bg-[#E8ECF2] border border-[#111318]/10',
+    well: 'bg-[#E8ECF2] border border-[#111318]/10',
+    listRow: 'bg-[#FFFFFF] border border-[#111318]/14 hover:bg-[#F9FAFC]',
+    notePill: 'bg-[#E8ECF2] border border-[#111318]/14 focus-within:border-[#111318]/60',
     input:
-      'bg-[#FFFFFF] border-[1.5px] border-[#1e1e1c]/22 focus-within:border-[#1e1e1c] focus:border-[#1e1e1c] text-[#1e1e1c] placeholder-[#877D6E]',
+      'bg-[#FFFFFF] border-[1.5px] border-[#111318]/22 focus-within:border-[#111318] focus:border-[#111318] text-[#111318] placeholder-[#5B6375]',
     pillIdle:
-      'bg-[#FAF6EE] border border-[#1e1e1c]/18 text-[#1e1e1c] shadow-[inset_0_1px_0_#ffffff,0_2px_0_rgba(30,30,28,0.1)] active:shadow-none',
+      'bg-[#FFFFFF] border border-[#111318]/16 text-[#111318] shadow-[inset_0_1px_0_#ffffff,0_2px_0_rgba(17,19,24,0.09)] active:shadow-none hover:border-[#111318]/35',
     pillActive:
-      'bg-[#1e1e1c] border-2 border-[#1e1e1c] text-[#D8CBB3] font-bold shadow-[0_3px_0_#6B655B] active:shadow-[0_1px_0_#6B655B]',
+      'bg-[#111318] border-2 border-[#111318] text-[#C8FF2E] font-bold shadow-[0_3px_0_rgba(17,19,24,0.28)] active:shadow-[0_1px_0_rgba(17,19,24,0.28)]',
     pillSelectedBorder:
-      'border-2 border-[#1e1e1c] shadow-[0_3px_0_#1e1e1c] active:shadow-[0_1px_0_#1e1e1c]',
+      'border-2 border-[#111318] shadow-[0_3px_0_#111318] active:shadow-[0_1px_0_#111318]',
     chipSoft:
-      'bg-[#FAF6EE] border border-[#1e1e1c]/18 text-[#1e1e1c] shadow-[0_2px_0_rgba(30,30,28,0.1)] active:shadow-none hover:bg-[#FFFFFF]',
+      'bg-[#FFFFFF] border border-[#111318]/16 text-[#111318] shadow-[0_2px_0_rgba(17,19,24,0.09)] active:shadow-none hover:border-[#111318]/35',
     numpadKey:
-      'bg-[#FAF6EE] border-[1.5px] border-[#1e1e1c]/80 text-[#1e1e1c] shadow-[inset_0_1.5px_0_#ffffff,0_3px_0_#1e1e1c] active:shadow-[0_1px_0_#1e1e1c] hover:bg-[#FFFFFF]',
+      'bg-[#FFFFFF] border-[1.5px] border-[#111318]/85 text-[#111318] shadow-[inset_0_1.5px_0_#ffffff,0_3px_0_#111318] active:shadow-[0_1px_0_#111318] hover:bg-[#F9FAFC]',
     numpadKeySpecial:
-      'bg-[#E4DBCA] border-[1.5px] border-[#1e1e1c]/80 text-[#1e1e1c] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.6),0_3px_0_#1e1e1c] active:shadow-[0_1px_0_#1e1e1c]',
+      'bg-[#E8ECF2] border-[1.5px] border-[#111318]/85 text-[#111318] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.7),0_3px_0_#111318] active:shadow-[0_1px_0_#111318] hover:bg-[#DFE5EE]',
+    numpadKeyDelete:
+      'bg-[#E8ECF2] border-[1.5px] border-[#111318]/85 text-[#4B5263] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.7),0_3px_0_#111318] active:shadow-[0_1px_0_#111318] hover:bg-[#F43F5E]/15 hover:text-[#E11D48] hover:border-[#F43F5E] active:bg-[#F43F5E]/22 active:text-[#E11D48]',
+    ctaIdle:
+      'bg-[#E8ECF2] text-[#5B6375] border-2 border-[#111318]/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_3px_0_rgba(17,19,24,0.14)] active:shadow-[0_1px_0_rgba(17,19,24,0.14)]',
     segmentedBg:
-      'bg-[#E2D9C6] border border-[#1e1e1c]/14 shadow-[inset_0_1px_2px_rgba(30,30,28,0.08)]',
-    segmentedThumb: 'bg-[#1e1e1c] border-[1.5px] border-[#1e1e1c] shadow-[0_2px_0_rgba(30,30,28,0.22)]',
-    segmentedTextActive: 'text-[#D8CBB3] font-extrabold',
-    outline: 'border-[#1e1e1c]',
-    badgeBorder: 'border-[#1e1e1c]/70',
-    iconBadge: 'border border-[#1e1e1c]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_0_rgba(30,30,28,0.18)]',
-    trackBg: 'bg-[#E2D9C6] border border-[#1e1e1c]/12',
-    dashBorder: 'border-[#1e1e1c]/28',
-    toastBg: 'bg-[#1e1e1c] text-[#D8CBB3] border-2 border-[#1e1e1c] shadow-[0_4px_0_#6B655B]',
+      'bg-[#E8ECF2] border border-[#111318]/14 shadow-[inset_0_1px_2px_rgba(17,19,24,0.08)]',
+    segmentedThumb: 'bg-[#111318] border-[1.5px] border-[#111318] shadow-[0_2px_0_rgba(17,19,24,0.22)]',
+    segmentedTextActive: 'text-[#C8FF2E] font-extrabold',
+    outline: 'border-[#111318]',
+    badgeBorder: 'border-[#111318]',
+    iconBadge: 'border border-[#111318]/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_0_rgba(17,19,24,0.18)]',
+    trackBg: 'bg-[#E8ECF2] border border-[#111318]/12',
+    dashBorder: 'border-[#111318]/28',
+    toastBg: 'bg-[#111318] text-[#C8FF2E] border-2 border-[#111318] shadow-[0_4px_0_rgba(17,19,24,0.28)]',
+    toastUndoBtn: 'bg-[#C8FF2E] text-[#111318] border border-[#111318]',
     dangerBtn:
-      'bg-[#F26B5B] text-[#1e1e1c] border-2 border-[#1e1e1c] shadow-[0_3px_0_#1e1e1c] active:shadow-[0_1px_0_#1e1e1c]',
-    dangerSoftBtn: 'bg-[#F26B5B]/15 text-[#B83224] border border-[#D94F3D]/40',
-    warningBanner: 'bg-[#F26B5B]/15 border border-[#D94F3D]/45 text-[#B83224]',
-    textPrimary: 'text-[#1e1e1c]',
-    textAccent: 'text-[#1e1e1c]',
-    textSecondary: 'text-[#524E46]',
-    textMuted: 'text-[#6E675C]',
+      'bg-[#F43F5E] text-[#111318] border-2 border-[#111318] shadow-[0_3px_0_#111318] active:shadow-[0_1px_0_#111318]',
+    dangerSoftBtn: 'bg-[#F43F5E]/14 text-[#E11D48] border border-[#F43F5E]/40',
+    warningBanner: 'bg-[#F43F5E]/14 border border-[#F43F5E]/45 text-[#E11D48]',
+    textPrimary: 'text-[#111318]',
+    textAccent: 'text-[#111318]',
+    textSecondary: 'text-[#4B5263]',
+    textMuted: 'text-[#5B6375]',
+    incomeText: 'text-[#059669]',
+    expenseText: 'text-[#E11D48]',
+    transferText: 'text-[#D97706]',
+    infoText: 'text-[#0284C7]',
+    expenseHoverText: 'hover:text-[#E11D48]',
+    incomeBadge: 'bg-[#10B981] text-[#111318]',
+    incomeSoft: 'bg-[#10B981]/15 text-[#059669]',
+    expenseBadge: 'bg-[#F43F5E] text-[#111318]',
+    expenseSoft: 'bg-[#F43F5E]/14 text-[#E11D48]',
+    transferBadge: 'bg-[#F59E0B] text-[#111318]',
+    transferSoft: 'bg-[#F59E0B]/18 text-[#B45309]',
+    infoBadge: 'bg-[#0EA5E9] text-[#111318]',
+    infoSoft: 'bg-[#0EA5E9]/15 text-[#0369A1]',
+    accentBadge: 'bg-[#C8FF2E] text-[#111318]',
+    incomeBar: 'bg-[#10B981]',
+    expenseBar: 'bg-[#F43F5E]',
+    transferBar: 'bg-[#F59E0B]',
+    infoBar: 'bg-[#0EA5E9]',
+    swatchRing: 'ring-[#111318] ring-offset-white',
+    incomeHex: '#10B981',
+    expenseHex: '#F43F5E',
+    transferHex: '#F59E0B',
+    infoHex: '#0EA5E9',
+    accentHex: '#C8FF2E',
+    inkHex: '#111318',
+    outlineHex: '#111318',
+    surfaceHex: '#FFFFFF',
+    elevatedHex: '#FFFFFF',
+    wellHex: '#E8ECF2',
+    canvasHex: '#F3F5F8',
     dockBar: 'nav-dock-light',
     dockLens: 'nav-lens-light',
-    dockTextActive: 'text-[#D8CBB3]',
-    dockTextIdle: 'text-[#524E46]',
+    dockTextActive: 'text-[#C8FF2E]',
+    dockTextIdle: 'text-[#4B5263]',
     primaryBtnExpense:
-      'bg-[#1e1e1c] text-[#D8CBB3] border-2 border-[#1e1e1c] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.16),0_4px_0_#6B655B] active:shadow-[0_2px_0_#6B655B]',
+      'bg-[#111318] text-[#C8FF2E] border-2 border-[#111318] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.16),0_4px_0_rgba(17,19,24,0.28)] active:shadow-[0_2px_0_rgba(17,19,24,0.28)]',
     primaryBtnIncome:
-      'bg-[#52B788] text-[#1e1e1c] border-2 border-[#1e1e1c] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.45),0_4px_0_#1e1e1c] active:shadow-[0_2px_0_#1e1e1c]',
+      'bg-[#10B981] text-[#111318] border-2 border-[#111318] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.45),0_4px_0_#111318] active:shadow-[0_2px_0_#111318]',
     primaryBtnTransfer:
-      'bg-[#F4B942] text-[#1e1e1c] border-2 border-[#1e1e1c] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.5),0_4px_0_#1e1e1c] active:shadow-[0_2px_0_#1e1e1c]',
-    divider: 'border-[#1e1e1c]/15',
-    stickyHeader: 'bg-[#EFE7DA]'
+      'bg-[#F59E0B] text-[#111318] border-2 border-[#111318] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.5),0_4px_0_#111318] active:shadow-[0_2px_0_#111318]',
+    divider: 'border-[#111318]/14',
+    stickyHeader: 'bg-[#F3F5F8]'
   };
 }

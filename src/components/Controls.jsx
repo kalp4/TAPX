@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ICON_CATALOG, ICON_GROUPS } from '../constants';
+import { ICON_CATALOG, ICON_GROUPS, getContrastInkColor } from '../constants';
 import { computeSplitShareFromPreset } from '../analytics';
 import { playQuickChip, playTabSwitch } from '../sounds';
 
@@ -11,18 +11,18 @@ export function BrandLogo({ className = 'w-16 h-16' }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <rect x="108" y="224" width="316" height="220" rx="44" fill="#111110" />
-      <rect x="164" y="144" width="56" height="116" rx="14" fill="#F26B5B" stroke="#111110" strokeWidth="10" />
-      <rect x="236" y="106" width="56" height="154" rx="14" fill="#52B788" stroke="#111110" strokeWidth="10" />
-      <rect x="308" y="68" width="56" height="192" rx="14" fill="#F4B942" stroke="#111110" strokeWidth="10" />
-      <rect x="96" y="212" width="316" height="216" rx="44" fill="#D8CBB3" stroke="#111110" strokeWidth="11" />
-      <rect x="324" y="290" width="102" height="64" rx="32" fill="#282825" stroke="#111110" strokeWidth="10" />
-      <circle cx="358" cy="322" r="13" fill="#F4B942" stroke="#111110" strokeWidth="7" />
+      <rect x="108" y="224" width="316" height="220" rx="44" fill="#07080B" />
+      <rect x="164" y="144" width="56" height="116" rx="14" fill="#FF5470" stroke="#07080B" strokeWidth="10" />
+      <rect x="236" y="106" width="56" height="154" rx="14" fill="#22D38A" stroke="#07080B" strokeWidth="10" />
+      <rect x="308" y="68" width="56" height="192" rx="14" fill="#FFB800" stroke="#07080B" strokeWidth="10" />
+      <rect x="96" y="212" width="316" height="216" rx="44" fill="#C8FF2E" stroke="#07080B" strokeWidth="11" />
+      <rect x="324" y="290" width="102" height="64" rx="32" fill="#1E212B" stroke="#07080B" strokeWidth="10" />
+      <circle cx="358" cy="322" r="13" fill="#C8FF2E" stroke="#07080B" strokeWidth="7" />
     </svg>
   );
 }
 
-export function NavIcon({ id, active }) {
+export function NavIcon({ id, active, isDark = true }) {
   const sizeClass = 'w-[21px] h-[21px]';
 
   if (id === 'pad') {
@@ -50,7 +50,7 @@ export function NavIcon({ id, active }) {
         <rect x="2.5" y="4.5" width="19" height="15" rx="3.5" />
         <path
           strokeLinecap="round"
-          stroke={active ? '#1e1e1c' : 'currentColor'}
+          stroke={active ? (isDark ? '#C8FF2E' : '#111318') : 'currentColor'}
           strokeWidth="2.2"
           d="M2.5 9.5h19M6.5 14.5h4"
         />
@@ -179,7 +179,11 @@ export function SelectionChip({ theme, active, accentColor, onClick, children })
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      style={active && accentColor ? { backgroundColor: accentColor, color: '#1e1e1c' } : undefined}
+      style={
+        active && accentColor
+          ? { backgroundColor: accentColor, color: getContrastInkColor(accentColor, theme.isDark) }
+          : undefined
+      }
       className={`px-3 py-1.5 rounded-full text-xs font-display font-bold flex items-center gap-1.5 shrink-0 transition-all duration-150 tactile-press ${
         active ? (accentColor ? theme.pillSelectedBorder : theme.pillActive) : theme.pillIdle
       }`}
@@ -192,7 +196,7 @@ export function SelectionChip({ theme, active, accentColor, onClick, children })
 export function ProgressBar({ theme, percentage, fillColor, heightClass = 'h-3' }) {
   const resolvedClass =
     fillColor ||
-    (percentage >= 100 ? 'bg-[#F26B5B]' : percentage >= 80 ? 'bg-[#F4B942]' : 'bg-[#52B788]');
+    (percentage >= 100 ? theme.expenseBar : percentage >= 80 ? theme.transferBar : theme.incomeBar);
 
   return (
     <div className={`w-full ${heightClass} rounded-full overflow-hidden p-0.5 ${theme.trackBg}`}>
@@ -211,7 +215,7 @@ export function EmptyState({ theme, icon, title, subtitle }) {
   return (
     <div className={`p-6 rounded-3xl flex flex-col items-center text-center space-y-2 ${theme.card}`}>
       <span
-        className={`w-12 h-12 rounded-2xl bg-[#D8CBB3] text-[#1e1e1c] flex items-center justify-center text-2xl ${theme.iconBadge}`}
+        className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl ${theme.accentBadge} ${theme.iconBadge}`}
         aria-hidden="true"
       >
         {icon}
@@ -235,7 +239,7 @@ export function ColorSwatchPicker({ theme, label = 'Accent Color', colors, value
         </label>
         <span className={`text-[11px] font-mono font-bold uppercase ${theme.textMuted}`}>{value}</span>
       </div>
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 py-1.5">
         {colors.map((hex) => {
           const selected = String(value || '').toLowerCase() === hex.toLowerCase();
           return (
@@ -250,7 +254,7 @@ export function ColorSwatchPicker({ theme, label = 'Accent Color', colors, value
               }}
               style={{ backgroundColor: hex }}
               className={`w-8 h-8 rounded-full border-2 shrink-0 transition-transform tactile-press ${theme.badgeBorder} ${
-                selected ? 'scale-110 ring-2 ring-current' : 'opacity-80'
+                selected ? `scale-110 ring-2 ring-offset-1 ${theme.swatchRing}` : 'opacity-85 hover:opacity-100'
               }`}
             />
           );
@@ -259,15 +263,15 @@ export function ColorSwatchPicker({ theme, label = 'Accent Color', colors, value
           title="Custom hex color"
           className={`relative w-8 h-8 rounded-full border-2 shrink-0 flex items-center justify-center cursor-pointer tactile-press ${
             theme.badgeBorder
-          } ${isCustomHex ? 'scale-110 ring-2 ring-current' : ''}`}
+          } ${isCustomHex ? `scale-110 ring-2 ring-offset-1 ${theme.swatchRing}` : ''}`}
           style={{
             background: isCustomHex
               ? value
-              : 'conic-gradient(from 0deg, #F26B5B, #F4B942, #52B788, #5C9EAD, #9B7EDE, #F26B5B)'
+              : 'conic-gradient(from 0deg, #FF5470, #FFB800, #22D38A, #38BDF8, #A78BFA, #FF5470)'
           }}
         >
           <span
-            className={`w-3.5 h-3.5 rounded-full border text-[10px] font-bold flex items-center justify-center bg-[#FAF6EE] text-[#1e1e1c] ${theme.badgeBorder}`}
+            className={`w-3.5 h-3.5 rounded-full border text-[10px] font-bold flex items-center justify-center bg-[#FFFFFF] text-[#111318] ${theme.badgeBorder}`}
             aria-hidden="true"
           >
             +
@@ -354,7 +358,7 @@ export function IconPicker({ selectedIcon, onSelectIcon, theme, defaultGroup = '
           )}
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1.5 pt-0.5">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
           {ICON_GROUPS.map((group) => {
             const active = activeGroup === group && !searchQuery;
             return (
@@ -520,12 +524,15 @@ export function BottomSheet({
         </div>
 
         <fieldset disabled={busy || closing} className="min-w-0 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className={`flex items-center justify-between gap-2 pb-2.5 border-b border-dashed ${theme.divider}`}>
             <div className="flex items-center gap-2.5 min-w-0">
               {headerIcon && (
                 <span
                   className={`w-9 h-9 rounded-2xl flex items-center justify-center text-base shrink-0 ${theme.iconBadge}`}
-                  style={{ backgroundColor: headerIconBg || '#D8CBB3' }}
+                  style={{
+                    backgroundColor: headerIconBg || theme.accentHex,
+                    color: getContrastInkColor(headerIconBg || theme.accentHex, theme.isDark)
+                  }}
                 >
                   {headerIcon}
                 </span>
@@ -580,7 +587,7 @@ export function SplitSharePicker({
 
   return (
     <div className="w-full space-y-1.5">
-      <div className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 ${compact ? 'justify-start sm:justify-center' : ''}`}>
+      <div className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-1.5 ${compact ? 'justify-start sm:justify-center' : ''}`}>
         {[2, 3, 4].map((n) => {
           const active = splitState.mode === 'fraction' && !isCustomN && Number(splitState.divisor) === n;
           return (
@@ -717,7 +724,7 @@ export function SplitSharePicker({
               onChange({ ...splitState, enabled: true, mode: 'custom', isCustomN: false, customShare: e.target.value })
             }
             className={`w-24 text-right bg-transparent text-[16px] leading-none font-display font-bold tabular-nums focus:outline-none ${
-              preview.invalid || exceedsSettled ? 'text-[#F26B5B]' : theme.textPrimary
+              preview.invalid || exceedsSettled ? theme.expenseText : theme.textPrimary
             }`}
           />
         </div>
@@ -726,12 +733,12 @@ export function SplitSharePicker({
       {(!compact || exceedsSettled || (splitState.mode === 'custom' && preview.invalid && totalAmount > 0)) && (
         <div className="flex items-center justify-between px-1 text-[11px] font-semibold">
           {exceedsSettled ? (
-            <span className="text-[#F26B5B]">
+            <span className={theme.expenseText}>
               Owed amount can&apos;t be less than {currencySymbol}
               {settledFloor.toLocaleString('en-IN')} already settled.
             </span>
           ) : splitState.mode === 'custom' && preview.invalid && totalAmount > 0 ? (
-            <span className="text-[#F26B5B]">
+            <span className={theme.expenseText}>
               Enter a share smaller than {currencySymbol}
               {totalAmount.toLocaleString('en-IN')}.
             </span>
@@ -744,7 +751,7 @@ export function SplitSharePicker({
                   {preview.myShare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                 </strong>
               </span>
-              <span className="text-[#F4B942] font-display font-bold tabular-nums">
+              <span className={`${theme.transferText} font-display font-bold tabular-nums`}>
                 Owed: {currencySymbol}
                 {preview.owed.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
               </span>

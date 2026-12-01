@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ACCOUNT_COLORS, ACCOUNT_TYPES, CHART_COLORS } from '../constants';
+import { ACCOUNT_COLORS, ACCOUNT_TYPES, CHART_COLORS, getContrastInkColor } from '../constants';
 import {
   computeSplitShareFromPreset,
   findMatchingCategoryObj,
@@ -52,11 +52,19 @@ export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, on
       )}
 
       <div className="relative z-10 flex flex-col items-center text-center space-y-3">
-        <div className="p-3 rounded-[34px] bg-[#282825] border-2 border-[#111110] shadow-[0_6px_0_#111110] mb-1">
+        <div
+          className={`p-3.5 rounded-[34px] border-2 mb-1 ${theme.outline} ${
+            theme.isDark
+              ? 'bg-[#171920] shadow-[inset_0_1px_0_rgba(247,248,250,0.08),0_6px_0_#07080B]'
+              : 'bg-[#FFFFFF] shadow-[inset_0_1.5px_0_#ffffff,0_6px_0_#111318]'
+          }`}
+        >
           <BrandLogo className="w-24 h-24" />
         </div>
         <span
-          className={`px-3 py-1 rounded-full text-[11px] font-display font-bold uppercase tracking-wider bg-[#D8CBB3] text-[#1e1e1c] border-2 shadow-[0_2px_0_#111110] ${theme.outline}`}
+          className={`px-3 py-1 rounded-full text-[11px] font-display font-bold uppercase tracking-wider border-2 ${theme.accentBadge} ${theme.outline} ${
+            theme.isDark ? 'shadow-[0_2px_0_#07080B]' : 'shadow-[0_2px_0_#111318]'
+          }`}
         >
           Personal Finance Tracker
         </span>
@@ -76,7 +84,7 @@ export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, on
               {savedAccounts.map((profile) => (
                 <div
                   key={profile.email}
-                  className={`w-full p-3 rounded-3xl flex items-center justify-between cursor-pointer tactile-press ${theme.cardElevated}`}
+                  className={`w-full p-3 rounded-3xl flex items-center justify-between gap-2 cursor-pointer tactile-press ${theme.cardElevated}`}
                 >
                   <button
                     type="button"
@@ -92,7 +100,7 @@ export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, on
                       />
                     ) : (
                       <div
-                        className={`w-10 h-10 rounded-full bg-[#D8CBB3] text-[#1e1e1c] border-2 font-display font-bold text-sm flex items-center justify-center shrink-0 ${theme.badgeBorder}`}
+                        className={`w-10 h-10 rounded-full border-2 font-display font-bold text-sm flex items-center justify-center shrink-0 ${theme.accentBadge} ${theme.badgeBorder}`}
                       >
                         {String(profile.name || profile.email || 'U').charAt(0).toUpperCase()}
                       </div>
@@ -106,7 +114,7 @@ export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, on
                     type="button"
                     aria-label={`Remove ${profile.email} from saved accounts`}
                     onClick={(e) => onRemoveSavedAccount(profile.email, e)}
-                    className={`w-8 h-8 flex items-center justify-center text-xs rounded-full font-bold ${theme.textMuted} hover:text-[#F26B5B]`}
+                    className={`w-8 h-8 flex items-center justify-center text-xs rounded-full font-bold transition-colors ${theme.textMuted} ${theme.expenseHoverText}`}
                     title="Remove saved account"
                   >
                     ✕
@@ -212,7 +220,7 @@ export function AccountModal({ theme, account, pendingDeleteId, busy, onSave, on
         <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
           Account Type
         </label>
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1.5 pt-0.5">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
           {typeOptions.map((option) => (
             <SelectionChip
               key={option}
@@ -296,7 +304,7 @@ export function CategoryModal({
       theme={theme}
       title={isEditing ? 'Edit Category' : 'New Category'}
       headerIcon={icon || '🍔'}
-      headerIconBg={color || '#D8CBB3'}
+      headerIconBg={color || theme.accentHex}
       onClose={onClose}
       busy={busy}
       onSubmit={handleSubmit}
@@ -444,11 +452,11 @@ export function TransactionModal({
       : selectedCategory?.icon || (transaction.type === 'income' ? '💰' : '💸');
   const headerIconBg =
     transaction.type === 'transfer'
-      ? '#F4B942'
+      ? theme.transferHex
       : isSettlement
-      ? '#5C9EAD'
+      ? theme.infoHex
       : transaction.type === 'income'
-      ? '#52B788'
+      ? theme.incomeHex
       : getCategoryAccentColor(selectedCategory, Math.max(0, selectedCategoryIdx));
   const modalTitle = isSettlement ? 'Edit Payback' : `Edit ${transaction.type}`;
   const parsedAmount = roundMoney(parseFloat(amountInput) || 0);
@@ -544,13 +552,13 @@ export function TransactionModal({
             <button
               type="button"
               onClick={swapTransferAccounts}
-              className="text-[11px] font-display font-bold text-[#F4B942] tactile-press"
+              className={`text-[11px] font-display font-bold tactile-press ${theme.transferText}`}
             >
               ⇄ Swap
             </button>
           )}
         </div>
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1.5 pt-0.5">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
           {wallets.map((w, index) => (
             <SelectionChip
               key={w.id}
@@ -596,7 +604,7 @@ export function TransactionModal({
           <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
             To Account
           </label>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1.5 pt-0.5">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
             {wallets
               .filter((w) => w.id !== walletId)
               .map((w) => (
@@ -620,7 +628,7 @@ export function TransactionModal({
           <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
             Category
           </label>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1.5 pt-0.5">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
             <SelectionChip
               theme={theme}
               active={!selectedCategory}
@@ -665,7 +673,7 @@ export function TransactionModal({
                 setSplitState((prev) => ({ ...prev, enabled: !prev.enabled }));
               }}
               className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tactile-press ${
-                splitState.enabled ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}` : theme.pillIdle
+                splitState.enabled ? `${theme.transferBadge} border ${theme.badgeBorder}` : theme.pillIdle
               } ${existingSettledAmount > 0 && splitState.enabled ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               🤝 {splitState.enabled ? 'Split On' : 'Split'}
@@ -691,7 +699,7 @@ export function TransactionModal({
                   {existingSplitInfo.settledAmount.toLocaleString('en-IN')} / {currencySymbol}
                   {existingSplitInfo.originalOwed.toLocaleString('en-IN')}
                 </span>
-                <span className={existingSplitInfo.pendingOwed > 0 ? 'text-[#F4B942]' : 'text-[#52B788]'}>
+                <span className={existingSplitInfo.pendingOwed > 0 ? theme.transferText : theme.incomeText}>
                   {existingSplitInfo.pendingOwed > 0
                     ? `${currencySymbol}${existingSplitInfo.pendingOwed.toLocaleString('en-IN')} pending`
                     : '✓ Settled'}
@@ -701,7 +709,7 @@ export function TransactionModal({
               <ProgressBar
                 theme={theme}
                 heightClass="h-2"
-                fillColor={existingSplitInfo.pendingOwed > 0 ? '#F4B942' : '#52B788'}
+                fillColor={existingSplitInfo.pendingOwed > 0 ? theme.transferHex : theme.incomeHex}
                 percentage={
                   existingSplitInfo.originalOwed > 0
                     ? Math.round((existingSplitInfo.settledAmount / existingSplitInfo.originalOwed) * 100)
@@ -723,7 +731,7 @@ export function TransactionModal({
                         <span className={`truncate ${theme.textSecondary}`}>
                           {formatDayGroupLabel(item.created_at)} · {acct?.icon} {acct?.name || 'Account'}
                         </span>
-                        <span className="font-display font-bold tabular-nums text-[#52B788] shrink-0">
+                        <span className={`font-display font-bold tabular-nums shrink-0 ${theme.incomeText}`}>
                           +{currencySymbol}
                           {Number(item.amount || 0).toLocaleString('en-IN')} ›
                         </span>
@@ -768,7 +776,7 @@ export function TransactionModal({
                       </button>
                     </div>
 
-                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1.5 pt-0.5">
                       {wallets.map((w, index) => (
                         <SelectionChip
                           key={w.id}

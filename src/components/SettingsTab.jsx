@@ -101,7 +101,7 @@ export function SettingsTab({
                 </p>
               </div>
               <span
-                className={`text-[10.5px] px-2.5 py-0.5 rounded-full bg-[#D8CBB3] text-[#1e1e1c] border font-display font-bold shrink-0 ${theme.badgeBorder}`}
+                className={`text-[10.5px] px-2.5 py-0.5 rounded-full border font-display font-bold shrink-0 ${theme.accentBadge} ${theme.badgeBorder}`}
               >
                 iOS
               </span>
@@ -227,7 +227,7 @@ export function SettingsTab({
                       </span>
                       <div className="min-w-0">
                         <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>{category.name}</p>
-                        <p className={`text-[11px] font-semibold capitalize ${usagePct > 100 ? 'text-[#F26B5B]' : theme.textMuted}`}>
+                        <p className={`text-[11px] font-semibold capitalize ${usagePct > 100 ? theme.expenseText : theme.textMuted}`}>
                           {category.type} {budget > 0 ? `· ${usagePct}% of limit` : ''}
                         </p>
                       </div>
@@ -252,7 +252,7 @@ export function SettingsTab({
                         aria-label={`Delete ${category.name} category`}
                         onClick={() => onDeleteCategory(category.id)}
                         className={`min-w-[28px] h-7 px-2 rounded-full text-[10.5px] font-display font-bold flex items-center justify-center tactile-press ${
-                          pendingDeleteId === category.id ? theme.dangerBtn : `${theme.textMuted} hover:text-[#F26B5B]`
+                          pendingDeleteId === category.id ? theme.dangerBtn : `${theme.textMuted} ${theme.expenseHoverText}`
                         }`}
                       >
                         {pendingDeleteId === category.id ? 'Confirm' : '✕'}

@@ -2,20 +2,21 @@ import { WALLET_COLORS, CHART_COLORS } from './constants.js';
 
 const MS_PER_DAY = 86400000;
 const LEGACY_CATEGORY_HEXES = new Set([
-  '#f43f5e', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#06b6d4', '#ec4899'
+  '#f43f5e', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#06b6d4', '#ec4899',
+  '#f26b5b', '#52b788', '#f4b942', '#5c9ead', '#9b7ede', '#e07a5f', '#e56b6f', '#d8cbb3'
 ]);
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_LABELS = { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
 
 const CATEGORY_COLOR_RULES = [
-  [/food|drink|dining/, '#F26B5B'],
-  [/grocer/, '#52B788'],
-  [/transport|fuel|cab/, '#F4B942'],
-  [/shop/, '#9B7EDE'],
-  [/entertain|movie/, '#E56B6F'],
-  [/bill|recharge/, '#5C9EAD'],
-  [/health|fitness/, '#E07A5F'],
-  [/income|allowance|salary/, '#52B788']
+  [/food|drink|dining/, '#FF5470'],
+  [/grocer/, '#22D38A'],
+  [/transport|fuel|cab/, '#FFB800'],
+  [/shop/, '#A78BFA'],
+  [/entertain|movie/, '#F472B6'],
+  [/bill|recharge/, '#38BDF8'],
+  [/health|fitness/, '#FF7A2F'],
+  [/income|allowance|salary/, '#22D38A']
 ];
 
 const SLIDING_WINDOWS = {
@@ -221,7 +222,7 @@ export function findMatchingCategoryObj(categoryName, categories) {
 }
 
 export function getCategoryAccentColor(category, index = 0) {
-  if (category?.color && !LEGACY_CATEGORY_HEXES.has(category.color)) return category.color;
+  if (category?.color && !LEGACY_CATEGORY_HEXES.has(String(category.color).toLowerCase())) return category.color;
   const lowerName = String(category?.name || '').toLowerCase();
   const matchedRule = CATEGORY_COLOR_RULES.find(([pattern]) => pattern.test(lowerName));
   return matchedRule ? matchedRule[1] : CHART_COLORS[index % CHART_COLORS.length];
@@ -487,16 +488,16 @@ export function computeAnalytics({
   const weekdayCounts = Array(7).fill(0);
 
   const timeOfDayMap = {
-    morning: { id: 'morning', label: 'Morning', sub: '6am–12pm', icon: '🌅', amount: 0, count: 0, color: '#F4B942' },
-    afternoon: { id: 'afternoon', label: 'Afternoon', sub: '12pm–5pm', icon: '☀️', amount: 0, count: 0, color: '#E07A5F' },
-    evening: { id: 'evening', label: 'Evening', sub: '5pm–10pm', icon: '🌆', amount: 0, count: 0, color: '#F26B5B' },
-    night: { id: 'night', label: 'Late Night', sub: '10pm–6am', icon: '🌙', amount: 0, count: 0, color: '#9B7EDE' }
+    morning: { id: 'morning', label: 'Morning', sub: '6am–12pm', icon: '🌅', amount: 0, count: 0, color: '#FFB800' },
+    afternoon: { id: 'afternoon', label: 'Afternoon', sub: '12pm–5pm', icon: '☀️', amount: 0, count: 0, color: '#FF7A2F' },
+    evening: { id: 'evening', label: 'Evening', sub: '5pm–10pm', icon: '🌆', amount: 0, count: 0, color: '#FF5470' },
+    night: { id: 'night', label: 'Late Night', sub: '10pm–6am', icon: '🌙', amount: 0, count: 0, color: '#A78BFA' }
   };
 
   const ticketBuckets = {
-    micro: { label: 'Micro (< ₹100)', count: 0, amount: 0, color: '#52B788' },
-    medium: { label: 'Mid (₹100–₹500)', count: 0, amount: 0, color: '#F4B942' },
-    large: { label: 'Big (> ₹500)', count: 0, amount: 0, color: '#F26B5B' }
+    micro: { label: 'Micro (< ₹100)', count: 0, amount: 0, color: '#22D38A' },
+    medium: { label: 'Mid (₹100–₹500)', count: 0, amount: 0, color: '#FFB800' },
+    large: { label: 'Big (> ₹500)', count: 0, amount: 0, color: '#FF5470' }
   };
 
   for (const tx of filteredTx) {

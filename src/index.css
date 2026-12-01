@@ -14,7 +14,7 @@
     min-height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #1e1e1c;
+    background-color: #0E0F13;
   }
 
   body,
@@ -33,6 +33,15 @@
     background-color: inherit;
     font-family: 'Plus Jakarta Sans', ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid #C8FF2E;
+    outline-offset: 2px;
+  }
+
+  html[data-theme='light'] :focus-visible {
+    outline-color: #111318;
   }
 }
 
@@ -66,37 +75,37 @@
 /* Auth View Halo (positioned clear of the top safe-area to match iOS status bar shading) */
 .surface-halo-dark {
   background: radial-gradient(
-    ellipse 72% 50% at 50% 52%,
-    rgba(216, 203, 179, 0.11) 0%,
-    rgba(244, 185, 66, 0.04) 48%,
-    rgba(30, 30, 28, 0) 100%
+    ellipse 72% 52% at 50% 50%,
+    rgba(200, 255, 46, 0.12) 0%,
+    rgba(56, 189, 248, 0.05) 48%,
+    rgba(14, 15, 19, 0) 100%
   );
 }
 
 .surface-halo-light {
   background: radial-gradient(
-    ellipse 72% 50% at 50% 52%,
-    rgba(244, 185, 66, 0.18) 0%,
-    rgba(216, 203, 179, 0.12) 48%,
-    rgba(239, 231, 218, 0) 100%
+    ellipse 72% 52% at 50% 50%,
+    rgba(200, 255, 46, 0.24) 0%,
+    rgba(56, 189, 248, 0.09) 48%,
+    rgba(243, 245, 248, 0) 100%
   );
 }
 
 /* Directional Surface Highlights */
 .surface-sheen-dark {
-  background-image: linear-gradient(180deg, rgba(216, 203, 179, 0.05) 0%, rgba(216, 203, 179, 0) 48%);
+  background-image: linear-gradient(180deg, rgba(247, 248, 250, 0.05) 0%, rgba(247, 248, 250, 0) 48%);
 }
 
 .surface-sheen-light {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 55%);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 55%);
 }
 
 .account-sheen {
   background-image: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.16) 0%,
     rgba(255, 255, 255, 0.02) 45%,
-    rgba(0, 0, 0, 0.06) 100%
+    rgba(7, 8, 11, 0.08) 100%
   );
 }
 
@@ -106,59 +115,59 @@
 
 /* Floating Navigation Dock Surfaces */
 .nav-dock-dark {
-  background: #282825;
-  border: 2px solid #111110;
+  background: #1E212B;
+  border: 2px solid #07080B;
   box-shadow:
-    inset 0 1.5px 0 rgba(216, 203, 179, 0.16),
-    0 4px 0 #111110,
-    0 12px 28px rgba(0, 0, 0, 0.42);
+    inset 0 1.5px 0 rgba(247, 248, 250, 0.1),
+    0 4px 0 #07080B,
+    0 14px 32px rgba(0, 0, 0, 0.62);
 }
 
 .nav-dock-light {
-  background: #FAF6EE;
-  border: 2px solid #1e1e1c;
+  background: #FFFFFF;
+  border: 2px solid #111318;
   box-shadow:
     inset 0 1.5px 0 #ffffff,
-    0 4px 0 #1e1e1c,
-    0 10px 24px rgba(30, 30, 28, 0.14);
+    0 4px 0 #111318,
+    0 12px 28px rgba(17, 19, 24, 0.18);
 }
 
 .dock-scrim-dark {
   background: linear-gradient(
     to bottom,
-    rgba(30, 30, 28, 0) 0%,
-    rgba(30, 30, 28, 0.55) 28%,
-    rgba(30, 30, 28, 0.92) 62%,
-    #1e1e1c 85%,
-    #1e1e1c 100%
+    rgba(14, 15, 19, 0) 0%,
+    rgba(14, 15, 19, 0.68) 24%,
+    rgba(14, 15, 19, 0.95) 56%,
+    #0E0F13 80%,
+    #0E0F13 100%
   );
 }
 
 .dock-scrim-light {
   background: linear-gradient(
     to bottom,
-    rgba(239, 231, 218, 0) 0%,
-    rgba(239, 231, 218, 0.55) 28%,
-    rgba(239, 231, 218, 0.92) 62%,
-    #EFE7DA 85%,
-    #EFE7DA 100%
+    rgba(243, 245, 248, 0) 0%,
+    rgba(243, 245, 248, 0.68) 24%,
+    rgba(243, 245, 248, 0.95) 56%,
+    #F3F5F8 80%,
+    #F3F5F8 100%
   );
 }
 
 .nav-lens-dark {
-  background: #D8CBB3;
-  border: 2px solid #111110;
+  background: #C8FF2E;
+  border: 2px solid #07080B;
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.48),
-    0 3px 0 #111110;
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    0 3px 0 #07080B;
 }
 
 .nav-lens-light {
-  background: #1e1e1c;
-  border: 2px solid #1e1e1c;
+  background: #111318;
+  border: 2px solid #111318;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
-    0 3px 0 #877D6E;
+    inset 0 1.5px 0 rgba(200, 255, 46, 0.2),
+    0 3px 0 rgba(17, 19, 24, 0.3);
 }
 
 /* Tactile Control Depress Transition */
@@ -218,4 +227,21 @@
 
 .animate-tab {
   animation: viewFadeUp 240ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tab-right,
+  .animate-tab-left,
+  .animate-tab {
+    animation: none !important;
+  }
+
+  .tactile-press,
+  .spring-ease {
+    transition-duration: 0.01ms !important;
+  }
+
+  .tactile-press:active {
+    transform: none;
+  }
 }

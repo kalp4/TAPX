@@ -1,5 +1,5 @@
 import React from 'react';
-import { ACCOUNT_COLORS } from '../constants';
+import { ACCOUNT_COLORS, getContrastInkColor } from '../constants';
 import { formatTimeOnly, getCategoryAccentColor, isSettlementTx } from '../analytics';
 import { playQuickChip } from '../sounds';
 import { EmptyState, SegmentedControl } from './Controls';
@@ -51,17 +51,18 @@ export function AccountsTab({
                 playQuickChip();
                 setActivityAccountFilter('all');
               }}
-              className="text-[11px] text-[#F4B942] font-display font-bold tactile-press"
+              className={`text-[11px] font-display font-bold tactile-press ${theme.transferText}`}
             >
               Show All
             </button>
           )}
         </div>
 
-        <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-2">
+        <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2.5">
           {accounts.map((account, index) => {
             const isFiltered = activityAccountFilter === account.id;
             const accent = account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
+            const filteredInk = getContrastInkColor(accent, isDark);
             const toggleFilter = () => {
               playQuickChip();
               setActivityAccountFilter((prev) => (prev === account.id ? 'all' : account.id));
@@ -81,26 +82,31 @@ export function AccountsTab({
                   }
                 }}
                 style={{
-                  backgroundColor: isFiltered ? accent : isDark ? '#282825' : '#FAF6EE'
+                  backgroundColor: isFiltered ? accent : theme.surfaceHex
                 }}
-                className={`min-w-[172px] p-3.5 pt-4 rounded-[22px] flex flex-col justify-between cursor-pointer transition-all shrink-0 relative overflow-hidden tactile-press ${
+                className={`min-w-[176px] p-3.5 pt-4 rounded-[22px] flex flex-col justify-between cursor-pointer transition-all shrink-0 relative overflow-hidden tactile-press ${
                   isFiltered ? theme.accountCardHero : `${theme.card} account-sheen`
                 }`}
               >
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 top-0 h-1.5"
-                  style={{ backgroundColor: isFiltered ? '#1e1e1c' : accent }}
+                  style={{ backgroundColor: isFiltered ? theme.inkHex : accent }}
                 />
-                <div className="flex items-center justify-between gap-2 relative z-10">
+                <div className="flex items-center justify-between gap-2.5 relative z-10">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`w-8 h-8 rounded-2xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
-                      style={{ backgroundColor: isFiltered ? '#FAF6EE' : accent }}
+                      style={{
+                        backgroundColor: isFiltered ? (isDark ? '#F7F8FA' : '#FFFFFF') : accent
+                      }}
                     >
                       {account.icon}
                     </span>
-                    <span className={`font-display font-bold text-xs truncate ${isFiltered ? 'text-[#1e1e1c]' : theme.textPrimary}`}>
+                    <span
+                      style={isFiltered ? { color: filteredInk } : undefined}
+                      className={`font-display font-bold text-xs truncate ${isFiltered ? '' : theme.textPrimary}`}
+                    >
                       {account.name}
                     </span>
                   </div>
@@ -112,8 +118,14 @@ export function AccountsTab({
                       event.stopPropagation();
                       onOpenEditAccount(account);
                     }}
-                    className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 ${theme.badgeBorder} ${
-                      isFiltered ? 'bg-[#1e1e1c] text-[#D8CBB3]' : 'bg-[#D8CBB3] text-[#1e1e1c]'
+                    className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-colors ${theme.badgeBorder} ${
+                      isFiltered
+                        ? isDark
+                          ? 'bg-[#0E0F13] text-[#C8FF2E]'
+                          : 'bg-[#111318] text-[#C8FF2E]'
+                        : isDark
+                        ? 'bg-[#20242F] text-[#A8B0C2] hover:text-[#C8FF2E]'
+                        : 'bg-[#E8ECF2] text-[#4B5263] hover:text-[#111318]'
                     }`}
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
@@ -126,21 +138,33 @@ export function AccountsTab({
                   </button>
                 </div>
 
-                <div className="mt-3.5 relative z-10 flex items-baseline justify-between gap-2">
-                  <div>
-                    <p className={`font-display font-bold text-[15px] tabular-nums ${isFiltered ? 'text-[#1e1e1c]' : theme.textPrimary}`}>
+                <div className="mt-3.5 relative z-10 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <p
+                      style={isFiltered ? { color: filteredInk } : undefined}
+                      className={`font-display font-bold text-[15px] leading-tight tabular-nums truncate ${
+                        isFiltered ? '' : theme.textPrimary
+                      }`}
+                    >
                       {privacyMode
                         ? `${currencySymbol}••••`
                         : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN', {
                             minimumFractionDigits: 2
                           })}`}
                     </p>
-                    <p className={`text-[10.5px] font-semibold ${isFiltered ? 'text-[#1e1e1c]/75' : theme.textMuted}`}>
+                    <p
+                      style={isFiltered ? { color: filteredInk, opacity: 0.78 } : undefined}
+                      className={`text-[10.5px] font-semibold truncate mt-0.5 ${isFiltered ? '' : theme.textMuted}`}
+                    >
                       {account.type}
                     </p>
                   </div>
                   {isFiltered && (
-                    <span className="text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold bg-[#1e1e1c] text-[#D8CBB3]">
+                    <span
+                      className={`text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold shrink-0 ${
+                        isDark ? 'bg-[#0E0F13] text-[#C8FF2E]' : 'bg-[#111318] text-[#C8FF2E]'
+                      }`}
+                    >
                       Active
                     </span>
                   )}
@@ -225,7 +249,7 @@ export function AccountsTab({
           <span
             className={`px-2 py-0.5 rounded-full text-[10.5px] shrink-0 ${
               activitySplitOnly
-                ? `bg-[#F4B942] text-[#1e1e1c] border ${theme.badgeBorder}`
+                ? `${theme.transferBadge} border ${theme.badgeBorder}`
                 : theme.textSecondary
             }`}
           >
@@ -266,7 +290,7 @@ export function AccountsTab({
                   className={`py-1.5 px-3 rounded-full flex items-center justify-between text-[11px] font-display font-bold ${theme.cardSubtle}`}
                 >
                   <span className={theme.textSecondary}>{group.label}</span>
-                  <span className={`tabular-nums ${group.netSpend > 0 ? 'text-[#52B788]' : theme.textMuted}`}>
+                  <span className={`tabular-nums ${group.netSpend > 0 ? theme.incomeText : theme.textMuted}`}>
                     {privacyMode
                       ? `${currencySymbol}•••`
                       : `${group.netSpend > 0 ? '+' : group.netSpend < 0 ? '-' : ''}${currencySymbol}${Math.abs(
@@ -284,11 +308,11 @@ export function AccountsTab({
                 const splitInfo = splitSummary?.splitInfoById?.get(tx.id) || null;
                 const badgeColor =
                   tx.type === 'transfer'
-                    ? '#F4B942'
+                    ? theme.transferHex
                     : isSettlement
-                    ? '#5C9EAD'
+                    ? theme.infoHex
                     : tx.type === 'income'
-                    ? '#52B788'
+                    ? theme.incomeHex
                     : getCategoryAccentColor(category, index);
 
                 return (
@@ -296,9 +320,9 @@ export function AccountsTab({
                     key={tx.id}
                     type="button"
                     onClick={() => onOpenEditTransaction(tx)}
-                    className={`w-full p-3 rounded-2xl flex items-center justify-between text-left cursor-pointer tactile-press ${theme.listRow}`}
+                    className={`w-full p-3 rounded-2xl flex items-center justify-between gap-2 text-left cursor-pointer tactile-press ${theme.listRow}`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
                       <div
                         className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base shrink-0 ${theme.iconBadge}`}
                         style={{ backgroundColor: badgeColor }}
@@ -309,7 +333,7 @@ export function AccountsTab({
                           ? '🤝'
                           : category?.icon || (tx.type === 'income' ? '💰' : '💸')}
                       </div>
-                      <div className="min-w-0">
+                      <div className="flex-1 min-w-0 space-y-0.5">
                         <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>
                           {tx.type === 'transfer'
                             ? `${sourceAccount?.name || 'Account'} → ${destinationAccount?.name || 'Account'}`
@@ -317,39 +341,41 @@ export function AccountsTab({
                               (isSettlement ? 'Split Payback' : category?.name) ||
                               (tx.type === 'income' ? 'Income' : 'Expense')}
                         </p>
-                        <div className={`flex items-center gap-1.5 text-[11px] font-medium ${theme.textMuted}`}>
-                          <span className="truncate">
+                        <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-medium ${theme.textMuted}`}>
+                          <span className="truncate max-w-full">
                             {sourceAccount?.name || 'Account'}
                             {cleanNote && category?.name && !isSettlement ? ` · ${category.name}` : ''}
                             {tx.created_at ? ` · ${formatTimeOnly(tx.created_at)}` : ''}
                           </span>
                           {tx.pendingSync && (
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full bg-[#F4B942] text-[#1e1e1c] border font-display font-bold shrink-0 ${theme.badgeBorder}`}
+                              className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 ${theme.transferBadge} ${theme.badgeBorder}`}
                             >
                               Queued
                             </span>
                           )}
                           {tx.source === 'shortcut' && (
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full bg-[#D8CBB3] text-[#1e1e1c] border font-display font-bold shrink-0 ${theme.badgeBorder}`}
+                              className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 ${theme.accentBadge} ${theme.badgeBorder}`}
                             >
                               ⚡ Back Tap
                             </span>
                           )}
                           {isSettlement && (
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full bg-[#52B788]/20 text-[#52B788] border font-display font-bold shrink-0 ${theme.badgeBorder}`}
+                              className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 ${theme.infoSoft} ${
+                                isDark ? 'border-[#38BDF8]/35' : 'border-[#0EA5E9]/35'
+                              }`}
                             >
                               🤝 Payback
                             </span>
                           )}
                           {splitInfo && (
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full border font-display font-bold shrink-0 tabular-nums ${theme.badgeBorder} ${
+                              className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 tabular-nums ${
                                 splitInfo.pendingOwed > 0
-                                  ? 'bg-[#F4B942] text-[#1e1e1c]'
-                                  : 'bg-[#52B788]/20 text-[#52B788]'
+                                  ? `${theme.transferBadge} ${theme.badgeBorder}`
+                                  : `${theme.incomeSoft} ${isDark ? 'border-[#22D38A]/35' : 'border-[#10B981]/35'}`
                               }`}
                             >
                               {splitInfo.pendingOwed > 0
@@ -365,15 +391,15 @@ export function AccountsTab({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 pl-2">
+                    <div className="flex items-center gap-1.5 shrink-0 pl-1.5">
                       <div className="text-right">
                         <span
                           className={`block text-xs font-display font-bold tabular-nums ${
                             tx.type === 'income'
-                              ? 'text-[#52B788]'
+                              ? theme.incomeText
                               : tx.type === 'transfer'
-                              ? 'text-[#F4B942]'
-                              : theme.textAccent
+                              ? theme.transferText
+                              : theme.textPrimary
                           }`}
                         >
                           {privacyMode

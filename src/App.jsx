@@ -140,15 +140,15 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="h-full w-full bg-[#1e1e1c] text-[#D8CBB3] flex flex-col items-center justify-center p-6 max-w-md mx-auto text-center space-y-4 overflow-hidden">
-          <p className="text-base font-display font-bold text-[#F5EFE6]">Application Error</p>
-          <p className="text-xs text-[#F26B5B] bg-[#282825] border border-[#3A3934] p-3 rounded-2xl font-mono break-all shadow-[0_3px_0_#111110]">
+        <div className="h-full w-full bg-[#0E0F13] text-[#A8B0C2] flex flex-col items-center justify-center p-6 max-w-md mx-auto text-center space-y-4 overflow-hidden">
+          <p className="text-base font-display font-bold text-[#F7F8FA]">Application Error</p>
+          <p className="text-xs text-[#FF5470] bg-[#171920] border border-[#262A36] p-3 rounded-2xl font-mono break-all shadow-[0_3px_0_#07080B]">
             {this.state.errorMessage}
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-5 py-2.5 rounded-full bg-[#D8CBB3] text-[#1e1e1c] border-2 border-[#111110] shadow-[0_4px_0_#111110] text-xs font-bold tactile-press"
+            className="px-5 py-2.5 rounded-full bg-[#C8FF2E] text-[#0E0F13] border-2 border-[#07080B] shadow-[0_4px_0_#07080B] text-xs font-bold tactile-press"
           >
             Reload Application
           </button>
@@ -249,9 +249,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   useEffect(() => {
     try { localStorage.setItem(THEME_KEY, themePref); } catch {}
-    const bgHex = isDark ? '#1e1e1c' : '#EFE7DA';
+    const bgHex = isDark ? '#0E0F13' : '#F3F5F8';
     document.documentElement.style.backgroundColor = bgHex;
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
     document.body.style.backgroundColor = bgHex;
     const rootNode = document.getElementById('root');
     if (rootNode) rootNode.style.backgroundColor = bgHex;
@@ -1477,7 +1478,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         <BrandLogo className="w-20 h-20 animate-bounce" />
         <div
           className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${
-            isDark ? 'border-[#D8CBB3]' : 'border-[#1e1e1c]'
+            isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'
           }`}
         />
       </div>
@@ -1517,7 +1518,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             <button
               type="button"
               onClick={toast.onUndo}
-              className={`px-2.5 py-0.5 rounded-full bg-[#F4B942] text-[#1e1e1c] border font-bold text-[11px] tactile-press ${theme.badgeBorder}`}
+              className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] tactile-press ${theme.toastUndoBtn}`}
             >
               Undo
             </button>
@@ -1541,17 +1542,17 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
               Total Balance
             </span>
             {!isOnline ? (
-              <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#F4B942] text-[#1e1e1c] border flex items-center gap-1 ${theme.badgeBorder}`}>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#1e1e1c]" />
+              <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border flex items-center gap-1 ${theme.transferBadge} ${theme.badgeBorder}`}>
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 Offline{offlineQueue.length > 0 ? ` · ${offlineQueue.length}` : ''}
               </span>
             ) : offlineQueue.length > 0 ? (
               <button
                 type="button"
                 onClick={() => fetchWorkspaceData(userId, { force: true })}
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5C9EAD] text-[#1e1e1c] border flex items-center gap-1 ${theme.badgeBorder}`}
+                className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border flex items-center gap-1 ${theme.infoBadge} ${theme.badgeBorder}`}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#1e1e1c] animate-ping" />
+                <span className="w-1.5 h-1.5 rounded-full bg-current animate-ping" />
                 {isSyncing ? 'Syncing' : 'Pending'} {offlineQueue.length}
               </button>
             ) : (
@@ -1560,7 +1561,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 aria-label={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
                 title={isSyncing ? 'Syncing with cloud' : 'Connected and synced'}
                 className={`w-2.5 h-2.5 rounded-full border transition-colors duration-300 ${theme.badgeBorder} ${
-                  isSyncing ? 'bg-[#F4B942] animate-pulse' : 'bg-[#52B788]'
+                  isSyncing ? `${theme.transferBar} animate-pulse` : theme.incomeBar
                 }`}
               />
             )}
@@ -1833,7 +1834,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 ${theme.dockScrim}`}
-        style={{ height: 'calc(80px + max(10px, env(safe-area-inset-bottom)))' }}
+        style={{ height: 'calc(88px + max(10px, env(safe-area-inset-bottom)))' }}
       />
 
       {/* Prevent clicks/taps on scrolled items obscured behind or beneath the navigation dock */}
@@ -1904,8 +1905,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                     }, 0)`
                   }}
                 >
-                  <NavIcon id={tab.id} active={active} />
-                  <span className={`text-[10.5px] font-display leading-none tracking-tight ${active ? 'font-bold' : 'font-medium'}`}>
+                  <NavIcon id={tab.id} active={active} isDark={isDark} />
+                  <span className={`text-[10.5px] font-display leading-none tracking-tight ${active ? 'font-extrabold' : 'font-medium'}`}>
                     {tab.label}
                   </span>
                 </div>
