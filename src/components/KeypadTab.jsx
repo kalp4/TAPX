@@ -174,20 +174,12 @@ export function KeypadTab({
     : theme.heroCard;
 
   const heroAmbientGradient = willOverdraw
-    ? theme.isDark
-      ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(255, 84, 112, 0.18) 0%, rgba(255, 84, 112, 0) 70%)'
-      : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(244, 63, 94, 0.11) 0%, rgba(244, 63, 94, 0) 70%)'
+    ? `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.expenseRgb}, ${theme.isDark ? 0.18 : 0.12}) 0%, rgba(${theme.expenseRgb}, 0) 70%)`
     : entryType === 'income'
-    ? theme.isDark
-      ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(34, 211, 138, 0.16) 0%, rgba(34, 211, 138, 0) 70%)'
-      : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(16, 185, 129, 0.11) 0%, rgba(16, 185, 129, 0) 70%)'
+    ? `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.incomeRgb}, ${theme.isDark ? 0.16 : 0.12}) 0%, rgba(${theme.incomeRgb}, 0) 70%)`
     : entryType === 'transfer'
-    ? theme.isDark
-      ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(255, 184, 0, 0.16) 0%, rgba(255, 184, 0, 0) 70%)'
-      : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(245, 158, 11, 0.11) 0%, rgba(245, 158, 11, 0) 70%)'
-    : theme.isDark
-    ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(200, 255, 46, 0.09) 0%, rgba(200, 255, 46, 0) 70%)'
-    : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(200, 255, 46, 0.16) 0%, rgba(200, 255, 46, 0) 70%)';
+    ? `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.transferRgb}, ${theme.isDark ? 0.16 : 0.12}) 0%, rgba(${theme.transferRgb}, 0) 70%)`
+    : `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${theme.accentRgb}, ${theme.isDark ? 0.09 : 0.16}) 0%, rgba(${theme.accentRgb}, 0) 70%)`;
 
   const renderRecentEntriesCard = (visibilityClass, maxItems = 6) =>
     recentTransactions.length > 0 ? (

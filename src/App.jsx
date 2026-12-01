@@ -11,6 +11,7 @@ import {
   writeTransactionChange
 } from './ledger';
 import {
+  CUSTOM_THEMES_KEY,
   DEFAULT_ACCOUNTS_TEMPLATE,
   DEFAULT_CATEGORIES_TEMPLATE,
   NAV_TABS,
@@ -20,9 +21,17 @@ import {
   SEEDED_KEY_PREFIX,
   SHARED_ICLOUD_SHORTCUT_URL,
   SOUND_KEY,
-  THEME_KEY,
-  getThemeTokens
+  THEME_KEY
 } from './constants';
+import {
+  applyThemeToDocument,
+  getThemeTokens,
+  loadCustomThemes,
+  resolveThemeDefinition,
+  sanitizeCustomTheme,
+  saveCustomThemes,
+  synthesizeFullPalette
+} from './themes';
 import {
   cleanCategoryString,
   computeAnalytics,
@@ -68,6 +77,7 @@ import { KeypadTab } from './components/KeypadTab';
 const AccountsTab = lazy(() => import('./components/AccountsTab').then((m) => ({ default: m.AccountsTab })));
 const InsightsTab = lazy(() => import('./components/InsightsTab').then((m) => ({ default: m.InsightsTab })));
 const SettingsTab = lazy(() => import('./components/SettingsTab').then((m) => ({ default: m.SettingsTab })));
+const ThemesTab = lazy(() => import('./components/ThemesTab').then((m) => ({ default: m.ThemesTab })));
 const AccountModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.AccountModal })));
 const CategoryModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.CategoryModal })));
 const TransactionModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.TransactionModal })));
@@ -243,6 +253,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [themePref, setThemePref] = useState(() => {
     try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; }
   });
+  const [customThemes, setCustomThemes] = useState(() => loadCustomThemes());
+  const [previewPalette, setPreviewPalette] = useState(null);
   const [privacyMode, setPrivacyMode] = useState(() => {
     try { return localStorage.getItem(PRIVACY_KEY) !== 'off'; } catch { return true; }
   });
@@ -265,32 +277,27 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     return () => mediaQuery.removeEventListener('change', onChange);
   }, []);
 
-  const isDark = themePref === 'system' ? systemPrefersDark : themePref === 'dark';
-  const theme = useMemo(() => getThemeTokens(isDark), [isDark]);
+  const activeThemeDef = useMemo(() => {
+    if (previewPalette) {
+      return {
+        id: 'custom-preview',
+        pref: 'preview',
+        name: 'Custom Preview',
+        shortName: 'Preview',
+        isCustom: true,
+        palette: synthesizeFullPalette(previewPalette)
+      };
+    }
+    return resolveThemeDefinition(themePref, systemPrefersDark, customThemes);
+  }, [previewPalette, themePref, systemPrefersDark, customThemes]);
+
+  const isDark = activeThemeDef.palette.isDark;
+  const theme = useMemo(() => getThemeTokens(activeThemeDef), [activeThemeDef]);
 
   useEffect(() => {
     try { localStorage.setItem(THEME_KEY, themePref); } catch {}
-    const bgHex = isDark ? '#0E0F13' : '#F3F5F8';
-    document.documentElement.style.backgroundColor = bgHex;
-    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
-    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-    document.body.style.backgroundColor = bgHex;
-    const rootNode = document.getElementById('root');
-    if (rootNode) rootNode.style.backgroundColor = bgHex;
-
-    // Replace <meta name="theme-color"> and sync Apple status bar mode so Safari/PWA update cleanly.
-    document.querySelectorAll('meta[name="theme-color"]').forEach((node) => node.remove());
-    const meta = document.createElement('meta');
-    meta.id = 'theme-color-meta';
-    meta.name = 'theme-color';
-    meta.content = bgHex;
-    document.head.appendChild(meta);
-
-    const statusBarMeta = document.getElementById('apple-status-bar-meta');
-    if (statusBarMeta) {
-      statusBarMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
-    }
-  }, [themePref, isDark]);
+    applyThemeToDocument(activeThemeDef);
+  }, [themePref, activeThemeDef]);
 
   // Navigation Dock & Scrubbing State
   const [activeTab, setActiveTab] = useState('pad');
@@ -378,6 +385,14 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   useEffect(() => {
     mountedRef.current = true;
     const handleStorageSync = (event) => {
+      if (event.key === THEME_KEY) {
+        setThemePref(event.newValue || 'dark');
+        return;
+      }
+      if (event.key === CUSTOM_THEMES_KEY) {
+        setCustomThemes(loadCustomThemes());
+        return;
+      }
       if (event.key !== OFFLINE_QUEUE_KEY) return;
       try {
         queueRef.current = readOfflineQueue().filter((item) => item?.payload?.user_id === userId);
@@ -774,14 +789,60 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   const selectTab = (nextTabId) => {
     if (nextTabId === activeTab) return;
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) {
+      document.activeElement.blur();
+    }
+    setPreviewPalette(null);
     expandDockBriefly(260);
     playTabSwitch();
-    const prevIdx = NAV_TABS.findIndex((t) => t.id === activeTab);
-    const nextIdx = NAV_TABS.findIndex((t) => t.id === nextTabId);
-    setTabDirection(nextIdx >= prevIdx ? 'right' : 'left');
+    if (activeTab === 'themes' && nextTabId === 'settings') {
+      setTabDirection('left');
+    } else {
+      const effectiveCurrent = activeTab === 'themes' ? 'settings' : activeTab;
+      const prevIdx = NAV_TABS.findIndex((t) => t.id === effectiveCurrent);
+      const nextIdx = NAV_TABS.findIndex((t) => t.id === nextTabId);
+      setTabDirection(nextIdx >= prevIdx ? 'right' : 'left');
+    }
     setActiveTab(nextTabId);
   };
+
+  const openThemesTab = () => {
+    if (activeTab === 'themes') return;
+    if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) {
+      document.activeElement.blur();
+    }
+    setPendingDeleteId(null);
+    playTabSwitch();
+    setTabDirection('right');
+    setActiveTab('themes');
+  };
+
+  const handleSaveCustomTheme = useCallback(
+    (draftTheme) => {
+      const customId =
+        draftTheme.id ||
+        `custom-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now()}`;
+      const nextEntry = sanitizeCustomTheme(
+        {
+          id: customId,
+          name: draftTheme.name,
+          palette: draftTheme.palette,
+          updatedAt: new Date().toISOString()
+        },
+        customThemes.length + 1
+      );
+      setCustomThemes((prev) => {
+        const exists = prev.some((item) => item.id === nextEntry.id);
+        const nextList = exists
+          ? prev.map((item) => (item.id === nextEntry.id ? nextEntry : item))
+          : [nextEntry, ...prev];
+        return saveCustomThemes(nextList);
+      });
+      setThemePref(`custom:${nextEntry.id}`);
+      return nextEntry;
+    },
+    [customThemes.length]
+  );
 
   const resolveDockSlotIndex = useCallback((clientX) => {
     if (!navBarRef.current) return 0;
@@ -811,9 +872,15 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     const nearest = Math.round(index);
     const targetTab = NAV_TABS[nearest]?.id;
     if (targetTab && targetTab !== activeTab) {
+      setPreviewPalette(null);
       playTabSwitch();
-      const prevIdx = NAV_TABS.findIndex((t) => t.id === activeTab);
-      setTabDirection(nearest >= prevIdx ? 'right' : 'left');
+      if (activeTab === 'themes' && targetTab === 'settings') {
+        setTabDirection('left');
+      } else {
+        const effectiveCurrent = activeTab === 'themes' ? 'settings' : activeTab;
+        const prevIdx = NAV_TABS.findIndex((t) => t.id === effectiveCurrent);
+        setTabDirection(nearest >= prevIdx ? 'right' : 'left');
+      }
       setActiveTab(targetTab);
     }
   };
@@ -1584,9 +1651,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       <div className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none flex flex-col items-center justify-center gap-4 p-6 max-w-md md:max-w-4xl lg:max-w-none mx-auto overflow-hidden`}>
         <BrandLogo className="w-20 h-20 animate-bounce" />
         <div
-          className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${
-            isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'
-          }`}
+          className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${theme.spinnerBorder}`}
         />
       </div>
     );
@@ -1604,7 +1669,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     );
   }
 
-  const activeTabIndex = Math.max(0, NAV_TABS.findIndex((t) => t.id === activeTab));
+  const navActiveTab = activeTab === 'themes' ? 'settings' : activeTab;
+  const activeTabIndex = Math.max(0, NAV_TABS.findIndex((t) => t.id === navActiveTab));
   const visualLensIndex = scrubProgress !== null ? scrubProgress : activeTabIndex;
   const tabTransitionClass = tabDirection === 'right' ? 'animate-tab-right' : 'animate-tab-left';
   const hasOpenModal = Boolean(accountDraft || categoryDraft || editingTransaction);
@@ -1671,7 +1737,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     pad: { title: 'Keypad', subtitle: 'Type digits on your keyboard · Enter to save' },
     wallets: { title: 'Accounts', subtitle: `${accounts.length} wallets · ${matchingTransactions.length} entries` },
     analytics: { title: 'Insights', subtitle: analyticsData.windowLabel },
-    settings: { title: 'Settings', subtitle: 'iOS Shortcut setup, categories & preferences' }
+    settings: { title: 'Settings', subtitle: 'iOS Shortcut setup, categories & preferences' },
+    themes: { title: 'Theme Studio', subtitle: 'Select curated palettes or design your own custom theme' }
   }[activeTab] || { title: 'Velo', subtitle: '' };
 
   return (
@@ -1746,7 +1813,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           className="flex-1 space-y-1.5"
         >
           {NAV_TABS.map((tab) => {
-            const active = activeTab === tab.id;
+            const active = navActiveTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -1757,12 +1824,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 className={`w-full px-3.5 py-2.5 rounded-2xl text-sm font-display flex items-center gap-3 transition-all tactile-press ${
                   active
                     ? theme.pillActive
-                    : `${theme.textSecondary} border border-transparent ${
-                        isDark ? 'hover:bg-[#171920] hover:text-[#F7F8FA]' : 'hover:bg-[#FFFFFF] hover:text-[#111318]'
-                      }`
+                    : `${theme.textSecondary} border border-transparent ${theme.sidebarTabHover}`
                 }`}
               >
-                <NavIcon id={tab.id} active={active} isDark={isDark} />
+                <NavIcon id={tab.id} active={active} isDark={isDark} lensColor={active ? theme.lensBgHex : ''} />
                 <span className={active ? 'font-extrabold' : 'font-semibold'}>{tab.label}</span>
               </button>
             );
@@ -1867,7 +1932,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
               {desktopTabMeta.subtitle}
             </p>
           </div>
-          {activeTab !== 'settings' && (
+          {activeTab !== 'settings' && activeTab !== 'themes' && (
             <button
               type="button"
               onClick={() => {
@@ -1943,7 +2008,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             <Suspense
               fallback={
                 <div className="flex-1 flex items-center justify-center">
-                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'}`} />
+                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${theme.spinnerBorder}`} />
                 </div>
               }
             >
@@ -1990,7 +2055,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             <Suspense
               fallback={
                 <div className="flex-1 flex items-center justify-center">
-                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'}`} />
+                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${theme.spinnerBorder}`} />
                 </div>
               }
             >
@@ -2025,7 +2090,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             <Suspense
               fallback={
                 <div className="flex-1 flex items-center justify-center">
-                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'}`} />
+                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${theme.spinnerBorder}`} />
                 </div>
               }
             >
@@ -2035,6 +2100,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 tabTransitionClass={tabTransitionClass}
                 themePref={themePref}
                 setThemePref={setThemePref}
+                onOpenThemesTab={openThemesTab}
                 soundEnabled={soundEnabled}
                 onToggleSound={(enabled) => {
                   setSoundEnabled(enabled);
@@ -2074,6 +2140,46 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                   }
                 }}
                 onSignOut={handleSignOut}
+              />
+            </Suspense>
+          )}
+
+          {activeTab === 'themes' && (
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center">
+                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${theme.spinnerBorder}`} />
+                </div>
+              }
+            >
+              <ThemesTab
+                key="tab-themes"
+                theme={theme}
+                tabTransitionClass={tabTransitionClass}
+                themePref={themePref}
+                systemPrefersDark={systemPrefersDark}
+                customThemes={customThemes}
+                onSelectThemePref={(nextPref) => {
+                  setPreviewPalette(null);
+                  setThemePref(nextPref);
+                }}
+                onSaveCustomTheme={handleSaveCustomTheme}
+                onDeleteCustomTheme={(customId) =>
+                  confirmOrRunDelete(customId, async () => {
+                    setCustomThemes((prev) => saveCustomThemes(prev.filter((item) => item.id !== customId)));
+                    if (themePref === `custom:${customId}`) {
+                      setThemePref(isDark ? 'dark' : 'light');
+                    }
+                    playDelete();
+                    showToast('Custom theme deleted');
+                    return true;
+                  })
+                }
+                pendingDeleteId={pendingDeleteId}
+                onPreviewPalette={setPreviewPalette}
+                onBackToSettings={() => selectTab('settings')}
+                showToast={showToast}
+                copyToClipboard={copyToClipboard}
               />
             </Suspense>
           )}
@@ -2180,7 +2286,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           />
 
           {NAV_TABS.map((tab, index) => {
-            const active = activeTab === tab.id;
+            const active = navActiveTab === tab.id;
             const proximity = Math.max(0, 1 - Math.abs(visualLensIndex - index));
             const scale = 0.94 + proximity * 0.08 + (active && isDockExpanded ? 0.04 : 0);
 
@@ -2208,7 +2314,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                     }, 0)`
                   }}
                 >
-                  <NavIcon id={tab.id} active={active} isDark={isDark} />
+                  <NavIcon id={tab.id} active={active} isDark={isDark} lensColor={active ? theme.lensBgHex : ''} />
                   <span className={`text-[10.5px] font-display leading-none tracking-tight ${active ? 'font-extrabold' : 'font-medium'}`}>
                     {tab.label}
                   </span>

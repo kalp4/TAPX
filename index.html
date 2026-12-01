@@ -18,7 +18,7 @@
     />
     <title>Velo</title>
     <script>
-      // Synchronize viewport background, color-scheme, and theme metadata before initial render.
+      // Synchronize viewport background, color-scheme, CSS theme vars, and metadata before initial render.
       (function () {
         try {
           var savedPreference = localStorage.getItem('tapx_theme_pref') || 'dark';
@@ -28,6 +28,26 @@
           var isDark = savedPreference === 'system' ? systemPrefersDark : savedPreference === 'dark';
           var backgroundHex = isDark ? '#0E0F13' : '#F3F5F8';
 
+          if (savedPreference !== 'system' && savedPreference !== 'dark' && savedPreference !== 'light') {
+            var rawPaintCache = localStorage.getItem('tapx_theme_paint_v1');
+            if (rawPaintCache) {
+              var paintCache = JSON.parse(rawPaintCache);
+              if (paintCache && paintCache.pref === savedPreference && paintCache.canvasHex) {
+                isDark = Boolean(paintCache.isDark);
+                backgroundHex = paintCache.canvasHex;
+                if (paintCache.vars && typeof paintCache.vars === 'object') {
+                  var rootStyle = document.documentElement.style;
+                  for (var key in paintCache.vars) {
+                    if (Object.prototype.hasOwnProperty.call(paintCache.vars, key)) {
+                      rootStyle.setProperty(key, paintCache.vars[key]);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          document.documentElement.style.setProperty('--v-canvas', backgroundHex);
           document.documentElement.style.backgroundColor = backgroundHex;
           document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
           document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
@@ -148,7 +168,7 @@
         min-height: 100%;
         margin: 0;
         padding: 0;
-        background-color: #0E0F13;
+        background-color: var(--v-canvas, #0E0F13);
       }
       body,
       #root {

@@ -200,16 +200,10 @@ export function InsightsTab({
   const getHeatmapClass = (cell) => {
     if (cell.isFuture) return 'opacity-20 border border-dashed border-current/20';
     if (cell.level === 0) return `${subtleWellClass}`;
-    if (isDark) {
-      if (cell.level === 1) return 'bg-[#22D38A]/30 border border-[#22D38A]/40';
-      if (cell.level === 2) return 'bg-[#C8FF2E]/45 border border-[#C8FF2E]/55';
-      if (cell.level === 3) return 'bg-[#FFB800]/75 border border-[#FFB800]';
-      return 'bg-[#FF5470] border border-[#07080B]';
-    }
-    if (cell.level === 1) return 'bg-[#10B981]/25 border border-[#10B981]/45';
-    if (cell.level === 2) return 'bg-[#C8FF2E]/75 border border-[#111318]/40';
-    if (cell.level === 3) return 'bg-[#F59E0B]/80 border border-[#111318]/65';
-    return 'bg-[#F43F5E] border border-[#111318]';
+    if (cell.level === 1) return theme.heatmapLevel1;
+    if (cell.level === 2) return theme.heatmapLevel2;
+    if (cell.level === 3) return theme.heatmapLevel3;
+    return theme.heatmapLevel4;
   };
 
   return (
@@ -328,9 +322,7 @@ export function InsightsTab({
                       )}
                       {splitSummary?.totalPendingOwed > 0 && (
                         <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-display font-bold tabular-nums border ${theme.transferSoft} ${
-                            isDark ? 'border-[#FFB800]/30' : 'border-[#F59E0B]/35'
-                          }`}
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-display font-bold tabular-nums border ${theme.transferSoft} ${theme.transferSoftBorder}`}
                         >
                           🤝 {formatAmount(splitSummary.totalPendingOwed)} owed
                         </span>
@@ -487,9 +479,7 @@ export function InsightsTab({
                               style={{ height: `${fillPct}%` }}
                               className={`w-full max-w-[28px] rounded-t-xl rounded-b-lg transition-all duration-300 spring-ease ${
                                 isSelected
-                                  ? isDark
-                                    ? 'bg-[#C8FF2E] border-[1.5px] border-[#07080B] shadow-[0_2px_0_#07080B] -translate-y-0.5'
-                                    : 'bg-[#C8FF2E] border-[1.5px] border-[#111318] shadow-[0_2px_0_#111318] -translate-y-0.5'
+                                  ? `${theme.barSelected} -translate-y-0.5`
                                   : bar.isToday
                                   ? `${theme.infoBar} border ${theme.badgeBorder}`
                                   : `${theme.incomeBar} border ${theme.badgeBorder} opacity-90 group-hover:opacity-100`
@@ -499,14 +489,10 @@ export function InsightsTab({
                             <div
                               className={`w-full max-w-[20px] h-1.5 rounded-full transition-colors ${
                                 isSelected
-                                  ? isDark
-                                    ? 'bg-[#C8FF2E] border border-[#07080B]'
-                                    : 'bg-[#C8FF2E] border border-[#111318]'
+                                  ? theme.barEmptySelected
                                   : bar.isToday
                                   ? `${theme.infoBar} opacity-80`
-                                  : isDark
-                                  ? 'bg-[#32384A]'
-                                  : 'bg-[#CBD2DF]'
+                                  : theme.barEmptyIdle
                               }`}
                             />
                           )}
@@ -537,7 +523,7 @@ export function InsightsTab({
                           )}
                           {bar.isToday && (
                             <span
-                              className={`w-1.5 h-1.5 rounded-full mt-0.5 ${isDark ? 'bg-[#C8FF2E]' : 'bg-[#111318]'}`}
+                              className={`w-1.5 h-1.5 rounded-full mt-0.5 ${theme.accentDot}`}
                               aria-hidden="true"
                             />
                           )}
@@ -605,7 +591,7 @@ export function InsightsTab({
                     {paceGeometry.prevLine && (
                       <polyline
                         fill="none"
-                        stroke={isDark ? '#8B93A7' : '#94A3B8'}
+                        stroke={theme.mutedStrokeHex}
                         strokeWidth="1.8"
                         strokeDasharray="4 3"
                         strokeLinecap="round"
@@ -618,7 +604,7 @@ export function InsightsTab({
 
                     <polyline
                       fill="none"
-                      stroke={isDark ? theme.accentHex : theme.inkHex}
+                      stroke={theme.paceLineHex}
                       strokeWidth="2.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -641,7 +627,7 @@ export function InsightsTab({
                             cx={coord.x}
                             cy={coord.y}
                             r={active ? 4.2 : 2.3}
-                            fill={active ? theme.accentHex : isDark ? '#F7F8FA' : '#111318'}
+                            fill={active ? theme.accentHex : theme.paceDotHex}
                             stroke={theme.outlineHex}
                             strokeWidth={active ? 1.5 : 1}
                           />
@@ -1012,7 +998,7 @@ export function InsightsTab({
                           }}
                           className={`w-full p-2.5 rounded-2xl space-y-1.5 text-left text-xs transition-all tactile-press ${
                             isFocused
-                              ? `${theme.cardElevated} ${isDark ? 'border-[#C8FF2E]/55' : 'border-[#111318]'}`
+                              ? `${theme.cardElevated} ${theme.cardSelectedBorder}`
                               : theme.listRow
                           }`}
                         >
@@ -1319,10 +1305,10 @@ export function InsightsTab({
                     <div className={`flex items-center gap-1 text-[10px] font-semibold ${theme.textMuted}`}>
                       <span>Less</span>
                       <span className={`w-2.5 h-2.5 rounded-sm ${subtleWellClass}`} />
-                      <span className={`w-2.5 h-2.5 rounded-sm ${isDark ? 'bg-[#22D38A]/30' : 'bg-[#10B981]/25'}`} />
-                      <span className={`w-2.5 h-2.5 rounded-sm ${isDark ? 'bg-[#C8FF2E]/45' : 'bg-[#C8FF2E]/75'}`} />
-                      <span className={`w-2.5 h-2.5 rounded-sm ${isDark ? 'bg-[#FFB800]/75' : 'bg-[#F59E0B]/80'}`} />
-                      <span className={`w-2.5 h-2.5 rounded-sm ${isDark ? 'bg-[#FF5470]' : 'bg-[#F43F5E]'}`} />
+                      <span className={`w-2.5 h-2.5 rounded-sm ${theme.heatmapLegend1}`} />
+                      <span className={`w-2.5 h-2.5 rounded-sm ${theme.heatmapLegend2}`} />
+                      <span className={`w-2.5 h-2.5 rounded-sm ${theme.heatmapLegend3}`} />
+                      <span className={`w-2.5 h-2.5 rounded-sm ${theme.heatmapLegend4}`} />
                       <span>More</span>
                     </div>
                   </div>
@@ -1352,7 +1338,7 @@ export function InsightsTab({
                           } ${
                             isSelected ? `ring-2 ring-offset-1 ${theme.swatchRing} scale-105` : ''
                           } ${cell.isFuture ? 'cursor-default' : 'cursor-pointer tactile-press'} ${
-                            cell.level >= 3 ? 'text-[#0E0F13]' : theme.textSecondary
+                            cell.level >= 3 ? theme.heatmapHighText : theme.textSecondary
                           }`}
                         >
                           {cell.dayNum}
@@ -1405,11 +1391,7 @@ export function InsightsTab({
 
                         <div
                           className={`w-full max-w-[24px] flex-1 rounded-full p-0.5 flex items-end overflow-hidden transition-all ${
-                            isSelected
-                              ? isDark
-                                ? 'ring-[1.5px] ring-[#C8FF2E] bg-[#C8FF2E]/15'
-                                : 'ring-[1.5px] ring-[#111318] bg-[#C8FF2E]/25'
-                              : subtleWellClass
+                            isSelected ? theme.eqTrackSelected : subtleWellClass
                           }`}
                         >
                           {barHeight > 0 && (
@@ -1417,12 +1399,10 @@ export function InsightsTab({
                               style={{ height: `${barHeight}%` }}
                               className={`w-full rounded-full transition-all duration-300 spring-ease ${
                                 isSelected
-                                  ? 'bg-[#C8FF2E]'
+                                  ? theme.eqBarSelected
                                   : isPeak
                                   ? theme.expenseBar
-                                  : isDark
-                                  ? 'bg-[#38BDF8]/80'
-                                  : 'bg-[#111318]/75'
+                                  : theme.eqBarNormal
                               }`}
                             />
                           )}
@@ -1488,7 +1468,7 @@ export function InsightsTab({
                         }}
                         className={`p-2.5 rounded-2xl space-y-2 text-left transition-all tactile-press ${
                           isSelected
-                            ? `${theme.cardElevated} ${isDark ? 'border-[#C8FF2E]/55' : 'border-[#111318]'}`
+                            ? `${theme.cardElevated} ${theme.cardSelectedBorder}`
                             : subtleWellClass
                         }`}
                       >
@@ -1581,10 +1561,7 @@ export function InsightsTab({
                         <p className={`text-sm font-display font-bold tabular-nums ${theme.textPrimary}`}>
                           {tier.count} <span className={`text-[10px] font-normal ${theme.textMuted}`}>txns</span>
                         </p>
-                        <p
-                          className={`text-[11px] font-display font-bold tabular-nums ${isDark ? '' : tierTextClass}`}
-                          style={isDark ? { color: tier.color } : undefined}
-                        >
+                        <p className={`text-[11px] font-display font-bold tabular-nums ${tierTextClass}`}>
                           {formatAmount(Math.round(tier.amount))}
                         </p>
                       </div>

@@ -23,6 +23,7 @@ export function SettingsTab({
   tabTransitionClass,
   themePref,
   setThemePref,
+  onOpenThemesTab,
   soundEnabled,
   onToggleSound,
   settingsSection,
@@ -82,19 +83,49 @@ export function SettingsTab({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5 xl:gap-6 lg:items-start">
         <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:col-span-5 xl:col-span-4">
           <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="min-w-0 flex-1">
             <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Appearance</p>
-            <p className={`text-[11px] font-medium ${theme.textMuted}`}>Select interface theme</p>
+            <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>
+              {theme.name || 'Select interface theme'}
+            </p>
           </div>
-          <SegmentedControl
-            theme={theme}
-            variant="compact"
-            soundMode="chip"
-            options={THEME_OPTIONS}
-            value={themePref}
-            onChange={setThemePref}
-          />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <SegmentedControl
+              theme={theme}
+              variant="compact"
+              soundMode="chip"
+              options={THEME_OPTIONS}
+              value={themePref}
+              onChange={setThemePref}
+            />
+            <button
+              type="button"
+              onClick={onOpenThemesTab}
+              aria-label="Open Theme Studio"
+              title="More themes & custom builder"
+              className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 tactile-press ${
+                themePref !== 'system' && themePref !== 'light' && themePref !== 'dark'
+                  ? theme.pillActive
+                  : theme.pillIdle
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4.098 19.902a3.75 3.75 0 0 0 5.304 0l6.401-6.402M6.75 21A3.75 3.75 0 0 1 3 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 0 0 3.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008Z"
+                />
+              </svg>
+              {themePref !== 'system' && themePref !== 'light' && themePref !== 'dark' && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
+                  style={{ backgroundColor: theme.accentHex }}
+                />
+              )}
+            </button>
+          </div>
         </div>
 
         <div className={`pt-2.5 border-t border-dashed flex items-center justify-between ${theme.divider}`}>
@@ -251,7 +282,7 @@ export function SettingsTab({
                   key={category.id}
                   className={`p-3 rounded-2xl space-y-2 ${theme.listRow}`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => onOpenEditCategory(category)}

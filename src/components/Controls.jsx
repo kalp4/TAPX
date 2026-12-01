@@ -22,7 +22,7 @@ export function BrandLogo({ className = 'w-16 h-16' }) {
   );
 }
 
-export function NavIcon({ id, active, isDark = true }) {
+export function NavIcon({ id, active, isDark = true, lensColor = '' }) {
   const sizeClass = 'w-[21px] h-[21px]';
 
   if (id === 'pad') {
@@ -50,7 +50,7 @@ export function NavIcon({ id, active, isDark = true }) {
         <rect x="2.5" y="4.5" width="19" height="15" rx="3.5" />
         <path
           strokeLinecap="round"
-          stroke={active ? (isDark ? '#C8FF2E' : '#111318') : 'currentColor'}
+          stroke={active ? (lensColor || `var(--v-lens-bg, ${isDark ? '#C8FF2E' : '#111318'})`) : 'currentColor'}
           strokeWidth="2.2"
           d="M2.5 9.5h19M6.5 14.5h4"
         />

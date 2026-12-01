@@ -174,9 +174,7 @@ export function AccountsTab({
                       </div>
                       {isFiltered && (
                         <span
-                          className={`text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold shrink-0 ${
-                            isDark ? 'bg-[#0E0F13] text-[#C8FF2E]' : 'bg-[#111318] text-[#C8FF2E]'
-                          }`}
+                          className={`text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold shrink-0 ${theme.activeBadgeOnCard}`}
                         >
                           Active
                         </span>
@@ -190,13 +188,7 @@ export function AccountsTab({
                     title={`Edit ${account.name}`}
                     onClick={() => onOpenEditAccount(account)}
                     className={`absolute top-4 right-3.5 z-20 w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-colors tactile-press ${theme.badgeBorder} ${
-                      isFiltered
-                        ? isDark
-                          ? 'bg-[#0E0F13] text-[#C8FF2E]'
-                          : 'bg-[#111318] text-[#C8FF2E]'
-                        : isDark
-                        ? 'bg-[#20242F] text-[#A8B0C2] hover:text-[#C8FF2E]'
-                        : 'bg-[#E8ECF2] text-[#4B5263] hover:text-[#111318]'
+                      isFiltered ? theme.accountEditBtnActive : theme.accountEditBtnIdle
                     }`}
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
@@ -408,9 +400,7 @@ export function AccountsTab({
                           )}
                           {isSettlement && (
                             <span
-                              className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 ${theme.infoSoft} ${
-                                isDark ? 'border-[#38BDF8]/35' : 'border-[#0EA5E9]/35'
-                              }`}
+                              className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 ${theme.infoSoft} ${theme.infoSoftBorder}`}
                             >
                               🤝 Payback
                             </span>
@@ -420,7 +410,7 @@ export function AccountsTab({
                               className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 tabular-nums ${
                                 splitInfo.pendingOwed > 0
                                   ? `${theme.transferBadge} ${theme.badgeBorder}`
-                                  : `${theme.incomeSoft} ${isDark ? 'border-[#22D38A]/35' : 'border-[#10B981]/35'}`
+                                  : `${theme.incomeSoft} ${theme.incomeSoftBorder}`
                               }`}
                             >
                               {splitInfo.pendingOwed > 0

@@ -11,11 +11,7 @@ export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, on
         className={`pointer-events-none fixed inset-x-0 top-24 md:inset-0 md:m-auto md:max-w-lg md:h-96 h-64 z-0 ${theme.surfaceHalo}`}
       />
       <div
-        className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col justify-between gap-3 px-7 max-w-md mx-auto relative z-10 pt-[max(env(safe-area-inset-top,0px),20px)] pb-[max(env(safe-area-inset-bottom,0px),20px)] md:h-auto md:my-auto md:rounded-[36px] md:p-8 md:gap-6 md:border-2 ${
-          theme.isDark
-            ? 'md:bg-[#171920] md:border-[#32384A] md:shadow-[0_14px_48px_rgba(0,0,0,0.55),0_6px_0_#07080B]'
-            : 'md:bg-[#FFFFFF] md:border-[#111318] md:shadow-[0_14px_44px_rgba(17,19,24,0.12),0_6px_0_#111318]'
-        }`}
+        className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col justify-between gap-3 px-7 max-w-md mx-auto relative z-10 pt-[max(env(safe-area-inset-top,0px),20px)] pb-[max(env(safe-area-inset-bottom,0px),20px)] md:h-auto md:my-auto md:rounded-[36px] md:p-8 md:gap-6 md:border-2 ${theme.authFrame}`}
       >
         {loginError && (
           <p role="alert" className={`relative z-10 p-3 rounded-2xl text-sm ${theme.warningBanner}`}>
@@ -25,18 +21,12 @@ export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, on
 
       <div className="relative z-10 flex flex-col items-center text-center space-y-3">
         <div
-          className={`p-3.5 rounded-[34px] border-2 mb-1 ${theme.outline} ${
-            theme.isDark
-              ? 'bg-[#171920] shadow-[inset_0_1px_0_rgba(247,248,250,0.08),0_6px_0_#07080B]'
-              : 'bg-[#FFFFFF] shadow-[inset_0_1.5px_0_#ffffff,0_6px_0_#111318]'
-          }`}
+          className={`p-3.5 rounded-[34px] border-2 mb-1 ${theme.outline} ${theme.authLogoBox}`}
         >
           <BrandLogo className="w-24 h-24" />
         </div>
         <span
-          className={`px-3 py-1 rounded-full text-[11px] font-display font-bold uppercase tracking-wider border-2 ${theme.accentBadge} ${theme.outline} ${
-            theme.isDark ? 'shadow-[0_2px_0_#07080B]' : 'shadow-[0_2px_0_#111318]'
-          }`}
+          className={`px-3 py-1 rounded-full text-[11px] font-display font-bold uppercase tracking-wider border-2 ${theme.accentBadge} ${theme.outline} ${theme.authBadgeShadow}`}
         >
           Personal Finance Tracker
         </span>
