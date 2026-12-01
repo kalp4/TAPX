@@ -59,6 +59,7 @@ import { InsightsTab } from './components/InsightsTab';
 import { SettingsTab } from './components/SettingsTab';
 
 const FOCUS_REFETCH_COOLDOWN_MS = 15000;
+const SW_UPDATE_COOLDOWN_MS = 15000;
 const TX_PAGE_SIZE = 500;
 const TX_MAX_ROWS = 5000;
 const ACTIVITY_PAGE_STEP = 80;
@@ -69,6 +70,23 @@ const DEFAULT_SPLIT_CONFIG = {
   isCustomN: false,
   customShare: ''
 };
+
+let lastSwUpdateCheckAt = 0;
+
+function checkForServiceWorkerUpdate() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+  if (!navigator.onLine) return;
+
+  const nowMs = Date.now();
+  if (nowMs - lastSwUpdateCheckAt < SW_UPDATE_COOLDOWN_MS) return;
+  lastSwUpdateCheckAt = nowMs;
+
+  navigator.serviceWorker
+    .getRegistration()
+    .then((registration) => registration?.update())
+    .catch(() => {});
+}
 
 function formatLocalDate(date) {
   return [
@@ -1964,11 +1982,21 @@ function SessionGate() {
         if (isOAuthCallback) setLoginError('Sign-in was interrupted. Please try again.');
       });
 
-    const onPageShow = () => setIsLoggingIn(false);
+    const onResume = () => {
+      if (document.visibilityState === 'visible') checkForServiceWorkerUpdate();
+    };
+    const onPageShow = () => {
+      setIsLoggingIn(false);
+      checkForServiceWorkerUpdate();
+    };
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
     window.addEventListener('pageshow', onPageShow);
     return () => {
       isMounted = false;
       data.subscription.unsubscribe();
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('pageshow', onPageShow);
     };
   }, []);

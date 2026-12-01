@@ -11,13 +11,13 @@ export function BrandLogo({ className = 'w-16 h-16' }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <rect x="108" y="224" width="316" height="220" rx="44" fill="#07080B" />
-      <rect x="164" y="144" width="56" height="116" rx="14" fill="#FF5470" stroke="#07080B" strokeWidth="10" />
-      <rect x="236" y="106" width="56" height="154" rx="14" fill="#22D38A" stroke="#07080B" strokeWidth="10" />
-      <rect x="308" y="68" width="56" height="192" rx="14" fill="#FFB800" stroke="#07080B" strokeWidth="10" />
-      <rect x="96" y="212" width="316" height="216" rx="44" fill="#C8FF2E" stroke="#07080B" strokeWidth="11" />
-      <rect x="324" y="290" width="102" height="64" rx="32" fill="#1E212B" stroke="#07080B" strokeWidth="10" />
-      <circle cx="358" cy="322" r="13" fill="#C8FF2E" stroke="#07080B" strokeWidth="7" />
+      <rect x="108" y="224" width="316" height="220" rx="44" fill="#111110" />
+      <rect x="164" y="144" width="56" height="116" rx="14" fill="#F26B5B" stroke="#111110" strokeWidth="10" />
+      <rect x="236" y="106" width="56" height="154" rx="14" fill="#52B788" stroke="#111110" strokeWidth="10" />
+      <rect x="308" y="68" width="56" height="192" rx="14" fill="#F4B942" stroke="#111110" strokeWidth="10" />
+      <rect x="96" y="212" width="316" height="216" rx="44" fill="#D8CBB3" stroke="#111110" strokeWidth="11" />
+      <rect x="324" y="290" width="102" height="64" rx="32" fill="#282825" stroke="#111110" strokeWidth="10" />
+      <circle cx="358" cy="322" r="13" fill="#F4B942" stroke="#111110" strokeWidth="7" />
     </svg>
   );
 }
