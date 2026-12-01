@@ -137,40 +137,52 @@ export function InsightsTab({
     <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden ${tabTransitionClass}`}>
       {/* Control Strip */}
       <div className="space-y-2 shrink-0">
-        <div className="flex items-center md:items-start gap-2">
-          <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 py-1.5 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:py-0.5">
-            {RANGE_PRESETS.map((preset) => (
-              <SelectionChip
-                key={preset.id}
-                theme={theme}
-                active={analyticsRange === preset.id}
-                onClick={() => {
-                  if (analyticsRange !== preset.id) playQuickChip();
-                  setAnalyticsRange(preset.id);
-                  setSelectedBarIdx(null);
-                }}
-              >
-                {preset.label}
-              </SelectionChip>
-            ))}
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center md:items-start lg:items-center gap-2 lg:flex-1 lg:min-w-0">
+            <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 py-1.5 md:flex-wrap md:overflow-visible md:mx-0 md:px-0 md:py-0.5">
+              {RANGE_PRESETS.map((preset) => (
+                <SelectionChip
+                  key={preset.id}
+                  theme={theme}
+                  active={analyticsRange === preset.id}
+                  onClick={() => {
+                    if (analyticsRange !== preset.id) playQuickChip();
+                    setAnalyticsRange(preset.id);
+                    setSelectedBarIdx(null);
+                  }}
+                >
+                  {preset.label}
+                </SelectionChip>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={onExportCsv}
+              aria-label="Export filtered period to CSV"
+              title="Export filtered period to CSV"
+              className={`px-3.5 py-1.5 rounded-full text-[11px] font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.pillActive}`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              CSV
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onExportCsv}
-            aria-label="Export filtered period to CSV"
-            title="Export filtered period to CSV"
-            className={`px-3.5 py-1.5 rounded-full text-[11px] font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.pillActive}`}
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-            </svg>
-            CSV
-          </button>
+          <div className="lg:w-[310px] xl:w-[340px] shrink-0">
+            <SegmentedControl
+              theme={theme}
+              ariaLabel="Insights sections"
+              options={INSIGHTS_SECTIONS}
+              value={activeSection}
+              onChange={setActiveSection}
+            />
+          </div>
         </div>
 
         {analyticsRange === 'custom' && (
-          <div className={`p-3 rounded-3xl grid grid-cols-2 gap-2.5 animate-tab ${theme.card}`}>
+          <div className={`p-3 rounded-3xl grid grid-cols-2 lg:max-w-md gap-2.5 animate-tab ${theme.card}`}>
             {[
               { label: 'From Date', value: customStartDate, onChange: setCustomStartDate },
               { label: 'To Date', value: customEndDate, onChange: setCustomEndDate }
@@ -189,14 +201,6 @@ export function InsightsTab({
             ))}
           </div>
         )}
-
-        <SegmentedControl
-          theme={theme}
-          ariaLabel="Insights sections"
-          options={INSIGHTS_SECTIONS}
-          value={activeSection}
-          onChange={setActiveSection}
-        />
       </div>
 
       {/* SECTION 1: OVERVIEW */}
@@ -210,9 +214,9 @@ export function InsightsTab({
               subtitle="Log an expense or income from the Keypad, or switch to a wider timeframe."
             />
           ) : (
-            <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-stretch">
+            <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-stretch xl:grid-cols-12">
               {/* Hero Cashflow Card */}
-              <div className={`p-4 rounded-3xl space-y-3.5 md:flex md:flex-col md:justify-between ${theme.heroCard}`}>
+              <div className={`p-4 rounded-3xl space-y-3.5 md:flex md:flex-col md:justify-between xl:col-span-5 ${theme.heroCard}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-display font-bold uppercase tracking-wider ${subtleWellClass} ${theme.textSecondary}`}>
                     {analyticsData.windowLabel} · {analyticsData.effectiveDays}{' '}
@@ -348,7 +352,7 @@ export function InsightsTab({
               </div>
 
               {/* Tactile Spending Rhythm */}
-              <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
+              <div className={`p-4 rounded-3xl space-y-3 md:flex md:flex-col md:justify-between xl:col-span-7 ${theme.card}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Spending Rhythm</h4>
@@ -466,7 +470,11 @@ export function InsightsTab({
 
               {/* Largest Expenses */}
               {analyticsData.topExpenses.length > 0 && (
-                <div className={`p-4 rounded-3xl space-y-2.5 md:col-span-2 ${theme.card}`}>
+                <div
+                  className={`p-4 rounded-3xl space-y-2.5 md:col-span-2 ${
+                    analyticsData.categoryBreakdown.length > 0 ? 'xl:col-span-7' : 'xl:col-span-12'
+                  } ${theme.card}`}
+                >
                   <div className="flex items-center justify-between">
                     <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Largest Expenses</h4>
                     <span className={`text-[11px] font-semibold ${theme.textMuted}`}>Tap to edit</span>
@@ -513,6 +521,50 @@ export function InsightsTab({
                   </div>
                 </div>
               )}
+
+              {analyticsData.categoryBreakdown.length > 0 && (
+                <div
+                  className={`hidden xl:flex xl:flex-col p-4 rounded-3xl space-y-3 ${
+                    analyticsData.topExpenses.length > 0 ? 'xl:col-span-5' : 'xl:col-span-12'
+                  } ${theme.card}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Top Categories</h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playQuickChip();
+                        setActiveSection('breakdown');
+                      }}
+                      className={`text-[11px] font-display font-bold tactile-press ${theme.textAccent}`}
+                    >
+                      Breakdown →
+                    </button>
+                  </div>
+                  <div className="space-y-2.5 flex-1">
+                    {analyticsData.categoryBreakdown.slice(0, 5).map((item) => (
+                      <div key={item.id} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs gap-2 tabular-nums">
+                          <span className={`font-display font-bold truncate flex items-center gap-1.5 ${theme.textPrimary}`}>
+                            <span>{item.icon}</span>
+                            <span className="truncate">{item.name}</span>
+                          </span>
+                          <span className="shrink-0 flex items-center gap-1.5">
+                            <span className={`font-display font-bold ${theme.textPrimary}`}>{formatAmount(item.amount)}</span>
+                            <span className={`text-[10.5px] font-semibold ${theme.textMuted}`}>({item.pct}%)</span>
+                          </span>
+                        </div>
+                        <div className={`w-full h-1.5 rounded-full overflow-hidden ${theme.trackBg}`}>
+                          <div
+                            className="h-full rounded-full"
+                            style={{ width: `${Math.max(4, item.pct)}%`, backgroundColor: item.color }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -529,12 +581,14 @@ export function InsightsTab({
               subtitle={`No expenses were logged during ${analyticsData.windowLabel}.`}
             />
           ) : (
-            <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-start">
+            <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-start xl:grid-cols-12">
               <div
                 className={`p-4 rounded-3xl space-y-3.5 ${
-                  analyticsData.budgetedCategories.length === 0 && analyticsData.walletBreakdown.length === 0
-                    ? 'md:col-span-2'
-                    : ''
+                  analyticsData.budgetedCategories.length > 0 && analyticsData.walletBreakdown.length > 0
+                    ? 'xl:col-span-5'
+                    : analyticsData.budgetedCategories.length > 0 || analyticsData.walletBreakdown.length > 0
+                    ? 'xl:col-span-6'
+                    : 'md:col-span-2 xl:col-span-12'
                 } ${theme.card}`}
               >
                 <div className="flex items-center justify-between">
@@ -664,9 +718,13 @@ export function InsightsTab({
               </div>
 
               {(analyticsData.budgetedCategories.length > 0 || analyticsData.walletBreakdown.length > 0) && (
-                <div className="space-y-3 md:space-y-4">
+                <div className="space-y-3 md:space-y-4 xl:contents">
                   {analyticsData.budgetedCategories.length > 0 && (
-                    <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
+                    <div
+                      className={`p-4 rounded-3xl space-y-3 ${
+                        analyticsData.walletBreakdown.length > 0 ? 'xl:col-span-4' : 'xl:col-span-6'
+                      } ${theme.card}`}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Budget Guardrails · This Month</h4>
                         <span className={`text-[11px] font-display font-bold tabular-nums shrink-0 ${theme.textAccent}`}>
@@ -702,7 +760,11 @@ export function InsightsTab({
                   )}
 
                   {analyticsData.walletBreakdown.length > 0 && (
-                    <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
+                    <div
+                      className={`p-4 rounded-3xl space-y-2.5 ${
+                        analyticsData.budgetedCategories.length > 0 ? 'xl:col-span-3' : 'xl:col-span-6'
+                      } ${theme.card}`}
+                    >
                       <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Account Share</h4>
                       <div className="space-y-2.5">
                         {analyticsData.walletBreakdown.map((account) => (
@@ -742,7 +804,7 @@ export function InsightsTab({
           ) : (
             <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 md:items-start">
               {/* Concise Non-Duplicated Habit Metrics */}
-              <div className="grid grid-cols-3 gap-2 md:gap-3 md:col-span-2">
+              <div className="grid grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3 md:col-span-2">
                 <div className={`p-3 rounded-3xl flex flex-col justify-between ${theme.card}`}>
                   <span className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>🎯 Median</span>
                   <p className={`text-base font-display font-bold tabular-nums mt-1 ${theme.textAccent}`}>
@@ -768,6 +830,18 @@ export function InsightsTab({
                   </p>
                   <span className={`text-[10.5px] font-semibold ${theme.textSecondary}`}>
                     {analyticsData.noSpendDays} of {analyticsData.effectiveDays}d
+                  </span>
+                </div>
+
+                <div className={`hidden lg:flex lg:flex-col lg:justify-between p-3 rounded-3xl ${theme.card}`}>
+                  <span className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>🏆 Peak Day</span>
+                  <p className={`text-base font-display font-bold tabular-nums mt-1 truncate ${theme.transferText}`}>
+                    {analyticsData.peakDow?.amount > 0 ? analyticsData.peakDow.label : '—'}
+                  </p>
+                  <span className={`text-[10.5px] font-semibold tabular-nums truncate ${theme.textSecondary}`}>
+                    {analyticsData.peakDow?.amount > 0
+                      ? `${formatAmount(Math.round(analyticsData.peakDow.amount))} (${analyticsData.peakDow.sharePct}%)`
+                      : 'No spend yet'}
                   </span>
                 </div>
               </div>

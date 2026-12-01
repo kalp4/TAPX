@@ -72,7 +72,10 @@ export function KeypadTab({
   recentTransactions = [],
   resolveTxCategory,
   onOpenEditTransaction,
-  hasOpenModal = false
+  hasOpenModal = false,
+  splitSummary = null,
+  analyticsData = null,
+  onSelectTab = null
 }) {
   const clearHoldTimerRef = useRef(null);
   const didLongClearRef = useRef(false);
@@ -185,11 +188,110 @@ export function KeypadTab({
     ? 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(200, 255, 46, 0.09) 0%, rgba(200, 255, 46, 0) 70%)'
     : 'radial-gradient(ellipse 85% 65% at 50% 0%, rgba(200, 255, 46, 0.16) 0%, rgba(200, 255, 46, 0) 70%)';
 
+  const renderRecentEntriesCard = (visibilityClass, maxItems = 6) =>
+    recentTransactions.length > 0 ? (
+      <div className={`${visibilityClass} flex-col p-3.5 rounded-3xl space-y-2.5 overflow-hidden ${theme.card}`}>
+        <div className="flex items-center justify-between px-0.5 shrink-0">
+          <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
+            Recent Entries
+          </span>
+          {onSelectTab ? (
+            <button
+              type="button"
+              onClick={() => {
+                playQuickChip();
+                onSelectTab('wallets');
+              }}
+              className={`text-[10.5px] font-display font-bold tactile-press ${theme.textAccent}`}
+            >
+              View all →
+            </button>
+          ) : (
+            <span className={`text-[10.5px] font-semibold ${theme.textMuted}`}>Click to edit</span>
+          )}
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-1.5 pr-0.5">
+          {recentTransactions.slice(0, maxItems).map((tx, index) => {
+            const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
+            const destinationAccount = accounts.find((item) => item.id === tx.to_wallet_id);
+            const resolved = resolveTxCategory ? resolveTxCategory(tx) : { category: null, cleanNote: tx.note || '' };
+            const isSettlement = isSettlementTx(tx);
+            const badgeColor =
+              tx.type === 'transfer'
+                ? theme.transferHex
+                : isSettlement
+                ? theme.infoHex
+                : tx.type === 'income'
+                ? theme.incomeHex
+                : getCategoryAccentColor(resolved.category, index);
+
+            return (
+              <button
+                key={tx.id}
+                type="button"
+                onClick={() => onOpenEditTransaction?.(tx)}
+                className={`w-full p-2 rounded-2xl flex items-center justify-between gap-2 text-left cursor-pointer tactile-press ${theme.listRow}`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
+                    style={{ backgroundColor: badgeColor }}
+                  >
+                    {tx.type === 'transfer'
+                      ? '⇄'
+                      : isSettlement
+                      ? '🤝'
+                      : resolved.category?.icon || (tx.type === 'income' ? '💰' : '💸')}
+                  </span>
+                  <div className="min-w-0">
+                    <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>
+                      {tx.type === 'transfer'
+                        ? `${sourceAccount?.name || 'Account'} → ${destinationAccount?.name || 'Account'}`
+                        : resolved.cleanNote ||
+                          (isSettlement ? 'Split Payback' : resolved.category?.name) ||
+                          (tx.type === 'income' ? 'Income' : 'Expense')}
+                    </p>
+                    <p className={`text-[10.5px] font-medium truncate ${theme.textMuted}`}>
+                      {sourceAccount?.name || 'Account'}
+                      {tx.created_at ? ` · ${formatDayGroupLabel(tx.created_at)}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-xs font-display font-bold tabular-nums shrink-0 ${
+                    tx.type === 'income'
+                      ? theme.incomeText
+                      : tx.type === 'transfer'
+                      ? theme.transferText
+                      : theme.textPrimary
+                  }`}
+                >
+                  {privacyMode
+                    ? `${currencySymbol}•••`
+                    : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
+                        tx.amount || 0
+                      ).toLocaleString('en-IN')}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    ) : (
+      <div className={`${visibilityClass} flex-col items-center justify-center text-center p-4 rounded-3xl ${theme.card}`}>
+        <span className="text-xl mb-1" aria-hidden="true">🧾</span>
+        <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>No recent entries</p>
+        <p className={`text-[11px] font-medium mt-0.5 ${theme.textMuted}`}>
+          Transactions you log appear here for quick editing.
+        </p>
+      </div>
+    );
+
   return (
     <div
-      className={`flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar pb-[calc(84px+max(10px,env(safe-area-inset-bottom)))] md:grid md:grid-cols-12 md:gap-5 md:items-start lg:items-stretch lg:pb-6 ${tabTransitionClass}`}
+      className={`flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar md:grid md:grid-cols-12 md:gap-5 md:items-start lg:gap-6 lg:items-stretch lg:overflow-hidden lg:pb-6 ${tabTransitionClass}`}
     >
-      <div className="contents md:flex md:flex-col md:gap-3 md:col-span-7 md:min-w-0">
+      <div className="contents md:flex md:flex-col md:gap-3 md:col-span-7 xl:col-span-5 md:min-w-0 lg:min-h-0 lg:overflow-y-auto lg:custom-scroll lg:pr-1 lg:pb-1">
         <SegmentedControl
           theme={theme}
           ariaLabel="Transaction type"
@@ -297,73 +399,73 @@ export function KeypadTab({
             {decimalDisplay !== undefined && <span className="text-[0.68em] opacity-85">.{decimalDisplay}</span>}
           </div>
 
-          <div className={`relative z-10 mt-1.5 w-full max-w-[280px] md:max-w-sm rounded-full px-4 py-1.5 transition-colors ${theme.notePill}`}>
-          <input
-            ref={noteInputRef}
-            type="text"
-            enterKeyHint="done"
-            aria-label="Transaction note"
-            placeholder={entryType === 'transfer' ? 'Transfer note (e.g. ATM)...' : 'Add a note...'}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-            }}
-            className={`w-full bg-transparent text-center text-[16px] leading-snug font-medium focus:outline-none ${theme.textSecondary}`}
-          />
-        </div>
-
-        {amountStr === '0' && recurringPresets.length > 0 ? (
-          <div className="relative z-10 w-full flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar justify-start sm:justify-center -mx-1 px-1 pb-1">
-            {recurringPresets.map((preset) => (
-              <button
-                key={preset.key}
-                type="button"
-                title={`Apply ${preset.label}`}
-                onClick={() => onApplyPreset(preset)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.chipSoft}`}
-              >
-                <span className={`text-[10px] opacity-70 ${theme.textMuted}`} aria-hidden="true">↻</span>
-                <span>{preset.icon}</span>
-                <span className="max-w-[74px] truncate">{preset.label}</span>
-                <span className={`tabular-nums ${theme.textMuted}`}>
-                  {currencySymbol}{preset.amount.toLocaleString('en-IN')}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="relative z-10 flex items-center gap-1.5 mt-2 pb-0.5">
-            {QUICK_ADD_AMOUNTS.map((increment) => (
-              <button
-                key={increment}
-                type="button"
-                onClick={() => onQuickAddAmount(increment)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums tactile-press ${theme.pillIdle}`}
-              >
-                +{currencySymbol}{increment >= 1000 ? '1k' : increment}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {isSplitActive && (
-          <div className={`relative z-10 w-full mt-2 pt-2 border-t border-dashed ${theme.divider}`}>
-            <SplitSharePicker
-              theme={theme}
-              totalAmount={numericAmount}
-              currencySymbol={currencySymbol}
-              splitState={splitConfig}
-              onChange={setSplitConfig}
-              compact
+          <div className={`relative z-10 mt-1.5 w-full max-w-[280px] md:max-w-md xl:max-w-full rounded-full px-4 py-1.5 transition-colors ${theme.notePill}`}>
+            <input
+              ref={noteInputRef}
+              type="text"
+              enterKeyHint="done"
+              aria-label="Transaction note"
+              placeholder={entryType === 'transfer' ? 'Transfer note (e.g. ATM)...' : 'Add a note...'}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+              className={`w-full bg-transparent text-center text-[16px] leading-snug font-medium focus:outline-none ${theme.textSecondary}`}
             />
           </div>
-        )}
 
-        {selectedAccount && (
-          <div
-            className={`relative z-10 mt-2 pt-1.5 border-t border-dashed w-full flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold ${theme.divider} ${theme.textMuted}`}
-          >
+          {amountStr === '0' && recurringPresets.length > 0 ? (
+            <div className={`relative z-10 w-full flex items-center gap-1.5 ${isSplitActive ? 'mt-1.5 md:mt-2' : 'mt-2'} overflow-x-auto no-scrollbar justify-start sm:justify-center md:flex-wrap md:overflow-visible -mx-1 px-1 pb-1 md:mx-0 md:px-0`}>
+              {recurringPresets.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  title={`Apply ${preset.label}`}
+                  onClick={() => onApplyPreset(preset)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.chipSoft}`}
+                >
+                  <span className={`text-[10px] opacity-70 ${theme.textMuted}`} aria-hidden="true">↻</span>
+                  <span>{preset.icon}</span>
+                  <span className="max-w-[74px] truncate">{preset.label}</span>
+                  <span className={`tabular-nums ${theme.textMuted}`}>
+                    {currencySymbol}{preset.amount.toLocaleString('en-IN')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className={`relative z-10 flex items-center gap-1.5 ${isSplitActive ? 'mt-1.5 md:mt-2' : 'mt-2'} pb-0.5`}>
+              {QUICK_ADD_AMOUNTS.map((increment) => (
+                <button
+                  key={increment}
+                  type="button"
+                  onClick={() => onQuickAddAmount(increment)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums tactile-press ${theme.pillIdle}`}
+                >
+                  +{currencySymbol}{increment >= 1000 ? '1k' : increment}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {isSplitActive && (
+            <div className={`relative z-10 w-full mt-1.5 pt-1.5 md:mt-2 md:pt-2 border-t border-dashed ${theme.divider}`}>
+              <SplitSharePicker
+                theme={theme}
+                totalAmount={numericAmount}
+                currencySymbol={currencySymbol}
+                splitState={splitConfig}
+                onChange={setSplitConfig}
+                compact
+              />
+            </div>
+          )}
+
+          {selectedAccount && (
+            <div
+              className={`relative z-10 ${isSplitActive ? 'mt-1.5 pt-1.5 md:mt-2' : 'mt-2 pt-1.5'} border-t border-dashed w-full flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold ${theme.divider} ${theme.textMuted}`}
+            >
             <span
               className={`w-2 h-2 rounded-full border shrink-0 ${theme.badgeBorder}`}
               style={{ backgroundColor: selectedAccount.color || theme.accentHex }}
@@ -551,9 +653,9 @@ export function KeypadTab({
         </div>
       </div>
 
-      {/* Numeric Keypad & Desktop Recent Entries */}
-      <div className="flex-1 min-h-0 flex flex-col justify-end gap-2 md:flex-none md:col-span-5 md:min-w-0 md:justify-start md:gap-3">
-        <div className="flex-1 min-h-[164px] max-h-[296px] md:flex-none md:min-h-0 md:max-h-none grid grid-cols-3 grid-rows-4 gap-2 md:gap-2.5">
+      {/* Numeric Keypad & Desktop Activity Rail */}
+      <div className="flex-1 min-h-[232px] flex flex-col justify-end gap-2 md:flex-none md:col-span-5 md:min-h-0 md:min-w-0 md:justify-start md:gap-3 lg:h-full xl:col-span-4">
+        <div className="flex-1 min-h-[176px] max-h-[296px] md:flex-none md:min-h-0 md:max-h-none lg:h-[264px] xl:h-[304px] grid grid-cols-3 grid-rows-4 gap-2 md:gap-2.5">
           {NUMPAD_KEYS.map((key) => (
             <button
               key={key}
@@ -577,7 +679,7 @@ export function KeypadTab({
               onPointerUp={cancelClearHold}
               onPointerLeave={cancelClearHold}
               onPointerCancel={cancelClearHold}
-              className={`h-full min-h-[38px] max-h-[68px] md:h-[58px] lg:h-[60px] md:max-h-[64px] rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
+              className={`h-full min-h-[38px] max-h-[68px] md:h-[58px] lg:h-full md:max-h-none rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
                 key === 'DEL'
                   ? theme.numpadKeyDelete
                   : key === '.'
@@ -617,83 +719,84 @@ export function KeypadTab({
           {isCustomDate ? ` · ${dateChipLabel}` : ''}
         </button>
 
-        {recentTransactions.length > 0 && (
-          <div className={`hidden lg:flex lg:flex-col p-3.5 rounded-3xl space-y-2 ${theme.card}`}>
-            <div className="flex items-center justify-between px-0.5">
-              <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
-                Recent Entries
-              </span>
-              <span className={`text-[10.5px] font-semibold ${theme.textMuted}`}>Click to edit</span>
-            </div>
-            <div className="space-y-1.5">
-              {recentTransactions.slice(0, 4).map((tx, index) => {
-                const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
-                const destinationAccount = accounts.find((item) => item.id === tx.to_wallet_id);
-                const resolved = resolveTxCategory ? resolveTxCategory(tx) : { category: null, cleanNote: tx.note || '' };
-                const isSettlement = isSettlementTx(tx);
-                const badgeColor =
-                  tx.type === 'transfer'
-                    ? theme.transferHex
-                    : isSettlement
-                    ? theme.infoHex
-                    : tx.type === 'income'
-                    ? theme.incomeHex
-                    : getCategoryAccentColor(resolved.category, index);
+        <div className={`hidden xl:flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-[11px] font-semibold shrink-0 ${theme.well} ${theme.textMuted}`}>
+          <span><strong className={theme.textPrimary}>0–9 .</strong> Type</span>
+          <span><strong className={theme.textPrimary}>⌫</strong> Del</span>
+          <span><strong className={theme.textPrimary}>Esc</strong> Clear</span>
+          <span><strong className={theme.textPrimary}>↵</strong> Save</span>
+        </div>
 
-                return (
-                  <button
-                    key={tx.id}
-                    type="button"
-                    onClick={() => onOpenEditTransaction?.(tx)}
-                    className={`w-full p-2 rounded-2xl flex items-center justify-between gap-2 text-left cursor-pointer tactile-press ${theme.listRow}`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
-                        style={{ backgroundColor: badgeColor }}
-                      >
-                        {tx.type === 'transfer'
-                          ? '⇄'
-                          : isSettlement
-                          ? '🤝'
-                          : resolved.category?.icon || (tx.type === 'income' ? '💰' : '💸')}
-                      </span>
-                      <div className="min-w-0">
-                        <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>
-                          {tx.type === 'transfer'
-                            ? `${sourceAccount?.name || 'Account'} → ${destinationAccount?.name || 'Account'}`
-                            : resolved.cleanNote ||
-                              (isSettlement ? 'Split Payback' : resolved.category?.name) ||
-                              (tx.type === 'income' ? 'Income' : 'Expense')}
-                        </p>
-                        <p className={`text-[10.5px] font-medium truncate ${theme.textMuted}`}>
-                          {sourceAccount?.name || 'Account'}
-                          {tx.created_at ? ` · ${formatDayGroupLabel(tx.created_at)}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-xs font-display font-bold tabular-nums shrink-0 ${
-                        tx.type === 'income'
-                          ? theme.incomeText
-                          : tx.type === 'transfer'
-                          ? theme.transferText
-                          : theme.textPrimary
-                      }`}
-                    >
-                      {privacyMode
-                        ? `${currencySymbol}•••`
-                        : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
-                            tx.amount || 0
-                          ).toLocaleString('en-IN')}`}
-                    </span>
-                  </button>
-                );
-              })}
+        {renderRecentEntriesCard('hidden lg:flex xl:hidden lg:flex-1 lg:min-h-0', 8)}
+      </div>
+
+      {/* Desktop Right Activity & Period Pulse Column */}
+      <div className="hidden xl:flex xl:flex-col xl:col-span-3 xl:min-h-0 xl:gap-3">
+        {analyticsData && (
+          <div className={`p-3.5 rounded-3xl space-y-2.5 shrink-0 ${theme.card}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
+                {analyticsData.windowLabel || 'Period'} Pulse
+              </span>
+              {onSelectTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playQuickChip();
+                    onSelectTab('analytics');
+                  }}
+                  className={`text-[10.5px] font-display font-bold tactile-press ${theme.textAccent}`}
+                >
+                  Insights →
+                </button>
+              )}
             </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className={`p-2.5 rounded-2xl ${theme.well}`}>
+                <p className={`text-[10px] font-display font-bold uppercase ${theme.textMuted}`}>Spent</p>
+                <p className={`text-sm font-display font-bold tabular-nums truncate mt-0.5 ${theme.textPrimary}`}>
+                  {privacyMode
+                    ? `${currencySymbol}••••`
+                    : `${currencySymbol}${Math.round(analyticsData.totalExpense || 0).toLocaleString('en-IN')}`}
+                </p>
+              </div>
+              <div className={`p-2.5 rounded-2xl ${theme.well}`}>
+                <p className={`text-[10px] font-display font-bold uppercase ${theme.textMuted}`}>Daily Avg</p>
+                <p className={`text-sm font-display font-bold tabular-nums truncate mt-0.5 ${theme.textAccent}`}>
+                  {privacyMode
+                    ? `${currencySymbol}•••`
+                    : `${currencySymbol}${Math.round(analyticsData.dailyAvgExpense || 0).toLocaleString('en-IN')}/d`}
+                </p>
+              </div>
+            </div>
+
+            {splitSummary?.totalPendingOwed > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  playQuickChip();
+                  onSelectTab?.('wallets');
+                }}
+                className={`w-full px-3 py-2 rounded-2xl flex items-center justify-between text-[11px] font-display font-bold tactile-press ${theme.transferSoft}`}
+              >
+                <span>🤝 Owed to you</span>
+                <span className="tabular-nums">
+                  {privacyMode
+                    ? `${currencySymbol}••••`
+                    : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
+                </span>
+              </button>
+            )}
           </div>
         )}
+
+        {renderRecentEntriesCard('flex flex-1 min-h-0', 12)}
       </div>
+
+      <div
+        aria-hidden="true"
+        className="h-[calc(82px+max(10px,env(safe-area-inset-bottom)))] md:h-[calc(74px+max(10px,env(safe-area-inset-bottom)))] md:col-span-12 shrink-0 lg:hidden"
+      />
     </div>
   );
 }

@@ -493,7 +493,7 @@ export function BottomSheet({
         onClick={(e) => e.stopPropagation()}
         onSubmit={onSubmit}
         aria-busy={busy}
-        className={`w-full max-w-md md:max-w-lg max-h-[88dvh] overflow-y-auto custom-scroll rounded-[32px] md:rounded-[28px] p-5 pt-2.5 md:pt-5 pb-[max(env(safe-area-inset-bottom,0px),20px)] md:pb-5 space-y-3.5 ${theme.sheetBg}`}
+        className={`w-full max-w-md md:max-w-lg lg:max-w-xl max-h-[88dvh] overflow-y-auto custom-scroll rounded-[32px] md:rounded-[28px] p-5 pt-2.5 md:pt-5 pb-[max(env(safe-area-inset-bottom,0px),20px)] md:pb-5 space-y-3.5 ${theme.sheetBg}`}
         style={{
           transform,
           transition: isDragging ? 'none' : 'transform 250ms cubic-bezier(0.32, 0.72, 0, 1)'
@@ -573,6 +573,7 @@ export function SplitSharePicker({
   const customDivisor = Math.max(2, Math.min(99, Math.floor(Number(splitState.divisor) || 5)));
   const isCustomN = splitState.mode === 'fraction' && Boolean(splitState.isCustomN);
   const exceedsSettled = settledFloor > 0 && preview.owed < settledFloor;
+  const chipSizeClass = compact ? 'px-2 py-1 text-[10.5px] sm:px-2.5 sm:text-[11px]' : 'px-2.5 py-1 text-[11px]';
 
   const selectPreset = (patch) => {
     playQuickChip();
@@ -586,7 +587,7 @@ export function SplitSharePicker({
 
   return (
     <div className="w-full space-y-1.5">
-      <div className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-1.5 ${compact ? 'justify-start sm:justify-center' : ''}`}>
+      <div className={`flex flex-wrap items-center gap-1.5 pt-0.5 pb-1 ${compact ? 'justify-center' : 'justify-start'}`}>
         {[2, 3, 4].map((n) => {
           const active = splitState.mode === 'fraction' && !isCustomN && Number(splitState.divisor) === n;
           return (
@@ -595,7 +596,7 @@ export function SplitSharePicker({
               type="button"
               aria-pressed={active}
               onClick={() => selectPreset({ mode: 'fraction', divisor: n, isCustomN: false })}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums shrink-0 tactile-press ${
+              className={`${chipSizeClass} rounded-full font-display font-bold tabular-nums shrink-0 tactile-press ${
                 active ? theme.pillActive : theme.pillIdle
               }`}
             >
@@ -614,7 +615,7 @@ export function SplitSharePicker({
               divisor: Number(splitState.divisor) >= 5 ? Number(splitState.divisor) : 5
             })
           }
-          className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums shrink-0 tactile-press ${
+          className={`${chipSizeClass} rounded-full font-display font-bold tabular-nums shrink-0 tactile-press ${
             isCustomN ? theme.pillActive : theme.pillIdle
           }`}
         >
@@ -625,7 +626,7 @@ export function SplitSharePicker({
           type="button"
           aria-pressed={splitState.mode === 'owed'}
           onClick={() => selectPreset({ mode: 'owed', isCustomN: false })}
-          className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${
+          className={`${chipSizeClass} rounded-full font-display font-bold shrink-0 tactile-press ${
             splitState.mode === 'owed' ? theme.pillActive : theme.pillIdle
           }`}
         >
@@ -647,7 +648,7 @@ export function SplitSharePicker({
                   : ''
             })
           }
-          className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${
+          className={`${chipSizeClass} rounded-full font-display font-bold shrink-0 tactile-press ${
             splitState.mode === 'custom' ? theme.pillActive : theme.pillIdle
           }`}
         >
@@ -656,9 +657,9 @@ export function SplitSharePicker({
       </div>
 
       {isCustomN && (
-        <div className={`flex items-center justify-between gap-2 px-3 py-1 rounded-full text-[11px] ${theme.notePill}`}>
-          <span className={`font-display font-bold ${theme.textSecondary}`}>Split by (n)</span>
-          <div className="flex items-center gap-1.5">
+        <div className={`flex items-center justify-between gap-2 px-3 py-1 rounded-full text-[11px] min-w-0 ${theme.notePill}`}>
+          <span className={`font-display font-bold truncate ${theme.textSecondary}`}>Split by (n)</span>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               aria-label="Decrease split count"
@@ -707,7 +708,7 @@ export function SplitSharePicker({
       )}
 
       {splitState.mode === 'custom' && (
-        <div className={`flex items-center justify-between gap-2 px-3 py-1 rounded-full text-[11px] ${theme.notePill}`}>
+        <div className={`flex items-center justify-between gap-2 px-3 py-1 rounded-full text-[11px] min-w-0 ${theme.notePill}`}>
           <span className={`font-display font-bold shrink-0 ${theme.textSecondary}`}>
             Your share ({currencySymbol})
           </span>
@@ -722,7 +723,7 @@ export function SplitSharePicker({
             onChange={(e) =>
               onChange({ ...splitState, enabled: true, mode: 'custom', isCustomN: false, customShare: e.target.value })
             }
-            className={`w-24 text-right bg-transparent text-[16px] leading-none font-display font-bold tabular-nums focus:outline-none ${
+            className={`min-w-0 w-24 max-w-[45%] text-right bg-transparent text-[16px] leading-none font-display font-bold tabular-nums focus:outline-none ${
               preview.invalid || exceedsSettled ? theme.expenseText : theme.textPrimary
             }`}
           />

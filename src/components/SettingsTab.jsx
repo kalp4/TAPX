@@ -79,8 +79,8 @@ export function SettingsTab({
     <div
       className={`flex-1 min-h-0 custom-scroll pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6 ${tabTransitionClass}`}
     >
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5 lg:items-start">
-        <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:col-span-5">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5 xl:gap-6 lg:items-start">
+        <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:col-span-5 xl:col-span-4">
           <div className={`p-4 rounded-3xl space-y-2.5 ${theme.card}`}>
         <div className="flex items-center justify-between">
           <div>
@@ -224,7 +224,7 @@ export function SettingsTab({
           {renderSessionCard('hidden lg:flex')}
         </div>
 
-        <div className="contents lg:block lg:col-span-7">
+        <div className="contents lg:block lg:col-span-7 xl:col-span-8">
           <div className={`space-y-2.5 ${settingsSection === 'budgets' ? 'block animate-tab-right' : 'hidden lg:block'}`}>
             <div className="flex items-center justify-between px-1">
               <span className={`text-[11px] font-display font-bold ${theme.textMuted}`}>
@@ -239,7 +239,7 @@ export function SettingsTab({
               </button>
             </div>
 
-            <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-2.5 lg:block lg:space-y-2">
+            <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-2.5 lg:grid-cols-1 lg:gap-2 xl:grid-cols-2 xl:gap-2.5">
             {categories.map((category, index) => {
               const spent = currentMonthSpendByCat[category.id] || 0;
               const budget = Number(category.monthly_budget) || 0;

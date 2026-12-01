@@ -27,6 +27,7 @@ export function AccountsTab({
   activitySplitOnly,
   setActivitySplitOnly,
   splitSummary,
+  matchingSummary = null,
   groupedTransactions,
   visibleCount,
   totalMatchedCount,
@@ -77,8 +78,8 @@ export function AccountsTab({
     );
 
   return (
-    <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch ${tabTransitionClass}`}>
-      <div className="contents lg:flex lg:flex-col lg:col-span-4 lg:min-h-0 lg:gap-2.5">
+    <div className={`flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden lg:grid lg:grid-cols-12 lg:gap-5 xl:gap-6 lg:items-stretch ${tabTransitionClass}`}>
+      <div className="contents lg:flex lg:flex-col lg:col-span-4 xl:col-span-5 lg:min-h-0 lg:gap-2.5">
         <div className="shrink-0 lg:shrink lg:flex-1 lg:min-h-0 lg:flex lg:flex-col space-y-1.5">
           <div className="flex items-center justify-between shrink-0">
             <h3 className={`text-xs font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
@@ -98,7 +99,7 @@ export function AccountsTab({
             )}
           </div>
 
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2.5 md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:mx-0 md:px-0 md:pb-1 lg:flex lg:flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden lg:pb-6 lg:pr-0.5">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1 pt-0.5 pb-2.5 md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:mx-0 md:px-0 md:pb-1 lg:flex lg:flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden lg:pb-6 lg:pr-0.5 xl:grid xl:grid-cols-2 xl:auto-rows-max xl:gap-2.5">
             {accounts.map((account, index) => {
               const isFiltered = activityAccountFilter === account.id;
               const accent = account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
@@ -228,7 +229,7 @@ export function AccountsTab({
       </div>
 
       {/* Right Pane: Search, Filter & Transaction Feed */}
-      <div className="contents lg:flex lg:flex-col lg:col-span-8 lg:min-h-0 lg:gap-3">
+      <div className="contents lg:flex lg:flex-col lg:col-span-8 xl:col-span-7 lg:min-h-0 lg:gap-3">
         {/* Search and Type Filter Controls */}
         <div className="flex items-center gap-2 shrink-0">
           <div className={`flex-1 min-w-0 flex items-center gap-2 px-3.5 py-2 rounded-full ${theme.input}`}>
@@ -266,6 +267,45 @@ export function AccountsTab({
         </div>
 
         {renderSplitBanner('flex lg:hidden')}
+
+        {matchingSummary && (
+          <div className="hidden lg:grid lg:grid-cols-3 gap-2.5 shrink-0">
+            <div className={`px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 ${theme.card}`}>
+              <span className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
+                Outflow
+              </span>
+              <span className={`text-sm font-display font-bold tabular-nums truncate ${theme.expenseText}`}>
+                {privacyMode
+                  ? `${currencySymbol}••••`
+                  : `-${currencySymbol}${matchingSummary.outflow.toLocaleString('en-IN')}`}
+              </span>
+            </div>
+            <div className={`px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 ${theme.card}`}>
+              <span className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
+                Inflow
+              </span>
+              <span className={`text-sm font-display font-bold tabular-nums truncate ${theme.incomeText}`}>
+                {privacyMode
+                  ? `${currencySymbol}••••`
+                  : `+${currencySymbol}${matchingSummary.inflow.toLocaleString('en-IN')}`}
+              </span>
+            </div>
+            <div className={`px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 ${theme.card}`}>
+              <span className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
+                {matchingSummary.count} {matchingSummary.count === 1 ? 'Entry' : 'Entries'}
+              </span>
+              <span
+                className={`text-sm font-display font-bold tabular-nums truncate ${
+                  matchingSummary.net >= 0 ? theme.incomeText : theme.textPrimary
+                }`}
+              >
+                {privacyMode
+                  ? `${currencySymbol}••••`
+                  : `${matchingSummary.net >= 0 ? '+' : '-'}${currencySymbol}${Math.abs(matchingSummary.net).toLocaleString('en-IN')}`}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Transaction Feed */}
         <div className="flex-1 min-h-0 custom-scroll space-y-3 pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6">
@@ -305,6 +345,8 @@ export function AccountsTab({
                   </span>
                 </div>
               </div>
+
+              <div className="space-y-1.5 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-2">
 
               {group.items.map((tx, index) => {
                 const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
@@ -428,6 +470,7 @@ export function AccountsTab({
                   </button>
                 );
               })}
+              </div>
             </div>
           ))
         )}

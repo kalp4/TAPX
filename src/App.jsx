@@ -1409,6 +1409,22 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     });
   }, [transactions, activityAccountFilter, activityTypeFilter, activitySplitOnly, activitySearch, accountById, resolveTxCategory, splitSummary]);
 
+  const matchingSummary = useMemo(() => {
+    let inflow = 0;
+    let outflow = 0;
+    matchingTransactions.forEach((tx) => {
+      const amt = Number(tx.amount) || 0;
+      if (tx.type === 'income') inflow += amt;
+      else if (tx.type === 'expense') outflow += getPersonalExpenseAmount(tx);
+    });
+    return {
+      inflow: roundMoney(inflow),
+      outflow: roundMoney(outflow),
+      net: roundMoney(inflow - outflow),
+      count: matchingTransactions.length
+    };
+  }, [matchingTransactions]);
+
   const groupedTransactions = useMemo(() => {
     const groups = [];
     const byLabel = new Map();
@@ -1492,7 +1508,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   if ((isAuthChecking && !session) || (isLoggingIn && !session)) {
     return (
-      <div className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col items-center justify-center gap-4 p-6 max-w-md md:max-w-3xl lg:max-w-[1240px] mx-auto overflow-hidden`}>
+      <div className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none flex flex-col items-center justify-center gap-4 p-6 max-w-md md:max-w-4xl lg:max-w-none mx-auto overflow-hidden`}>
         <BrandLogo className="w-20 h-20 animate-bounce" />
         <div
           className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${
@@ -1587,12 +1603,12 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   return (
     <div
-      className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col max-w-md md:max-w-3xl md:px-2 lg:px-0 lg:max-w-[1240px] lg:flex-row mx-auto overflow-hidden relative select-none pt-[calc(env(safe-area-inset-top,0px)+22px)] lg:pt-0`}
+      className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none flex flex-col max-w-md md:max-w-4xl md:px-3 lg:px-0 lg:max-w-none lg:flex-row mx-auto overflow-hidden relative select-none pt-[calc(env(safe-area-inset-top,0px)+22px)] lg:pt-0`}
     >
       {/* Desktop & iPad Landscape Left Sidebar Rail */}
       <aside
         aria-label="Workspace sidebar"
-        className={`hidden lg:flex lg:flex-col lg:w-[250px] xl:w-[270px] shrink-0 border-r p-5 gap-4 overflow-y-auto custom-scroll ${theme.divider} ${
+        className={`hidden lg:flex lg:flex-col lg:w-[244px] xl:w-[268px] shrink-0 border-r p-5 gap-4 overflow-y-auto custom-scroll ${theme.divider} ${
           isDark ? 'bg-[#12141A]/55' : 'bg-[#FFFFFF]/70'
         }`}
         style={{
@@ -1600,16 +1616,30 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)'
         }}
       >
-        <div className="flex items-center gap-3 px-1">
-          <BrandLogo className="w-10 h-10" />
-          <div className="min-w-0">
-            <span className={`block text-xl font-display font-bold tracking-tight leading-none ${theme.textPrimary}`}>
-              Velo
-            </span>
-            <span className={`block text-[10.5px] font-semibold mt-0.5 ${theme.textMuted}`}>
-              Multi-Wallet Ledger
-            </span>
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-3 min-w-0">
+            <BrandLogo className="w-10 h-10" />
+            <div className="min-w-0">
+              <span className={`block text-xl font-display font-bold tracking-tight leading-none ${theme.textPrimary}`}>
+                Velo
+              </span>
+              <span className={`block text-[10.5px] font-semibold mt-0.5 ${theme.textMuted}`}>
+                Multi-Wallet Ledger
+              </span>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              playQuickChip();
+              setThemePref(isDark ? 'light' : 'dark');
+            }}
+            aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            className={`w-8 h-8 rounded-full flex items-center justify-center text-sm shrink-0 tactile-press ${theme.pillIdle}`}
+          >
+            {isDark ? '☀️' : '🌙'}
+          </button>
         </div>
 
         <div className={`p-3.5 rounded-3xl space-y-2.5 ${theme.card}`}>
@@ -1717,7 +1747,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         )}
 
         {dbError && (
-          <div role="alert" className={`relative z-10 mx-5 lg:mx-7 mt-1 lg:mt-4 p-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shrink-0 ${theme.warningBanner}`}>
+          <div role="alert" className={`relative z-10 mx-5 lg:mx-7 xl:mx-9 mt-1 lg:mt-4 p-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shrink-0 ${theme.warningBanner}`}>
             <span className="truncate">{dbError}</span>
             <button type="button" onClick={() => fetchWorkspaceData(userId, { force: true })} className="ml-2 underline font-extrabold shrink-0">
               Retry
@@ -1759,7 +1789,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
         {/* Desktop & iPad Landscape Compact Workspace Header */}
         <header
-          className="hidden lg:flex items-center justify-between gap-3 px-7 pb-3 shrink-0"
+          className="hidden lg:flex items-center justify-between gap-3 px-7 xl:px-9 pb-3 shrink-0"
           style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)' }}
         >
           <div className="min-w-0">
@@ -1785,7 +1815,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           )}
         </header>
 
-        <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden px-5 lg:px-7">
+        <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden px-5 lg:px-7 xl:px-9">
           {activeTab === 'pad' && (
             <KeypadTab
               key="tab-pad"
@@ -1822,10 +1852,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
               onSubmitTransaction={submitTransaction}
               splitConfig={splitConfig}
               setSplitConfig={setSplitConfig}
-              recentTransactions={transactions.slice(0, 5)}
+              recentTransactions={transactions.slice(0, 12)}
               resolveTxCategory={resolveTxCategory}
               onOpenEditTransaction={openEditTransactionModal}
               hasOpenModal={hasOpenModal}
+              splitSummary={splitSummary}
+              analyticsData={analyticsData}
+              onSelectTab={selectTab}
               onOpenNewAccount={() => {
                 playModalOpen();
                 setPendingDeleteId(null);
@@ -1857,6 +1890,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
               activitySplitOnly={activitySplitOnly}
               setActivitySplitOnly={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySplitOnly(next); }}
               splitSummary={splitSummary}
+              matchingSummary={matchingSummary}
               groupedTransactions={groupedTransactions}
               visibleCount={Math.min(activityLimit, matchingTransactions.length)}
               totalMatchedCount={matchingTransactions.length}
