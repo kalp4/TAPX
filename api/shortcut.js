@@ -21,6 +21,78 @@ const CATEGORY_KEYS = [
 const INCOME_CATEGORY_PATTERN = /income|allowance|salary/i;
 const EXPENSE_TOKEN_PATTERN = /^(expense|spent|spend|debit|-)$/i;
 const INCOME_TOKEN_PATTERN = /^(income|earned|earn|credit|\+)$/i;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_SHORTHAND_QUERY_LEN = 500;
+const MAX_AMOUNT = 1_000_000_000;
+const STRICT_NUMBER_PATTERN = /^[₹$€£]?\s*(\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3}|\d+)(\.\d+)?$/;
+
+const META_CACHE_TTL_MS = Number(process.env.SHORTCUT_META_CACHE_MS ?? 30_000);
+const META_CACHE_MAX = 1000;
+const IDEMPOTENCY_TTL_MS = 5 * 60_000;
+const IDEMPOTENCY_MAX = 2000;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_BUCKETS = 5000;
+
+let cachedSupabase = null;
+let cachedSupabaseConfig = '';
+const metaCache = new Map();
+const idempotencyCache = new Map();
+const rateBuckets = new Map();
+
+function getSupabaseClient(supabaseUrl, supabaseKey) {
+  const configKey = `${supabaseUrl}::${supabaseKey}`;
+  if (!cachedSupabase || cachedSupabaseConfig !== configKey) {
+    cachedSupabase = createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false
+      }
+    });
+    cachedSupabaseConfig = configKey;
+  }
+  return cachedSupabase;
+}
+
+function getRateLimitMax() {
+  const raw = process.env.SHORTCUT_RATE_LIMIT_MAX;
+  if (raw === undefined || raw === '') return 120;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 120;
+}
+
+function checkRateLimit(bucketKey) {
+  const limit = getRateLimitMax();
+  if (limit === 0) return { allowed: true, retryAfterSec: 0 };
+
+  const now = Date.now();
+  const entry = rateBuckets.get(bucketKey);
+  if (!entry || now >= entry.resetAt) {
+    if (rateBuckets.size >= RATE_LIMIT_MAX_BUCKETS) {
+      const oldestKey = rateBuckets.keys().next().value;
+      if (oldestKey !== undefined) rateBuckets.delete(oldestKey);
+    }
+    rateBuckets.set(bucketKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  entry.count += 1;
+  if (entry.count > limit) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000))
+    };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function setSecurityHeaders(res, contentType = 'text/plain; charset=utf-8') {
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+}
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -39,17 +111,44 @@ function unwrapSingleElement(value) {
 
 function isScalarCandidate(value) {
   const scalar = unwrapSingleElement(value);
-  if (scalar === undefined || scalar === null || Array.isArray(scalar)) return false;
+  if (scalar === undefined || scalar === null || Array.isArray(scalar) || typeof scalar === 'object') return false;
   const text = String(scalar).trim();
   if (!text || text.includes('\n')) return false;
   // Reject concatenated menu list dumps when the full category catalog is passed as text.
   return !(text.includes('Food & Drinks') && text.includes('Groceries'));
 }
 
+function parsePositiveMoney(raw) {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || raw <= 0 || raw > MAX_AMOUNT) return 0;
+    return Math.round(raw * 100) / 100;
+  }
+  const text = String(raw ?? '').trim();
+  if (!text) return 0;
+  const match = text.match(STRICT_NUMBER_PATTERN);
+  if (!match) return 0;
+  const value = Number(match[1].replace(/,/g, '') + (match[2] || ''));
+  if (!Number.isFinite(value) || value <= 0 || value > MAX_AMOUNT) return 0;
+  return Math.round(value * 100) / 100;
+}
+
+class PayloadTooLargeError extends Error {
+  constructor() {
+    super('Request body exceeds maximum allowed size');
+    this.name = 'PayloadTooLargeError';
+    this.statusCode = 413;
+  }
+}
+
 async function readRequestBody(req) {
   if (req.body !== undefined && req.body !== null) {
-    return Buffer.isBuffer(req.body) ? req.body.toString('utf-8') : req.body;
+    if (Buffer.isBuffer(req.body)) {
+      if (req.body.byteLength > MAX_BODY_BYTES) throw new PayloadTooLargeError();
+      return req.body.toString('utf8');
+    }
+    return req.body;
   }
+
   if (
     req.readableEnded ||
     req.destroyed ||
@@ -58,52 +157,97 @@ async function readRequestBody(req) {
     return '';
   }
 
-  return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (chunk) => { body += chunk; });
-    req.on('end', () => resolve(body));
-    req.on('error', () => resolve(''));
+  const declaredLen = Number(req.headers['content-length']);
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_BODY_BYTES) {
+    if (typeof req.resume === 'function') req.resume();
+    throw new PayloadTooLargeError();
+  }
+
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    req.on('data', (chunk) => {
+      if (settled) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+      totalBytes += buf.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        settled = true;
+        if (typeof req.resume === 'function') req.resume();
+        reject(new PayloadTooLargeError());
+        return;
+      }
+      chunks.push(buf);
+    });
+
+    req.on('end', () => {
+      if (!settled) {
+        settled = true;
+        resolve(chunks.length ? Buffer.concat(chunks, totalBytes).toString('utf8') : '');
+      }
+    });
+
+    req.on('error', () => {
+      if (!settled) {
+        settled = true;
+        resolve('');
+      }
+    });
   });
+}
+
+function sanitizeNormalizedEntries(source, target) {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return;
+  for (const [key, val] of Object.entries(source)) {
+    const cleanKey = String(key).trim().toLowerCase();
+    if (!cleanKey || FORBIDDEN_KEYS.has(cleanKey)) continue;
+    target[cleanKey] = unwrapSingleElement(val);
+  }
 }
 
 function parseNormalizedPayload(rawBody, query = {}) {
   let parsed = {};
   if (typeof rawBody === 'object' && rawBody !== null && !Buffer.isBuffer(rawBody)) {
-    parsed = { ...rawBody };
+    if (!Array.isArray(rawBody)) parsed = rawBody;
   } else if (typeof rawBody === 'string') {
     const trimmed = rawBody.trim();
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      try { parsed = JSON.parse(trimmed); } catch { parsed = {}; }
+    if (trimmed.startsWith('{')) {
+      try {
+        const obj = JSON.parse(trimmed);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) parsed = obj;
+      } catch {
+        parsed = {};
+      }
+    } else if (trimmed.startsWith('[')) {
+      parsed = {};
     } else if (trimmed.includes('=')) {
-      try { parsed = Object.fromEntries(new URLSearchParams(trimmed).entries()); } catch { parsed = {}; }
+      try {
+        parsed = Object.fromEntries(new URLSearchParams(trimmed).entries());
+      } catch {
+        parsed = {};
+      }
     } else if (/^\d+(\.\d+)?$/.test(trimmed)) {
       parsed = { amount: trimmed };
     }
   }
 
-  const normalized = {};
-  for (const [key, val] of Object.entries({ ...query, ...parsed })) {
-    normalized[String(key).trim().toLowerCase()] = unwrapSingleElement(val);
-  }
+  const normalized = Object.create(null);
+  sanitizeNormalizedEntries(query, normalized);
+  sanitizeNormalizedEntries(parsed, normalized);
   return normalized;
 }
 
 function extractAmount(payload) {
   for (const key of AMOUNT_KEYS) {
-    const raw = payload[key];
-    if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
-      const value = Number(String(raw).replace(/[^0-9.]/g, ''));
-      if (!isNaN(value) && value > 0) return value;
-    }
+    const value = parsePositiveMoney(payload[key]);
+    if (value > 0) return value;
   }
 
   for (const [key, val] of Object.entries(payload)) {
-    if (key === 'token' || key === 'q') continue;
-    const text = String(val ?? '').trim();
-    if (/^[₹$€£]?\s*\d+(\.\d+)?$/.test(text)) {
-      const value = Number(text.replace(/[^0-9.]/g, ''));
-      if (!isNaN(value) && value > 0) return value;
-    }
+    if (key === 'token' || key === 'q' || key === 'idempotency_key' || key === 'request_id') continue;
+    const value = parsePositiveMoney(val);
+    if (value > 0) return value;
   }
   return 0;
 }
@@ -116,8 +260,15 @@ function extractShorthandAmount(rawQuery) {
     const match = token.match(/^([+-]?[₹$€£]?)(\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3}|\d+)(\.\d+)?$/);
     if (!match) continue;
     const value = Number(match[2].replace(/,/g, '') + (match[3] || ''));
-    if (Number.isFinite(value) && value > 0) {
-      candidates.push({ rawToken: token, value, hasPrefix: Boolean(match[1]) });
+    if (Number.isFinite(value) && value > 0 && value <= MAX_AMOUNT) {
+      const prefix = match[1] || '';
+      const sign = prefix.startsWith('+') ? '+' : prefix.startsWith('-') ? '-' : '';
+      candidates.push({
+        rawToken: token,
+        value: Math.round(value * 100) / 100,
+        hasPrefix: Boolean(prefix),
+        sign
+      });
     }
   }
 
@@ -126,7 +277,9 @@ function extractShorthandAmount(rawQuery) {
     const fallback = String(rawQuery || '').match(/(\d+(?:\.\d+)?)/);
     if (!fallback) return null;
     const value = Number(fallback[1]);
-    return value > 0 ? { rawToken: fallback[0], value } : null;
+    return Number.isFinite(value) && value > 0 && value <= MAX_AMOUNT
+      ? { rawToken: fallback[0], value: Math.round(value * 100) / 100, sign: '' }
+      : null;
   }
 
   const explicit = candidates.find((candidate) => candidate.hasPrefix);
@@ -134,7 +287,7 @@ function extractShorthandAmount(rawQuery) {
   return candidates.length > 1 ? [...candidates].sort((a, b) => b.value - a.value)[0] : candidates[0];
 }
 
-function normalizeTransactionType(rawType, queryText = '') {
+function normalizeTransactionType(rawType, queryText = '', amountPick = null) {
   const scalar = unwrapSingleElement(rawType);
   if (Array.isArray(scalar)) return 'expense';
 
@@ -142,6 +295,9 @@ function normalizeTransactionType(rawType, queryText = '') {
   if (text.includes('expense') && text.includes('income')) return 'expense';
   if (EXPENSE_TOKEN_PATTERN.test(text) || text.startsWith('expense') || text.startsWith('spent')) return 'expense';
   if (INCOME_TOKEN_PATTERN.test(text) || text.startsWith('income') || text.startsWith('earn')) return 'income';
+
+  if (amountPick?.sign === '+') return 'income';
+  if (amountPick?.sign === '-') return 'expense';
 
   const queryLower = String(queryText || '').trim().toLowerCase();
   return queryLower.startsWith('+') || /\b(income|earned|earn|received|salary|allowance)\b/.test(queryLower)
@@ -196,14 +352,15 @@ function findExactOrPartialMatch(candidate, items) {
 function resolveAccount(payload, payloadValues, dbAccounts) {
   for (const key of ACCOUNT_KEYS) {
     if (!isScalarCandidate(payload[key])) continue;
-    return findExactOrPartialMatch(payload[key], dbAccounts) || String(unwrapSingleElement(payload[key])).trim();
+    const match = findExactOrPartialMatch(payload[key], dbAccounts);
+    return { account: match || String(unwrapSingleElement(payload[key])).trim(), matched: Boolean(match) };
   }
   for (const val of payloadValues) {
     if (!isScalarCandidate(val)) continue;
     const match = findExactOrPartialMatch(val, dbAccounts);
-    if (match) return match;
+    if (match) return { account: match, matched: true };
   }
-  return dbAccounts[0] || 'UPI';
+  return { account: dbAccounts[0] || 'UPI', matched: true };
 }
 
 function resolveCategory(payload, payloadValues, dbCategories, matchedAccount, type) {
@@ -216,21 +373,28 @@ function resolveCategory(payload, payloadValues, dbCategories, matchedAccount, t
     if (!isScalarCandidate(payload[key])) continue;
     const text = String(unwrapSingleElement(payload[key])).trim();
     if (isIgnoredToken(text)) continue;
-    return findExactOrPartialMatch(text, dbCategories) || text;
+    const match = findExactOrPartialMatch(text, dbCategories);
+    return { category: match || text, matched: Boolean(match) };
   }
 
   for (const val of payloadValues) {
     if (!isScalarCandidate(val)) continue;
     const text = String(unwrapSingleElement(val)).trim();
-    if (isIgnoredToken(text) || /^[₹$€£]?\s*\d+(\.\d+)?$/.test(text)) continue;
+    if (isIgnoredToken(text) || parsePositiveMoney(text) > 0) continue;
     const match = findExactOrPartialMatch(text, dbCategories);
-    if (match) return match;
+    if (match) return { category: match, matched: true };
   }
 
   if (type === 'income') {
-    return dbCategories.find((c) => INCOME_CATEGORY_PATTERN.test(String(c))) || 'Income & Allowance';
+    return {
+      category: dbCategories.find((c) => INCOME_CATEGORY_PATTERN.test(String(c))) || 'Income & Allowance',
+      matched: true
+    };
   }
-  return dbCategories.find((c) => !INCOME_CATEGORY_PATTERN.test(String(c))) || dbCategories[0] || 'Food & Drinks';
+  return {
+    category: dbCategories.find((c) => !INCOME_CATEGORY_PATTERN.test(String(c))) || dbCategories[0] || 'Food & Drinks',
+    matched: true
+  };
 }
 
 function formatSummaryBanner(data, fallbackAmount, fallbackAccount, selectedCategory, type = 'expense') {
@@ -264,17 +428,55 @@ function formatSummaryBanner(data, fallbackAmount, fallbackAccount, selectedCate
   return `${badge} ${sign}${currency}${formattedAmt} logged to ${accountName}${categorySuffix}`;
 }
 
-async function fetchShortcutMetadata(supabase, token) {
+async function fetchShortcutMetadata(supabase, token, { useCache = false } = {}) {
+  const now = Date.now();
+  if (useCache && META_CACHE_TTL_MS > 0) {
+    const cached = metaCache.get(token);
+    if (cached && now < cached.expiresAt) {
+      return { ...cached.value, fromCache: true };
+    }
+  }
+
   const { data, error } = await supabase.rpc('shortcut_get_meta', { p_token: token });
   if (error) return { status: 500, error: error.message };
   if (data?.error) return { status: 401, error: data.error };
 
   const accounts = Array.isArray(data?.wallets) && data.wallets.length > 0 ? data.wallets : ['UPI', 'Cash'];
   const categories = mergeKnownCategories(data?.categories);
-  return { status: 200, raw: data, accounts, categories };
+  const result = { status: 200, raw: data, accounts, categories, fromCache: false };
+
+  if (META_CACHE_TTL_MS > 0) {
+    if (metaCache.size >= META_CACHE_MAX) {
+      const oldestKey = metaCache.keys().next().value;
+      if (oldestKey !== undefined) metaCache.delete(oldestKey);
+    }
+    metaCache.set(token, { expiresAt: now + META_CACHE_TTL_MS, value: result });
+  }
+
+  return result;
 }
 
-async function commitShortcutEntry(supabase, res, { token, amount, account, category, type, note }) {
+function getIdempotencyCached(key) {
+  if (!key) return null;
+  const hit = idempotencyCache.get(key);
+  if (!hit) return null;
+  if (Date.now() >= hit.expiresAt) {
+    idempotencyCache.delete(key);
+    return null;
+  }
+  return hit.body;
+}
+
+function storeIdempotencyCached(key, body) {
+  if (!key) return;
+  if (idempotencyCache.size >= IDEMPOTENCY_MAX) {
+    const oldestKey = idempotencyCache.keys().next().value;
+    if (oldestKey !== undefined) idempotencyCache.delete(oldestKey);
+  }
+  idempotencyCache.set(key, { expiresAt: Date.now() + IDEMPOTENCY_TTL_MS, body });
+}
+
+async function commitShortcutEntry(supabase, res, { token, amount, account, category, type, note, idempotencyKey }) {
   // Embed [cat:Name] so client synchronization heals category_id if SQL RPC uses a fallback.
   const taggedNote = category ? (note ? `${note} [cat:${category}]` : `[cat:${category}]`) : note;
   const { data, error } = await supabase.rpc('shortcut_quick_log', {
@@ -287,7 +489,17 @@ async function commitShortcutEntry(supabase, res, { token, amount, account, cate
   });
 
   if (error) return res.status(500).send(`⚠️ ${error.message}`);
-  return res.status(200).send(formatSummaryBanner(data, amount, account, category, type));
+  const summary = formatSummaryBanner(data, amount, account, category, type);
+  if (!data?.error) storeIdempotencyCached(idempotencyKey, summary);
+  return res.status(200).send(summary);
+}
+
+export function __resetShortcutCachesForTest() {
+  metaCache.clear();
+  idempotencyCache.clear();
+  rateBuckets.clear();
+  cachedSupabase = null;
+  cachedSupabaseConfig = '';
 }
 
 export default async function handler(req, res) {
@@ -295,34 +507,64 @@ export default async function handler(req, res) {
   const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    setSecurityHeaders(res);
     return res.status(500).send('⚠️ Missing Supabase environment configuration');
   }
 
-  const supabase = createClient(supabaseUrl, supabaseKey);
-  const payload = parseNormalizedPayload(await readRequestBody(req), req.query || {});
+  let rawBody;
+  try {
+    rawBody = await readRequestBody(req);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      setSecurityHeaders(res);
+      return res.status(413).send('⚠️ Request payload exceeds 64 KB limit');
+    }
+    setSecurityHeaders(res);
+    return res.status(400).send('⚠️ Unable to read request body');
+  }
+
+  const payload = parseNormalizedPayload(rawBody, req.query || {});
   const token = req.headers['x-shortcut-token'] || payload.token;
 
   if (!token) {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    setSecurityHeaders(res);
     return res.status(401).send('⚠️ Missing Shortcut API Token');
   }
 
   const cleanToken = String(token).trim();
+  if (!cleanToken) {
+    setSecurityHeaders(res);
+    return res.status(401).send('⚠️ Missing Shortcut API Token');
+  }
+
+  const rate = checkRateLimit(cleanToken);
+  if (!rate.allowed) {
+    setSecurityHeaders(res);
+    res.setHeader('Retry-After', String(rate.retryAfterSec));
+    return res.status(429).send('⚠️ Too many requests. Please slow down.');
+  }
+
+  const supabase = getSupabaseClient(supabaseUrl, supabaseKey);
   const extractedAmount = extractAmount(payload);
   const rawTypeArg = payload.type ?? payload.selectedtype ?? payload.selected_type ?? payload.kind ?? payload.types ?? '';
+  const rawIdempotencyKey = req.headers['idempotency-key'] || payload.idempotency_key || payload.request_id || '';
+  const scopedIdemKey = rawIdempotencyKey ? `${cleanToken}::${String(rawIdempotencyKey).trim()}` : '';
+
   const payloadValues = Object.entries(payload)
-    .filter(([k]) => k !== 'token' && k !== 'q')
+    .filter(([k]) => k !== 'token' && k !== 'q' && k !== 'idempotency_key' && k !== 'request_id')
     .map(([, v]) => v);
 
   // Mode 1: Structured POST payload or explicit amount query parameter.
   if (req.method === 'POST' || extractedAmount > 0) {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    setSecurityHeaders(res);
     if (!extractedAmount || extractedAmount <= 0) {
       return res.status(400).send('⚠️ Enter a valid amount greater than 0');
     }
 
-    const meta = await fetchShortcutMetadata(supabase, cleanToken);
+    const replay = getIdempotencyCached(scopedIdemKey);
+    if (replay) return res.status(200).send(replay);
+
+    let meta = await fetchShortcutMetadata(supabase, cleanToken, { useCache: true });
     if (meta.error) return res.status(meta.status).send(`⚠️ ${meta.error}`);
 
     let resolvedType = normalizeTransactionType(rawTypeArg);
@@ -334,32 +576,50 @@ export default async function handler(req, res) {
       }
     }
 
-    const account = resolveAccount(payload, payloadValues, meta.accounts);
-    const category = resolveCategory(payload, payloadValues, meta.categories, account, resolvedType);
+    let accountPick = resolveAccount(payload, payloadValues, meta.accounts);
+    let categoryPick = resolveCategory(payload, payloadValues, meta.categories, accountPick.account, resolvedType);
+
+    // Refresh stale metadata cache once if a user-provided account or category did not match.
+    if (meta.fromCache && (!accountPick.matched || !categoryPick.matched)) {
+      const freshMeta = await fetchShortcutMetadata(supabase, cleanToken, { useCache: false });
+      if (!freshMeta.error) {
+        meta = freshMeta;
+        accountPick = resolveAccount(payload, payloadValues, meta.accounts);
+        categoryPick = resolveCategory(payload, payloadValues, meta.categories, accountPick.account, resolvedType);
+      }
+    }
+
     return commitShortcutEntry(supabase, res, {
       token: cleanToken,
       amount: extractedAmount,
-      account,
-      category,
+      account: accountPick.account,
+      category: categoryPick.category,
       type: resolvedType,
-      note: String(payload.note || '').trim()
+      note: String(payload.note || '').trim(),
+      idempotencyKey: scopedIdemKey
     });
   }
 
   // Mode 2: Natural-language single-line query via GET (?q=...).
   if (req.method === 'GET' && payload.q !== undefined && String(payload.q).trim() !== '') {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    setSecurityHeaders(res);
     const rawQuery = String(payload.q).trim();
-    const amountPick = extractShorthandAmount(rawQuery);
+    if (rawQuery.length > MAX_SHORTHAND_QUERY_LEN) {
+      return res.status(400).send('⚠️ Shorthand query is too long');
+    }
 
+    const replay = getIdempotencyCached(scopedIdemKey);
+    if (replay) return res.status(200).send(replay);
+
+    const amountPick = extractShorthandAmount(rawQuery);
     if (!amountPick) {
       return res.status(400).send('⚠️ Enter an amount (e.g. 150 cash food or +500 cash)');
     }
 
-    const meta = await fetchShortcutMetadata(supabase, cleanToken);
+    const meta = await fetchShortcutMetadata(supabase, cleanToken, { useCache: true });
     if (meta.error) return res.status(meta.status).send(`⚠️ ${meta.error}`);
 
-    const resolvedType = normalizeTransactionType(rawTypeArg, rawQuery);
+    const resolvedType = normalizeTransactionType(rawTypeArg, rawQuery, amountPick);
     let remaining = rawQuery
       .replace(new RegExp(`(^|\\s)${escapeRegex(amountPick.rawToken)}(?=\\s|$)`), '$1')
       .replace(/^[+-]\s*/, '')
@@ -422,14 +682,15 @@ export default async function handler(req, res) {
       account: matchedAccount,
       category: matchedCategory,
       type: resolvedType,
-      note: remaining.replace(/\s+/g, ' ').trim()
+      note: remaining.replace(/\s+/g, ' ').trim(),
+      idempotencyKey: scopedIdemKey
     });
   }
 
   // Mode 3: Expose account and category dictionaries for Apple Shortcuts menu prompts.
   if (req.method === 'GET') {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    const meta = await fetchShortcutMetadata(supabase, cleanToken);
+    setSecurityHeaders(res, 'application/json; charset=utf-8');
+    const meta = await fetchShortcutMetadata(supabase, cleanToken, { useCache: false });
     if (meta.error) return res.status(meta.status).json({ error: meta.error });
 
     const expenseCategories = meta.categories.filter((c) => !INCOME_CATEGORY_PATTERN.test(String(c)));
@@ -454,5 +715,6 @@ export default async function handler(req, res) {
     });
   }
 
+  setSecurityHeaders(res, 'application/json; charset=utf-8');
   return res.status(405).json({ error: 'Method Not Allowed' });
 }

@@ -1,8 +1,41 @@
+import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
+let cachedSupabase = null;
+let cachedSupabaseConfig = '';
+
+function getSupabaseClient(supabaseUrl, supabaseKey) {
+  const configKey = `${supabaseUrl}::${supabaseKey}`;
+  if (!cachedSupabase || cachedSupabaseConfig !== configKey) {
+    cachedSupabase = createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false
+      }
+    });
+    cachedSupabaseConfig = configKey;
+  }
+  return cachedSupabase;
+}
+
+function timingSafeBearerMatch(authHeader, expectedSecret) {
+  const actualBuf = Buffer.from(String(authHeader || ''), 'utf8');
+  const expectedBuf = Buffer.from(`Bearer ${expectedSecret}`, 'utf8');
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+  if (cronSecret && !timingSafeBearerMatch(req.headers.authorization, cronSecret)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
@@ -12,9 +45,10 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Missing Supabase environment configuration' });
   }
 
-  const supabase = createClient(supabaseUrl, supabaseKey);
+  const supabase = getSupabaseClient(supabaseUrl, supabaseKey);
   const { data, error } = await supabase.rpc('keep_alive_ping');
   if (error) return res.status(500).json({ error: error.message });
 
+  if (req.method === 'HEAD') return res.status(200).send('');
   return res.status(200).json(data);
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { ACCOUNT_COLORS } from '../constants';
 import {
   computeSplitShareFromPreset,
@@ -83,6 +83,7 @@ export function KeypadTab({
   const submitRef = useRef(onSubmitTransaction);
   digitPressRef.current = onDigitPress;
   submitRef.current = onSubmitTransaction;
+  const accountById = useMemo(() => new Map(accounts.map((item) => [item.id, item])), [accounts]);
 
   const cancelClearHold = () => clearTimeout(clearHoldTimerRef.current);
 
@@ -212,8 +213,8 @@ export function KeypadTab({
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-1.5 pr-0.5">
           {recentTransactions.slice(0, maxItems).map((tx, index) => {
-            const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
-            const destinationAccount = accounts.find((item) => item.id === tx.to_wallet_id);
+            const sourceAccount = accountById.get(tx.wallet_id);
+            const destinationAccount = accountById.get(tx.to_wallet_id);
             const resolved = resolveTxCategory ? resolveTxCategory(tx) : { category: null, cleanNote: tx.note || '' };
             const isSettlement = isSettlementTx(tx);
             const badgeColor =
@@ -327,7 +328,8 @@ export function KeypadTab({
                   value={entryDate}
                   onChange={(e) => {
                     playQuickChip();
-                    setEntryDate(e.target.value || todayDateStr);
+                    const picked = e.target.value;
+                    setEntryDate(!picked || picked > todayDateStr ? todayDateStr : picked);
                   }}
                   className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
                 />

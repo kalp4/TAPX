@@ -94,10 +94,11 @@ export function computeSplitSummary(transactions = []) {
     if (!isSettlementTx(tx)) continue;
     const parentId = tx.split_parent_id;
     const amount = roundMoney(Number(tx.amount) || 0);
-    if (!settlementsByParentId.has(parentId)) {
-      settlementsByParentId.set(parentId, { totalSettled: 0, items: [] });
+    let bucket = settlementsByParentId.get(parentId);
+    if (!bucket) {
+      bucket = { totalSettled: 0, items: [] };
+      settlementsByParentId.set(parentId, bucket);
     }
-    const bucket = settlementsByParentId.get(parentId);
     bucket.totalSettled = roundMoney(bucket.totalSettled + amount);
     bucket.items.push(tx);
   }
@@ -171,18 +172,21 @@ export function getInitialSyncSession(cachedData) {
 
 export function hasOAuthParamsInUrl() {
   if (typeof window === 'undefined') return false;
-  const search = window.location.search || '';
-  const hash = window.location.hash || '';
+  const searchParams = new URLSearchParams(window.location.search || '');
+  const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
   return (
-    search.includes('code=') ||
-    hash.includes('access_token=') ||
-    hash.includes('error_description=') ||
-    new URLSearchParams(search).has('error')
+    searchParams.has('code') ||
+    searchParams.has('error') ||
+    hashParams.has('access_token') ||
+    hashParams.has('error_description')
   );
 }
 
 export function parseShortcutCategoryTag(rawNote) {
   const text = String(rawNote || '');
+  if (!text || text.indexOf('[') === -1 || !text.toLowerCase().includes('[cat:')) {
+    return { cleanNote: text, tagCategoryName: null };
+  }
   const match = text.match(/\[cat:([^\]]+)\]/i);
   if (!match) return { cleanNote: text, tagCategoryName: null };
   return {
@@ -235,22 +239,31 @@ export function formatDisplayAmount(rawAmount) {
   return decimalDigits !== undefined ? `${formattedInt}.${decimalDigits}` : formattedInt;
 }
 
+export function createDayGroupFormatter(now = new Date()) {
+  const todayStr = now.toDateString();
+  const yesterdayStr = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString();
+  const currentYear = now.getFullYear();
+
+  return (isoTimestamp) => {
+    if (!isoTimestamp) return 'Recent';
+    const date = new Date(isoTimestamp);
+    if (isNaN(date.getTime())) return 'Recent';
+
+    const dateStr = date.toDateString();
+    if (dateStr === todayStr) return 'Today';
+    if (dateStr === yesterdayStr) return 'Yesterday';
+
+    return date.toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      ...(date.getFullYear() !== currentYear ? { year: 'numeric' } : {})
+    });
+  };
+}
+
 export function formatDayGroupLabel(isoTimestamp) {
-  if (!isoTimestamp) return 'Recent';
-  const date = new Date(isoTimestamp);
-  if (isNaN(date.getTime())) return 'Recent';
-
-  const today = new Date();
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return 'Today';
-  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-
-  return date.toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    ...(date.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {})
-  });
+  return createDayGroupFormatter()(isoTimestamp);
 }
 
 export function formatTimeOnly(isoTimestamp) {
@@ -275,8 +288,11 @@ function endOfDay(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
 }
 
-export function resolvePeriodWindow(rangeKey, customStartStr, customEndStr) {
-  const now = new Date();
+function utcDayIndex(date) {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / MS_PER_DAY);
+}
+
+export function resolvePeriodWindow(rangeKey, customStartStr, customEndStr, now = new Date()) {
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
 
@@ -357,64 +373,196 @@ function resolvePreviousPeriodWindow(rangeKey, activeWindow, now) {
   return { start: startOfDay(prevStart), end: endOfDay(prevEnd) };
 }
 
-function buildTrendBars(filteredTx, periodStartDate, periodEndDate, effectiveDays, now) {
+function buildTrendBars(expenseEntries, periodStartDate, periodEndDate, effectiveDays, now) {
   const todayStartTs = startOfDay(now).getTime();
+  const todayStr = now.toDateString();
   const startAnchor =
     periodStartDate ||
     new Date(startOfDay(periodEndDate).getTime() - (Math.max(7, effectiveDays) - 1) * MS_PER_DAY);
 
-  const sumExpensesInRange = (startMs, endMs) =>
-    filteredTx.reduce((total, tx) => {
-      if (!tx?.created_at || tx.type !== 'expense') return total;
-      const timestamp = new Date(tx.created_at).getTime();
-      return timestamp >= startMs && timestamp <= endMs ? total + getPersonalExpenseAmount(tx) : total;
-    }, 0);
+  const buckets = [];
 
   if (effectiveDays <= 7) {
-    const bars = [];
     for (let i = effectiveDays - 1; i >= 0; i--) {
       const day = new Date(startOfDay(periodEndDate));
       day.setDate(day.getDate() - i);
-      bars.push({
+      buckets.push({
+        startMs: startOfDay(day).getTime(),
+        endMs: endOfDay(day).getTime(),
         label: day.toLocaleDateString('en-US', { weekday: 'short' }),
         fullDateLabel: day.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }),
-        isToday: day.toDateString() === now.toDateString(),
-        amount: roundMoney(sumExpensesInRange(startOfDay(day).getTime(), endOfDay(day).getTime()))
+        isToday: day.toDateString() === todayStr,
+        amount: 0
       });
     }
-    return bars;
+  } else {
+    const baseDay = startOfDay(startAnchor);
+    const totalDays = Math.max(7, effectiveDays);
+
+    for (let i = 0; i < 7; i++) {
+      const startOffset = Math.floor((i * totalDays) / 7);
+      const endOffset = Math.max(startOffset, Math.floor(((i + 1) * totalDays) / 7) - 1);
+      const rangeStart = new Date(baseDay);
+      rangeStart.setDate(rangeStart.getDate() + startOffset);
+      const rangeEndDay = new Date(baseDay);
+      rangeEndDay.setDate(rangeEndDay.getDate() + endOffset);
+
+      const shortLabel = rangeStart.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      const fullDateLabel =
+        rangeStart.toDateString() === rangeEndDay.toDateString()
+          ? shortLabel
+          : `${shortLabel} – ${rangeEndDay.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+      const startMs = rangeStart.getTime();
+      const endMs = endOfDay(rangeEndDay).getTime();
+
+      buckets.push({
+        startMs,
+        endMs,
+        label: shortLabel,
+        fullDateLabel,
+        isToday: todayStartTs >= startMs && todayStartTs <= endMs,
+        amount: 0
+      });
+    }
   }
 
-  // Partition periods exceeding 7 days into 7 whole-calendar-day intervals for readable x-axis labels.
-  const bars = [];
-  const baseDay = startOfDay(startAnchor);
-  const totalDays = Math.max(7, effectiveDays);
+  for (let i = 0; i < expenseEntries.length; i++) {
+    const entry = expenseEntries[i];
+    const ts = entry.ts;
+    for (let b = 0; b < buckets.length; b++) {
+      if (ts >= buckets[b].startMs && ts <= buckets[b].endMs) {
+        buckets[b].amount += entry.personalAmount;
+        break;
+      }
+    }
+  }
 
-  for (let i = 0; i < 7; i++) {
-    const startOffset = Math.floor((i * totalDays) / 7);
-    const endOffset = Math.max(startOffset, Math.floor(((i + 1) * totalDays) / 7) - 1);
-    const rangeStart = new Date(baseDay);
-    rangeStart.setDate(rangeStart.getDate() + startOffset);
-    const rangeEndDay = new Date(baseDay);
-    rangeEndDay.setDate(rangeEndDay.getDate() + endOffset);
+  return buckets.map(({ label, fullDateLabel, isToday, amount }) => ({
+    label,
+    fullDateLabel,
+    isToday,
+    amount: roundMoney(amount)
+  }));
+}
 
-    const shortLabel = rangeStart.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-    const fullDateLabel =
-      rangeStart.toDateString() === rangeEndDay.toDateString()
-        ? shortLabel
-        : `${shortLabel} – ${rangeEndDay.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
-    const startMs = rangeStart.getTime();
-    const endMs = endOfDay(rangeEndDay).getTime();
+function computeZeroSpendStreaks(activeDayIdxSet, startDayIdx, endDayIdx) {
+  if (endDayIdx < startDayIdx) {
+    return { longestNoSpendStreak: 0, currentNoSpendStreak: 0 };
+  }
+  const span = endDayIdx - startDayIdx + 1;
+  if (activeDayIdxSet.size === 0) {
+    return { longestNoSpendStreak: span, currentNoSpendStreak: span };
+  }
 
-    bars.push({
-      label: shortLabel,
-      fullDateLabel,
-      isToday: todayStartTs >= startMs && todayStartTs <= endMs,
-      amount: roundMoney(sumExpensesInRange(startMs, endMs))
+  const sorted = Array.from(activeDayIdxSet)
+    .filter((d) => d >= startDayIdx && d <= endDayIdx)
+    .sort((a, b) => a - b);
+
+  if (sorted.length === 0) {
+    return { longestNoSpendStreak: span, currentNoSpendStreak: span };
+  }
+
+  let longest = sorted[0] - startDayIdx;
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i] - sorted[i - 1] - 1;
+    if (gap > longest) longest = gap;
+  }
+  const tail = Math.max(0, endDayIdx - sorted[sorted.length - 1]);
+  if (tail > longest) longest = tail;
+
+  return { longestNoSpendStreak: longest, currentNoSpendStreak: tail };
+}
+
+function buildPaceSeries(dailyAmtByDayIdx, prevDailyAmtByDayIdx, startDayIdx, endDayIdx, prevStartDayIdx, totalDaysInScope) {
+  const totalDays = Math.max(1, endDayIdx - startDayIdx + 1);
+  const sampleCount = Math.min(totalDays, 12);
+  const activeCumMap = new Map();
+  let runningCur = 0;
+
+  const sortedCur = Array.from(dailyAmtByDayIdx.entries())
+    .filter(([idx]) => idx >= startDayIdx && idx <= endDayIdx)
+    .sort((a, b) => a[0] - b[0]);
+
+  let cursor = 0;
+  const points = [];
+  for (let s = 0; s < sampleCount; s++) {
+    const offset = sampleCount === 1 ? 0 : Math.round((s * (totalDays - 1)) / (sampleCount - 1));
+    const targetDayIdx = startDayIdx + offset;
+    while (cursor < sortedCur.length && sortedCur[cursor][0] <= targetDayIdx) {
+      runningCur += sortedCur[cursor][1];
+      cursor++;
+    }
+    activeCumMap.set(s, roundMoney(runningCur));
+  }
+
+  const hasPrev = prevStartDayIdx !== null && prevDailyAmtByDayIdx.size > 0;
+  const sortedPrev = hasPrev
+    ? Array.from(prevDailyAmtByDayIdx.entries()).sort((a, b) => a[0] - b[0])
+    : [];
+  let prevCursor = 0;
+  let runningPrev = 0;
+
+  for (let s = 0; s < sampleCount; s++) {
+    const offset = sampleCount === 1 ? 0 : Math.round((s * (totalDays - 1)) / (sampleCount - 1));
+    const dayDate = new Date((startDayIdx + offset) * MS_PER_DAY);
+    if (hasPrev) {
+      const targetPrevIdx = prevStartDayIdx + offset;
+      while (prevCursor < sortedPrev.length && sortedPrev[prevCursor][0] <= targetPrevIdx) {
+        runningPrev += sortedPrev[prevCursor][1];
+        prevCursor++;
+      }
+    }
+    const dayNumber = offset + 1;
+    points.push({
+      dayNumber,
+      progressPct: Math.round((dayNumber / Math.max(1, totalDaysInScope)) * 100),
+      label: dayDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      currentCum: activeCumMap.get(s) || 0,
+      prevCum: hasPrev ? roundMoney(runningPrev) : null
     });
   }
 
-  return bars;
+  return points;
+}
+
+function buildCalendarHeatmap(allDailyByDayIdx, now) {
+  const todayStart = startOfDay(now);
+  const todayIdx = utcDayIndex(todayStart);
+  // Monday=0 .. Sunday=6
+  const mondayOffset = (todayStart.getDay() + 6) % 7;
+  const gridStartDate = new Date(todayStart);
+  gridStartDate.setDate(todayStart.getDate() - mondayOffset - 28);
+  const gridStartIdx = utcDayIndex(gridStartDate);
+
+  const cells = [];
+  let maxAmount = 0;
+  for (let i = 0; i < 35; i++) {
+    const dayIdx = gridStartIdx + i;
+    const isFuture = dayIdx > todayIdx;
+    const info = !isFuture ? allDailyByDayIdx.get(dayIdx) : null;
+    const amount = info ? roundMoney(info.amount) : 0;
+    if (amount > maxAmount) maxAmount = amount;
+    const d = new Date(gridStartDate);
+    d.setDate(gridStartDate.getDate() + i);
+    cells.push({
+      dayIdx,
+      isFuture,
+      isToday: dayIdx === todayIdx,
+      dateLabel: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }),
+      dayNum: d.getDate(),
+      amount,
+      count: info?.count || 0
+    });
+  }
+
+  return cells.map((cell) => {
+    let level = 0;
+    if (!cell.isFuture && cell.amount > 0 && maxAmount > 0) {
+      const ratio = cell.amount / maxAmount;
+      level = ratio >= 0.75 ? 4 : ratio >= 0.45 ? 3 : ratio >= 0.2 ? 2 : 1;
+    }
+    return { ...cell, level };
+  });
 }
 
 export function computeAnalytics({
@@ -427,65 +575,76 @@ export function computeAnalytics({
   resolveTxCategory
 }) {
   const now = new Date();
-  const daysInCurrentMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const activeWindow = resolvePeriodWindow(analyticsRange, customStartDate, customEndDate);
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  const daysInCurrentMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const monthElapsedPct = Math.round((now.getDate() / daysInCurrentMonth) * 100);
+  const remainingDaysInMonth = Math.max(1, daysInCurrentMonth - now.getDate() + 1);
+
+  const activeWindow = resolvePeriodWindow(analyticsRange, customStartDate, customEndDate, now);
+  const windowStartMs = activeWindow.start ? activeWindow.start.getTime() : null;
+  const windowEndMs = activeWindow.end.getTime();
+
+  const previousWindow = resolvePreviousPeriodWindow(analyticsRange, activeWindow, now);
+  const prevStartMs = previousWindow ? previousWindow.start.getTime() : null;
+  const prevEndMs = previousWindow ? previousWindow.end.getTime() : null;
+  const prevStartDayIdx = previousWindow ? utcDayIndex(previousWindow.start) : null;
+
   const categoryById = new Map(categories.map((item) => [item.id, item]));
   const walletById = new Map(wallets.map((item) => [item.id, item]));
 
   const filteredTx = [];
   const currentMonthCatTotals = {};
+  const expenseEntries = [];
+  const prevCategoryTotals = {};
+  const prevDailyAmtByDayIdx = new Map();
+  const allDailyByDayIdx = new Map();
+  const periodDailyInfo = new Map();
+  const periodDailyAmtByIdx = new Map();
+  const activeDayIdxSet = new Set();
 
-  for (const tx of transactions) {
-    if (!tx?.created_at) continue;
-    const txDate = new Date(tx.created_at);
-    if (isNaN(txDate.getTime())) continue;
-
-    if (!activeWindow.start || (txDate >= activeWindow.start && txDate <= activeWindow.end)) {
-      filteredTx.push(tx);
-    }
-
-    // Track current-month category totals independently of range selection for budget guardrails.
-    if (tx.type === 'expense' && txDate.getMonth() === now.getMonth() && txDate.getFullYear() === now.getFullYear()) {
-      const personalAmount = getPersonalExpenseAmount(tx);
-      if (personalAmount > 0) {
-        const { category } = resolveTxCategory(tx);
-        const key = category?.id || tx.category_id;
-        if (key) currentMonthCatTotals[key] = roundMoney((currentMonthCatTotals[key] || 0) + personalAmount);
-      }
-    }
-  }
-
-  let effectiveDays = activeWindow.daysCount;
-  let periodStartDate = activeWindow.start;
-  let periodEndDate = activeWindow.end;
-
-  if (!effectiveDays) {
-    const timestamps = filteredTx.map((tx) => new Date(tx.created_at).getTime()).filter((ts) => !isNaN(ts));
-    if (timestamps.length > 0) {
-      periodStartDate = startOfDay(new Date(Math.min(...timestamps)));
-      periodEndDate = endOfDay(new Date(Math.max(...timestamps, now.getTime())));
-      effectiveDays = Math.max(1, Math.round((periodEndDate.getTime() - periodStartDate.getTime()) / MS_PER_DAY));
-    } else {
-      effectiveDays = 1;
-      periodStartDate = startOfDay(now);
-      periodEndDate = endOfDay(now);
-    }
-  }
+  let currentMonthTotalExpense = 0;
+  let minFilteredTs = Infinity;
+  let maxFilteredTs = -Infinity;
+  let prevPeriodExpense = previousWindow ? 0 : null;
+  let prevPeriodIncome = previousWindow ? 0 : null;
 
   let totalExpense = 0;
+  let grossOutflow = 0;
   let totalIncome = 0;
   let totalSettledInPeriod = 0;
   let owedCreatedInPeriod = 0;
   let shortcutCount = 0;
+  let shortcutExpenseAmount = 0;
+  let appExpenseAmount = 0;
+  let appCount = 0;
   let expenseCount = 0;
+  let transferCount = 0;
+  let transferVolume = 0;
+
   const categoryTotals = {};
   const categoryCounts = {};
+  const categoryTopTx = {};
+  const incomeCatTotals = {};
+  const incomeCatCounts = {};
   const walletTotals = {};
+  const walletFlows = {};
+  const merchantMap = new Map();
   const expenseList = [];
   const expenseAmounts = [];
-  const activeDayKeys = new Set();
   const weekdayTotals = Array(7).fill(0);
   const weekdayCounts = Array(7).fill(0);
+
+  const ensureWalletFlow = (walletId) => {
+    if (!walletFlows[walletId]) {
+      walletFlows[walletId] = { outflow: 0, personalSpend: 0, regularInflow: 0, settlementInflow: 0, transferIn: 0, transferOut: 0 };
+    }
+    return walletFlows[walletId];
+  };
+
+  for (const w of wallets) {
+    ensureWalletFlow(w.id);
+  }
 
   const timeOfDayMap = {
     morning: { id: 'morning', label: 'Morning', sub: '6am–12pm', icon: '🌅', amount: 0, count: 0, color: '#FFB800' },
@@ -500,104 +659,277 @@ export function computeAnalytics({
     large: { label: 'Big (> ₹500)', count: 0, amount: 0, color: '#FF5470' }
   };
 
-  for (const tx of filteredTx) {
+  for (let i = 0; i < transactions.length; i++) {
+    const tx = transactions[i];
+    if (!tx?.created_at) continue;
+    const txDate = new Date(tx.created_at);
+    const ts = txDate.getTime();
+    if (isNaN(ts)) continue;
+
+    const isExpense = tx.type === 'expense';
+    const personalAmount = isExpense ? getPersonalExpenseAmount(tx) : 0;
     const rawAmount = Number(tx.amount) || 0;
+    const dayIdx = utcDayIndex(txDate);
+
+    // Track 35-day heatmap across entire transaction dataset (independent of selected range)
+    if (isExpense && personalAmount > 0) {
+      let allBucket = allDailyByDayIdx.get(dayIdx);
+      if (!allBucket) {
+        allBucket = { amount: 0, count: 0 };
+        allDailyByDayIdx.set(dayIdx, allBucket);
+      }
+      allBucket.amount += personalAmount;
+      allBucket.count += 1;
+    }
+
+    let resolvedResult = null;
+    const getResolved = () => {
+      if (!resolvedResult) resolvedResult = resolveTxCategory(tx);
+      return resolvedResult;
+    };
+
+    // Previous period aggregation (totals + per-category + cumulative pace)
+    if (previousWindow && ts >= prevStartMs && ts <= prevEndMs) {
+      if (isExpense) {
+        prevPeriodExpense += personalAmount;
+        if (personalAmount > 0) {
+          prevDailyAmtByDayIdx.set(dayIdx, (prevDailyAmtByDayIdx.get(dayIdx) || 0) + personalAmount);
+          const cat = getResolved().category;
+          const catKey = cat && categoryById.has(cat.id) ? cat.id : 'uncategorized';
+          prevCategoryTotals[catKey] = (prevCategoryTotals[catKey] || 0) + personalAmount;
+        }
+      } else if (tx.type === 'income' && !isSettlementTx(tx)) {
+        prevPeriodIncome += rawAmount;
+      }
+    }
+
+    // Track current-month category totals independently of range selection for budget guardrails.
+    if (isExpense && personalAmount > 0 && txDate.getMonth() === currentMonth && txDate.getFullYear() === currentYear) {
+      currentMonthTotalExpense += personalAmount;
+      const cat = getResolved().category;
+      const key = cat?.id || tx.category_id;
+      if (key) currentMonthCatTotals[key] = roundMoney((currentMonthCatTotals[key] || 0) + personalAmount);
+    }
+
+    // Active period filter
+    if (windowStartMs !== null && (ts < windowStartMs || ts > windowEndMs)) continue;
+
+    filteredTx.push(tx);
+    if (ts < minFilteredTs) minFilteredTs = ts;
+    if (ts > maxFilteredTs) maxFilteredTs = ts;
+
     if (tx.source === 'shortcut') shortcutCount++;
+    else appCount++;
+
+    if (tx.type === 'transfer') {
+      transferCount++;
+      transferVolume += rawAmount;
+      if (tx.wallet_id) ensureWalletFlow(tx.wallet_id).transferOut += rawAmount;
+      if (tx.to_wallet_id) ensureWalletFlow(tx.to_wallet_id).transferIn += rawAmount;
+      continue;
+    }
 
     if (tx.type === 'income') {
       if (isSettlementTx(tx)) {
         totalSettledInPeriod += rawAmount;
+        if (tx.wallet_id) ensureWalletFlow(tx.wallet_id).settlementInflow += rawAmount;
       } else {
         totalIncome += rawAmount;
+        if (tx.wallet_id) ensureWalletFlow(tx.wallet_id).regularInflow += rawAmount;
+        const { category } = getResolved();
+        const incKey = category && categoryById.has(category.id) ? category.id : 'uncategorized_income';
+        incomeCatTotals[incKey] = (incomeCatTotals[incKey] || 0) + rawAmount;
+        incomeCatCounts[incKey] = (incomeCatCounts[incKey] || 0) + 1;
       }
       continue;
     }
-    if (tx.type !== 'expense') continue;
 
-    const amount = getPersonalExpenseAmount(tx);
+    if (!isExpense) continue;
+
+    grossOutflow += rawAmount;
+    if (tx.wallet_id) ensureWalletFlow(tx.wallet_id).outflow += rawAmount;
+
     if (isSplitExpense(tx)) {
-      owedCreatedInPeriod += roundMoney(Math.max(0, rawAmount - amount));
+      owedCreatedInPeriod += roundMoney(Math.max(0, rawAmount - personalAmount));
     }
-    // Exclude 100%-reimbursable expenses (my_share === 0) from personal spend averages and active spend days.
-    if (amount <= 0) continue;
 
-    totalExpense += amount;
+    // Exclude 100%-reimbursable expenses (my_share === 0) from personal spend averages and active spend days.
+    if (personalAmount <= 0) continue;
+
+    if (tx.source === 'shortcut') shortcutExpenseAmount += personalAmount;
+    else appExpenseAmount += personalAmount;
+
+    if (tx.wallet_id) ensureWalletFlow(tx.wallet_id).personalSpend += personalAmount;
+
+    totalExpense += personalAmount;
     expenseCount++;
     expenseList.push(tx);
-    expenseAmounts.push(amount);
+    expenseAmounts.push(personalAmount);
+    expenseEntries.push({ ts, personalAmount });
 
-    const txDate = new Date(tx.created_at);
-    if (!isNaN(txDate.getTime())) {
-      activeDayKeys.add(txDate.toDateString());
-      const weekday = txDate.getDay();
-      weekdayTotals[weekday] += amount;
-      weekdayCounts[weekday]++;
-
-      const hour = txDate.getHours();
-      const slotKey =
-        hour >= 6 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night';
-      timeOfDayMap[slotKey].amount += amount;
-      timeOfDayMap[slotKey].count++;
+    activeDayIdxSet.add(dayIdx);
+    periodDailyAmtByIdx.set(dayIdx, (periodDailyAmtByIdx.get(dayIdx) || 0) + personalAmount);
+    let dayBucket = periodDailyInfo.get(dayIdx);
+    if (!dayBucket) {
+      dayBucket = {
+        dayIdx,
+        ts,
+        amount: 0,
+        count: 0
+      };
+      periodDailyInfo.set(dayIdx, dayBucket);
     }
+    dayBucket.amount += personalAmount;
+    dayBucket.count += 1;
 
-    const tierKey = amount < 100 ? 'micro' : amount <= 500 ? 'medium' : 'large';
+    const weekday = txDate.getDay();
+    weekdayTotals[weekday] += personalAmount;
+    weekdayCounts[weekday]++;
+
+    const hour = txDate.getHours();
+    const slotKey =
+      hour >= 6 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night';
+    timeOfDayMap[slotKey].amount += personalAmount;
+    timeOfDayMap[slotKey].count++;
+
+    const tierKey = personalAmount < 100 ? 'micro' : personalAmount <= 500 ? 'medium' : 'large';
     ticketBuckets[tierKey].count++;
-    ticketBuckets[tierKey].amount += amount;
+    ticketBuckets[tierKey].amount += personalAmount;
 
-    const { category } = resolveTxCategory(tx);
-    const categoryKey = category?.id || tx.category_id || 'uncategorized';
-    categoryTotals[categoryKey] = (categoryTotals[categoryKey] || 0) + amount;
+    const { category, cleanNote } = getResolved();
+    const categoryKey = category && categoryById.has(category.id) ? category.id : 'uncategorized';
+    categoryTotals[categoryKey] = (categoryTotals[categoryKey] || 0) + personalAmount;
     categoryCounts[categoryKey] = (categoryCounts[categoryKey] || 0) + 1;
+    if (!categoryTopTx[categoryKey]) categoryTopTx[categoryKey] = [];
+    categoryTopTx[categoryKey].push(tx);
 
-    if (tx.wallet_id) walletTotals[tx.wallet_id] = (walletTotals[tx.wallet_id] || 0) + amount;
+    if (tx.wallet_id) walletTotals[tx.wallet_id] = (walletTotals[tx.wallet_id] || 0) + personalAmount;
+
+    // Merchant / Note aggregation
+    const trimmedNote = String(cleanNote || '').trim();
+    if (trimmedNote) {
+      const mKey = trimmedNote.toLowerCase();
+      let merchant = merchantMap.get(mKey);
+      if (!merchant) {
+        merchant = {
+          key: mKey,
+          name: trimmedNote,
+          amount: 0,
+          count: 0,
+          categoryIcon: category?.icon || '💸',
+          lastTs: ts
+        };
+        merchantMap.set(mKey, merchant);
+      }
+      merchant.amount += personalAmount;
+      merchant.count += 1;
+      if (ts > merchant.lastTs) {
+        merchant.lastTs = ts;
+        merchant.name = trimmedNote;
+      }
+    }
+  }
+
+  let effectiveDays = activeWindow.daysCount;
+  let periodStartDate = activeWindow.start;
+  let periodEndDate = activeWindow.end;
+
+  if (!effectiveDays) {
+    if (minFilteredTs !== Infinity) {
+      periodStartDate = startOfDay(new Date(minFilteredTs));
+      periodEndDate = endOfDay(new Date(Math.max(maxFilteredTs, now.getTime())));
+      effectiveDays = Math.max(1, Math.round((periodEndDate.getTime() - periodStartDate.getTime()) / MS_PER_DAY));
+    } else {
+      effectiveDays = 1;
+      periodStartDate = startOfDay(now);
+      periodEndDate = endOfDay(now);
+    }
   }
 
   totalExpense = roundMoney(totalExpense);
+  grossOutflow = roundMoney(grossOutflow);
   totalIncome = roundMoney(totalIncome);
   totalSettledInPeriod = roundMoney(totalSettledInPeriod);
   owedCreatedInPeriod = roundMoney(owedCreatedInPeriod);
+  transferVolume = roundMoney(transferVolume);
+  currentMonthTotalExpense = roundMoney(currentMonthTotalExpense);
 
-  let prevPeriodExpense = null;
-  let prevPeriodIncome = null;
   let expenseDeltaPct = null;
-  const previousWindow = resolvePreviousPeriodWindow(analyticsRange, activeWindow, now);
-
+  let incomeDeltaPct = null;
+  let netFlowDelta = null;
   if (previousWindow) {
-    let previousExp = 0;
-    let previousInc = 0;
-    for (const tx of transactions) {
-      if (!tx?.created_at) continue;
-      const d = new Date(tx.created_at);
-      if (d < previousWindow.start || d > previousWindow.end) continue;
-      if (tx.type === 'expense') previousExp += getPersonalExpenseAmount(tx);
-      else if (tx.type === 'income' && !isSettlementTx(tx)) previousInc += Number(tx.amount) || 0;
-    }
-    prevPeriodExpense = roundMoney(previousExp);
-    prevPeriodIncome = roundMoney(previousInc);
-    if (previousExp > 0) expenseDeltaPct = Math.round(((totalExpense - previousExp) / previousExp) * 100);
+    if (prevPeriodExpense > 0) expenseDeltaPct = Math.round(((totalExpense - prevPeriodExpense) / prevPeriodExpense) * 100);
+    if (prevPeriodIncome > 0) incomeDeltaPct = Math.round(((totalIncome - prevPeriodIncome) / prevPeriodIncome) * 100);
+    prevPeriodExpense = roundMoney(prevPeriodExpense);
+    prevPeriodIncome = roundMoney(prevPeriodIncome);
+    netFlowDelta = roundMoney((totalIncome - totalExpense) - (prevPeriodIncome - prevPeriodExpense));
   }
 
   const dailyAvgExpense = totalExpense / Math.max(1, effectiveDays);
   const projectedMonthSpend = Math.round(dailyAvgExpense * daysInCurrentMonth);
   const savingsRate = totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 100) : null;
 
+  const totalLiquidBalance = roundMoney(wallets.reduce((sum, w) => sum + (Number(w?.balance) || 0), 0));
+  const cashRunwayDays = dailyAvgExpense > 0 && totalLiquidBalance > 0 ? Math.round(totalLiquidBalance / dailyAvgExpense) : null;
+
   const sortedAmounts = [...expenseAmounts].sort((a, b) => a - b);
   const avgTicket = expenseCount > 0 ? Math.round(totalExpense / expenseCount) : 0;
   let medianTicket = 0;
+  let p90Ticket = 0;
+  let paretoTop20PctShare = 0;
   if (sortedAmounts.length > 0) {
     const mid = Math.floor(sortedAmounts.length / 2);
     medianTicket = Math.round(
       sortedAmounts.length % 2 === 1 ? sortedAmounts[mid] : (sortedAmounts[mid - 1] + sortedAmounts[mid]) / 2
     );
+    p90Ticket = Math.round(sortedAmounts[Math.min(sortedAmounts.length - 1, Math.floor(sortedAmounts.length * 0.9))]);
+    if (totalExpense > 0) {
+      const topCount = Math.max(1, Math.ceil(sortedAmounts.length * 0.2));
+      let topSum = 0;
+      for (let idx = sortedAmounts.length - topCount; idx < sortedAmounts.length; idx++) {
+        topSum += sortedAmounts[idx];
+      }
+      paretoTop20PctShare = Math.min(100, Math.round((topSum / totalExpense) * 100));
+    }
   }
 
-  const activeSpendDays = activeDayKeys.size;
+  const startDayIdx = utcDayIndex(periodStartDate);
+  const streakEndDate = periodEndDate.getTime() > now.getTime() ? endOfDay(now) : periodEndDate;
+  const endDayIdx = utcDayIndex(streakEndDate);
+  const activeSpendDays = activeDayIdxSet.size;
   const noSpendDays = Math.max(0, effectiveDays - activeSpendDays);
   const noSpendPct = Math.round((noSpendDays / Math.max(1, effectiveDays)) * 100);
+  const { longestNoSpendStreak, currentNoSpendStreak } = computeZeroSpendStreaks(activeDayIdxSet, startDayIdx, endDayIdx);
 
-  const trendBars = buildTrendBars(filteredTx, periodStartDate, periodEndDate, effectiveDays, now);
+  let peakSingleDay = null;
+  for (const dayInfo of periodDailyInfo.values()) {
+    if (!peakSingleDay || dayInfo.amount > peakSingleDay.amount) {
+      peakSingleDay = dayInfo;
+    }
+  }
+  if (peakSingleDay) {
+    peakSingleDay = {
+      dayIdx: peakSingleDay.dayIdx,
+      dateLabel: new Date(peakSingleDay.ts).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }),
+      amount: roundMoney(peakSingleDay.amount),
+      count: peakSingleDay.count
+    };
+  }
+
+  const trendBars = buildTrendBars(expenseEntries, periodStartDate, periodEndDate, effectiveDays, now);
   const maxTrendSpend = Math.max(...trendBars.map((bar) => bar.amount), 1);
   const trendAvg = trendBars.reduce((sum, bar) => sum + bar.amount, 0) / Math.max(1, trendBars.length);
+
+  const totalDaysInScope = analyticsRange === 'month' ? daysInCurrentMonth : Math.max(1, endDayIdx - startDayIdx + 1);
+  const paceSeries = buildPaceSeries(
+    periodDailyAmtByIdx,
+    prevDailyAmtByDayIdx,
+    startDayIdx,
+    endDayIdx,
+    prevStartDayIdx,
+    totalDaysInScope
+  );
+  const calendarHeatmap = buildCalendarHeatmap(allDailyByDayIdx, now);
 
   const maxDowSpend = Math.max(...weekdayTotals, 1);
   const dowBreakdown = WEEKDAY_ORDER.map((dayNum) => ({
@@ -610,6 +942,22 @@ export function computeAnalytics({
   }));
   const peakDow = [...dowBreakdown].sort((a, b) => b.amount - a.amount)[0] || null;
 
+  const weekdayAmount = weekdayTotals[1] + weekdayTotals[2] + weekdayTotals[3] + weekdayTotals[4] + weekdayTotals[5];
+  const weekdayCount = weekdayCounts[1] + weekdayCounts[2] + weekdayCounts[3] + weekdayCounts[4] + weekdayCounts[5];
+  const weekendAmount = weekdayTotals[0] + weekdayTotals[6];
+  const weekendCount = weekdayCounts[0] + weekdayCounts[6];
+  const weekdayDailyAvg = roundMoney(weekdayAmount / 5);
+  const weekendDailyAvg = roundMoney(weekendAmount / 2);
+  const weekendVsWeekday = {
+    weekdayAmount: roundMoney(weekdayAmount),
+    weekdayCount,
+    weekdayDailyAvg,
+    weekendAmount: roundMoney(weekendAmount),
+    weekendCount,
+    weekendDailyAvg,
+    weekendRatio: weekdayDailyAvg > 0 ? +(weekendDailyAvg / weekdayDailyAvg).toFixed(1) : null
+  };
+
   const timeOfDayBreakdown = Object.values(timeOfDayMap).map((slot) => ({
     ...slot,
     amount: roundMoney(slot.amount),
@@ -621,21 +969,29 @@ export function computeAnalytics({
     .map((categoryId, index) => {
       const cat = categoryById.get(categoryId);
       const amount = roundMoney(categoryTotals[categoryId]);
+      const prevAmount = roundMoney(prevCategoryTotals[categoryId] || 0);
       const count = categoryCounts[categoryId] || 0;
       const budget = Number(cat?.monthly_budget) || 0;
       const currentSpent = roundMoney(currentMonthCatTotals[categoryId] || 0);
+      const topItems = [...(categoryTopTx[categoryId] || [])]
+        .sort((a, b) => getPersonalExpenseAmount(b) - getPersonalExpenseAmount(a))
+        .slice(0, 4);
       return {
         id: categoryId,
         name: cat?.name || 'Other',
         icon: cat?.icon || '💸',
         amount,
+        prevAmount,
+        deltaAmount: previousWindow ? roundMoney(amount - prevAmount) : null,
+        deltaPct: previousWindow && prevAmount > 0 ? Math.round(((amount - prevAmount) / prevAmount) * 100) : null,
         count,
         avgTicket: count > 0 ? Math.round(amount / count) : 0,
         pct: totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0,
         exactShare: totalExpense > 0 ? amount / totalExpense : 0,
         budget,
         budgetPct: budget > 0 ? Math.round((currentSpent / budget) * 100) : null,
-        color: getCategoryAccentColor(cat, index)
+        color: getCategoryAccentColor(cat, index),
+        topItems
       };
     })
     .sort((a, b) => b.amount - a.amount);
@@ -645,19 +1001,30 @@ export function computeAnalytics({
     .map((cat, index) => {
       const spent = roundMoney(currentMonthCatTotals[cat.id] || 0);
       const limit = Number(cat.monthly_budget);
+      const remaining = Math.max(0, roundMoney(limit - spent));
+      const pct = Math.round((spent / limit) * 100);
+      const paceStatus =
+        pct > 100 ? 'over' : pct > monthElapsedPct + 15 ? 'fast' : pct >= 80 ? 'watch' : 'on_track';
       return {
         id: cat.id,
         name: cat.name,
         icon: cat.icon || '💸',
         spent,
         limit,
-        remaining: Math.max(0, roundMoney(limit - spent)),
+        remaining,
         overBy: Math.max(0, roundMoney(spent - limit)),
-        pct: Math.round((spent / limit) * 100),
+        pct,
+        safeDailyLimit: roundMoney(remaining / remainingDaysInMonth),
+        paceStatus,
         color: getCategoryAccentColor(cat, index)
       };
     })
     .sort((a, b) => b.pct - a.pct);
+
+  const totalBudgetLimit = roundMoney(budgetedCategories.reduce((sum, item) => sum + item.limit, 0));
+  const totalBudgetSpent = roundMoney(budgetedCategories.reduce((sum, item) => sum + item.spent, 0));
+  const currentMonthSafeDaily =
+    totalBudgetLimit > 0 ? roundMoney(Math.max(0, totalBudgetLimit - totalBudgetSpent) / remainingDaysInMonth) : null;
 
   const walletBreakdown = Object.keys(walletTotals)
     .map((accountId, index) => {
@@ -674,26 +1041,104 @@ export function computeAnalytics({
     })
     .sort((a, b) => b.amount - a.amount);
 
+  const walletCashflow = Object.entries(walletFlows)
+    .map(([accountId, flow], index) => {
+      const account = walletById.get(accountId);
+      const totalIn = roundMoney(flow.regularInflow + flow.settlementInflow + flow.transferIn);
+      const totalOut = roundMoney(flow.outflow + flow.transferOut);
+      return {
+        id: accountId,
+        name: account?.name || 'Account',
+        icon: account?.icon || '💳',
+        color: account?.color || WALLET_COLORS[index % WALLET_COLORS.length],
+        outflow: roundMoney(flow.outflow),
+        personalSpend: roundMoney(flow.personalSpend),
+        inflow: roundMoney(flow.regularInflow + flow.settlementInflow),
+        transferNet: roundMoney(flow.transferIn - flow.transferOut),
+        net: roundMoney(totalIn - totalOut),
+        expenseSharePct: totalExpense > 0 ? Math.round((flow.personalSpend / totalExpense) * 100) : 0
+      };
+    })
+    .filter((w) => w.outflow > 0 || w.inflow > 0 || w.transferNet !== 0)
+    .sort((a, b) => b.personalSpend - a.personalSpend || b.inflow - a.inflow);
+
+  const incomeBreakdown = Object.keys(incomeCatTotals)
+    .map((categoryId, index) => {
+      const cat = categoryById.get(categoryId);
+      const amount = roundMoney(incomeCatTotals[categoryId]);
+      return {
+        id: categoryId,
+        name: cat?.name || 'Other Income',
+        icon: cat?.icon || '💰',
+        amount,
+        count: incomeCatCounts[categoryId] || 0,
+        pct: totalIncome > 0 ? Math.round((amount / totalIncome) * 100) : 0,
+        color: getCategoryAccentColor(cat, index)
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
+
+  const topMerchants = Array.from(merchantMap.values())
+    .sort((a, b) => b.amount - a.amount || b.count - a.count)
+    .slice(0, 6)
+    .map((m) => ({
+      ...m,
+      amount: roundMoney(m.amount),
+      avgTicket: Math.round(m.amount / Math.max(1, m.count)),
+      sharePct: totalExpense > 0 ? Math.round((m.amount / totalExpense) * 100) : 0
+    }));
+
   const smartInsights = [];
-  if (noSpendDays > 0 && effectiveDays >= 3) {
+  if (longestNoSpendStreak >= 2) {
+    smartInsights.push({
+      icon: '🔥',
+      title: `${longestNoSpendStreak}-Day Zero-Spend Streak`,
+      detail:
+        currentNoSpendStreak > 0
+          ? `Active streak: ${currentNoSpendStreak} ${currentNoSpendStreak === 1 ? 'day' : 'days'} without spending.`
+          : `Best streak in this period across ${noSpendDays} zero-spend days (${noSpendPct}%).`
+    });
+  } else if (noSpendDays > 0 && effectiveDays >= 3) {
     smartInsights.push({
       icon: '🛡️',
       title: `${noSpendDays} Zero-Spend ${noSpendDays === 1 ? 'Day' : 'Days'}`,
       detail: `${noSpendPct}% of this ${effectiveDays}-day period recorded zero expenses.`
     });
   }
-  if (categoryBreakdown[0] && totalExpense > 0) {
+  if (weekendVsWeekday.weekendRatio && weekendVsWeekday.weekendRatio >= 1.35 && weekendCount >= 2) {
     smartInsights.push({
-      icon: categoryBreakdown[0].icon,
-      title: `Primary Category: ${categoryBreakdown[0].name}`,
-      detail: `Represents ${categoryBreakdown[0].pct}% of expenditure across ${categoryBreakdown[0].count} transactions.`
+      icon: '🎉',
+      title: `Weekend Surge (${weekendVsWeekday.weekendRatio}×)`,
+      detail: `Weekend daily spend averages ${weekendVsWeekday.weekendRatio}× higher than Mon–Fri.`
     });
   }
-  if (peakDow && peakDow.amount > 0) {
+  const fastBudget = budgetedCategories.find((b) => b.paceStatus === 'over' || b.paceStatus === 'fast');
+  if (fastBudget) {
     smartInsights.push({
-      icon: '📅',
-      title: `Peak Spending Day: ${peakDow.label}`,
-      detail: `${peakDow.sharePct}% of expenditure occurred on ${peakDow.label}.`
+      icon: fastBudget.icon,
+      title:
+        fastBudget.paceStatus === 'over'
+          ? `Over Limit: ${fastBudget.name}`
+          : `Fast Burn: ${fastBudget.name}`,
+      detail: `Used ${fastBudget.pct}% of monthly limit (${monthElapsedPct}% through the month).`
+    });
+  }
+  if (categoryBreakdown[0] && totalExpense > 0) {
+    const deltaNote =
+      categoryBreakdown[0].deltaPct !== null
+        ? ` (${categoryBreakdown[0].deltaPct > 0 ? '+' : ''}${categoryBreakdown[0].deltaPct}% vs prev)`
+        : '';
+    smartInsights.push({
+      icon: categoryBreakdown[0].icon,
+      title: `Top Category: ${categoryBreakdown[0].name}`,
+      detail: `${categoryBreakdown[0].pct}% of expenditure across ${categoryBreakdown[0].count} entries${deltaNote}.`
+    });
+  }
+  if (paretoTop20PctShare >= 55 && expenseCount >= 5) {
+    smartInsights.push({
+      icon: '⚖️',
+      title: `Concentrated Spend (${paretoTop20PctShare}%)`,
+      detail: `Your top 20% largest transactions drive ${paretoTop20PctShare}% of total spend.`
     });
   }
   if (peakTimeSlot && peakTimeSlot.amount > 0) {
@@ -707,41 +1152,69 @@ export function computeAnalytics({
   return {
     windowLabel: activeWindow.label,
     effectiveDays,
+    daysInCurrentMonth,
+    monthElapsedPct,
+    remainingDaysInMonth,
     filteredTx,
     totalExpense,
+    grossOutflow,
     totalIncome,
     totalSettledInPeriod,
     owedCreatedInPeriod,
     netFlow: roundMoney(totalIncome - totalExpense),
+    netFlowDelta,
     prevPeriodExpense,
     prevPeriodIncome,
     expenseDeltaPct,
+    incomeDeltaPct,
     savingsRate,
     dailyAvgExpense,
     projectedMonthSpend,
+    currentMonthTotalExpense,
+    totalLiquidBalance,
+    cashRunwayDays,
+    currentMonthSafeDaily,
     avgTicket,
     medianTicket,
+    p90Ticket,
+    paretoTop20PctShare,
     activeSpendDays,
     noSpendDays,
     noSpendPct,
+    longestNoSpendStreak,
+    currentNoSpendStreak,
+    peakSingleDay,
     expenseCount,
     totalTxCount: filteredTx.length,
+    transferCount,
+    transferVolume,
     shortcutCount,
+    appCount,
     shortcutPct: filteredTx.length > 0 ? Math.round((shortcutCount / filteredTx.length) * 100) : 0,
+    sourceBreakdown: {
+      app: { count: appCount, amount: roundMoney(appExpenseAmount) },
+      shortcut: { count: shortcutCount, amount: roundMoney(shortcutExpenseAmount) }
+    },
     trendBars,
     maxTrendSpend,
     trendAvg,
+    paceSeries,
+    calendarHeatmap,
     dowBreakdown,
     peakDow,
+    weekendVsWeekday,
     timeOfDayBreakdown,
     peakTimeSlot,
     ticketBuckets,
     categoryBreakdown,
+    incomeBreakdown,
+    topMerchants,
     currentMonthCatTotals,
     budgetedCategories,
-    totalBudgetLimit: roundMoney(budgetedCategories.reduce((sum, item) => sum + item.limit, 0)),
-    totalBudgetSpent: roundMoney(budgetedCategories.reduce((sum, item) => sum + item.spent, 0)),
+    totalBudgetLimit,
+    totalBudgetSpent,
     walletBreakdown,
+    walletCashflow,
     topExpenses: [...expenseList]
       .sort((a, b) => getPersonalExpenseAmount(b) - getPersonalExpenseAmount(a))
       .slice(0, 5),

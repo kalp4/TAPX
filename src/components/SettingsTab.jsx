@@ -129,7 +129,7 @@ export function SettingsTab({
               <div>
                 <h3 className={`text-xs font-display font-bold ${theme.textPrimary}`}>iOS Shortcut Installer</h3>
                 <p className={`text-[11px] font-medium ${theme.textMuted}`}>
-                  Log directly via iPhone Lock Screen or Back Tap gesture
+                  Log directly via Action Button, Lock Screen, Control Center, or Siri
                 </p>
               </div>
               <span
@@ -173,7 +173,7 @@ export function SettingsTab({
 
             <div className={`pt-2 border-t border-dashed space-y-1.5 text-[11px] ${theme.divider} ${theme.textSecondary}`}>
               <p className={`font-display font-bold ${theme.textPrimary}`}>
-                Back Tap Configuration:
+                Quick Setup:
               </p>
               <ol className="list-decimal list-inside space-y-1 leading-relaxed font-medium">
                 <li>Tap the installer button above to copy your personal endpoint URL.</li>
@@ -181,8 +181,9 @@ export function SettingsTab({
                   In Apple Shortcuts, paste your URL into the setup prompt and confirm <strong>Add Shortcut</strong>.
                 </li>
                 <li>
-                  Open iPhone <strong>Settings → Accessibility → Touch → Back Tap → Double Tap</strong> and assign{' '}
-                  <strong>Velo</strong>.
+                  Trigger <strong>Velo</strong> anywhere on iOS — assign it to the <strong>Action Button</strong>,{' '}
+                  <strong>Control Center</strong>, <strong>Lock Screen</strong>, <strong>Home Screen</strong>, or ask{' '}
+                  <strong>Siri</strong>.
                 </li>
               </ol>
             </div>
@@ -248,11 +249,14 @@ export function SettingsTab({
               return (
                 <div
                   key={category.id}
-                  onClick={() => onOpenEditCategory(category)}
-                  className={`p-3 rounded-2xl space-y-2 cursor-pointer tactile-press ${theme.listRow}`}
+                  className={`p-3 rounded-2xl space-y-2 ${theme.listRow}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenEditCategory(category)}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer tactile-press"
+                    >
                       <span
                         className={`w-8 h-8 rounded-2xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
                         style={{ backgroundColor: getCategoryAccentColor(category, index) }}
@@ -265,8 +269,8 @@ export function SettingsTab({
                           {category.type} {budget > 0 ? `· ${usagePct}% of limit` : ''}
                         </p>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 tabular-nums shrink-0" onClick={(e) => e.stopPropagation()}>
+                    </button>
+                    <div className="flex items-center gap-1.5 tabular-nums shrink-0">
                       {category.type === 'expense' && (
                         <span className={`text-xs font-display font-bold mr-1 ${theme.textAccent}`}>
                           {currencySymbol}

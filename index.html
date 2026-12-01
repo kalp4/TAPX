@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-title" content="Velo" />
     <meta name="theme-color" content="#0E0F13" id="theme-color-meta" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" id="ios-touch-icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" id="ios-touch-icon" href="/logo.png" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -47,73 +47,91 @@
         } catch (e) {}
       })();
 
-      // Render a high-resolution PNG Home Screen icon for iOS Web Clip compatibility.
+      // Render a high-resolution PNG Home Screen icon for iOS Web Clip compatibility without blocking initial paint.
       (function () {
         try {
-          var canvas = document.createElement('canvas');
-          canvas.width = 512;
-          canvas.height = 512;
-          var context = canvas.getContext('2d');
+          var isAppleTouch =
+            /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+          if (!isAppleTouch) return;
 
-          function traceRoundedRect(x, y, width, height, radius) {
-            context.beginPath();
-            context.moveTo(x + radius, y);
-            context.arcTo(x + width, y, x + width, y + height, radius);
-            context.arcTo(x + width, y + height, x, y + height, radius);
-            context.arcTo(x, y + height, x, y, radius);
-            context.arcTo(x, y, x + width, y, radius);
-            context.closePath();
+          var renderTouchIcon = function () {
+            try {
+              var canvas = document.createElement('canvas');
+              canvas.width = 512;
+              canvas.height = 512;
+              var context = canvas.getContext('2d');
+              if (!context) return;
+
+              function traceRoundedRect(x, y, width, height, radius) {
+                context.beginPath();
+                context.moveTo(x + radius, y);
+                context.arcTo(x + width, y, x + width, y + height, radius);
+                context.arcTo(x + width, y + height, x, y + height, radius);
+                context.arcTo(x, y + height, x, y, radius);
+                context.arcTo(x, y, x + width, y, radius);
+                context.closePath();
+              }
+
+              context.fillStyle = '#1e1e1c';
+              context.fillRect(0, 0, 512, 512);
+
+              context.save();
+              context.translate(-4, 8);
+
+              context.fillStyle = '#111110';
+              traceRoundedRect(106, 224, 316, 224, 46);
+              context.fill();
+
+              [
+                { x: 168, y: 146, w: 56, h: 120, color: '#F26B5B' },
+                { x: 240, y: 108, w: 56, h: 158, color: '#52B788' },
+                { x: 312, y: 68, w: 56, h: 198, color: '#F4B942' }
+              ].forEach(function (bar) {
+                context.fillStyle = bar.color;
+                traceRoundedRect(bar.x, bar.y, bar.w, bar.h, 14);
+                context.fill();
+                context.lineWidth = 8;
+                context.strokeStyle = '#111110';
+                context.stroke();
+              });
+
+              context.fillStyle = '#D8CBB3';
+              traceRoundedRect(100, 216, 316, 218, 44);
+              context.fill();
+              context.lineWidth = 10;
+              context.strokeStyle = '#111110';
+              context.stroke();
+
+              context.fillStyle = '#2a2a27';
+              traceRoundedRect(324, 298, 102, 64, 32);
+              context.fill();
+              context.lineWidth = 9;
+              context.strokeStyle = '#111110';
+              context.stroke();
+
+              context.fillStyle = '#F4B942';
+              context.beginPath();
+              context.arc(358, 330, 13, 0, Math.PI * 2);
+              context.fill();
+              context.lineWidth = 6;
+              context.strokeStyle = '#111110';
+              context.stroke();
+
+              context.restore();
+
+              var touchIcon = document.getElementById('ios-touch-icon');
+              if (touchIcon) touchIcon.setAttribute('href', canvas.toDataURL('image/png'));
+            } catch (e) {}
+          };
+
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function () {
+              setTimeout(renderTouchIcon, 0);
+            });
+          } else {
+            setTimeout(renderTouchIcon, 0);
           }
-
-          context.fillStyle = '#1e1e1c';
-          context.fillRect(0, 0, 512, 512);
-
-          context.save();
-          context.translate(-4, 8);
-
-          context.fillStyle = '#111110';
-          traceRoundedRect(106, 224, 316, 224, 46);
-          context.fill();
-
-          [
-            { x: 168, y: 146, w: 56, h: 120, color: '#F26B5B' },
-            { x: 240, y: 108, w: 56, h: 158, color: '#52B788' },
-            { x: 312, y: 68, w: 56, h: 198, color: '#F4B942' }
-          ].forEach(function (bar) {
-            context.fillStyle = bar.color;
-            traceRoundedRect(bar.x, bar.y, bar.w, bar.h, 14);
-            context.fill();
-            context.lineWidth = 8;
-            context.strokeStyle = '#111110';
-            context.stroke();
-          });
-
-          context.fillStyle = '#D8CBB3';
-          traceRoundedRect(100, 216, 316, 218, 44);
-          context.fill();
-          context.lineWidth = 10;
-          context.strokeStyle = '#111110';
-          context.stroke();
-
-          context.fillStyle = '#2a2a27';
-          traceRoundedRect(324, 298, 102, 64, 32);
-          context.fill();
-          context.lineWidth = 9;
-          context.strokeStyle = '#111110';
-          context.stroke();
-
-          context.fillStyle = '#F4B942';
-          context.beginPath();
-          context.arc(358, 330, 13, 0, Math.PI * 2);
-          context.fill();
-          context.lineWidth = 6;
-          context.strokeStyle = '#111110';
-          context.stroke();
-
-          context.restore();
-
-          var touchIcon = document.getElementById('ios-touch-icon');
-          if (touchIcon) touchIcon.setAttribute('href', canvas.toDataURL('image/png'));
         } catch (e) {}
       })();
     </script>

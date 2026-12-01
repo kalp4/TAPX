@@ -9,6 +9,20 @@ export default defineConfig({
       plugins: []
     }
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/scheduler')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/@supabase')) {
+            return 'vendor-supabase';
+          }
+        }
+      }
+    }
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -22,7 +36,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/privacy\.html/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/privacy\.html/, /^\/google[0-9a-f]+\.html/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,

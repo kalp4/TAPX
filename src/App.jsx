@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 import {
   applyChanges,
+  insertTransactionSorted,
   newEntryId,
   sendQueuedEntry,
+  sortTransactionsDesc,
   walletChanges,
   withPendingEntries,
   writeTransactionChange
 } from './ledger';
 import {
-  CACHE_KEY,
   DEFAULT_ACCOUNTS_TEMPLATE,
   DEFAULT_CATEGORIES_TEMPLATE,
   NAV_TABS,
@@ -27,6 +28,7 @@ import {
   computeAnalytics,
   computeSplitShareFromPreset,
   computeSplitSummary,
+  createDayGroupFormatter,
   escapeCsvCell,
   findMatchingCategoryObj,
   formatDayGroupLabel,
@@ -38,6 +40,14 @@ import {
   parseShortcutCategoryTag,
   roundMoney
 } from './analytics';
+import {
+  clearFullWorkspaceIdb,
+  clearHotCachedWorkspace,
+  readFullWorkspaceIdb,
+  readHotCachedWorkspace,
+  writeFullWorkspaceIdb,
+  writeHotCachedWorkspace
+} from './storage';
 import {
   playCopy,
   playDelete,
@@ -52,17 +62,22 @@ import {
   setSoundEnabled
 } from './sounds';
 import { BrandLogo, NavIcon } from './components/Controls';
-import { AccountModal, AuthScreen, CategoryModal, TransactionModal } from './components/Modals';
+import { AuthScreen } from './components/AuthScreen';
 import { KeypadTab } from './components/KeypadTab';
-import { AccountsTab } from './components/AccountsTab';
-import { InsightsTab } from './components/InsightsTab';
-import { SettingsTab } from './components/SettingsTab';
 
-const FOCUS_REFETCH_COOLDOWN_MS = 15000;
+const AccountsTab = lazy(() => import('./components/AccountsTab').then((m) => ({ default: m.AccountsTab })));
+const InsightsTab = lazy(() => import('./components/InsightsTab').then((m) => ({ default: m.InsightsTab })));
+const SettingsTab = lazy(() => import('./components/SettingsTab').then((m) => ({ default: m.SettingsTab })));
+const AccountModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.AccountModal })));
+const CategoryModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.CategoryModal })));
+const TransactionModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.TransactionModal })));
+
+const FOCUS_REFETCH_COOLDOWN_MS = 60000;
 const SW_UPDATE_COOLDOWN_MS = 15000;
-const TX_PAGE_SIZE = 500;
-const TX_MAX_ROWS = 5000;
+const TX_PAGE_SIZE = 1000;
+const TX_MAX_ROWS = 25000;
 const ACTIVITY_PAGE_STEP = 80;
+const MAX_QUICK_ADD_AMOUNT = 99999999.99;
 const DEFAULT_SPLIT_CONFIG = {
   enabled: false,
   mode: 'fraction',
@@ -109,20 +124,6 @@ function buildIsoTimestampForDate(dateStr, referenceIso = null) {
   const [year, month, day] = dateStr.split('-').map(Number);
   if (!year || !month || !day) return new Date().toISOString();
   return new Date(year, month - 1, day, validRef.getHours(), validRef.getMinutes(), validRef.getSeconds(), 0).toISOString();
-}
-
-function readCachedWorkspace() {
-  try {
-    return JSON.parse(localStorage.getItem(CACHE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function clearCachedWorkspace() {
-  try {
-    localStorage.removeItem(CACHE_KEY);
-  } catch {}
 }
 
 function mergeSavedProfileList(profiles, user) {
@@ -180,7 +181,7 @@ class ErrorBoundary extends React.Component {
 function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, loginError, setLoginError }) {
   const userId = session?.user?.id;
   const cachedWorkspace = useMemo(() => {
-    const cache = readCachedWorkspace();
+    const cache = readHotCachedWorkspace();
     return userId && cache?.userId === userId ? cache : null;
   }, [userId]);
 
@@ -228,9 +229,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const dataVersionRef = useRef(0);
   const mountedRef = useRef(true);
   const mutationLockRef = useRef(false);
+  const isSubmittingTxRef = useRef(false);
   const seedingDoneRef = useRef(false);
   const lastFetchAtRef = useRef(0);
   const lastKnownDateRef = useRef(getTodayDateString());
+  const copiedTimerRef = useRef(null);
 
   const [isMutating, setIsMutating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -358,6 +361,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [copiedField, setCopiedField] = useState('');
 
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const effectiveDestinationAccountId = useMemo(() => {
     if (destinationAccountId && destinationAccountId !== selectedAccountId && accountById.has(destinationAccountId)) {
       return destinationAccountId;
@@ -388,25 +392,49 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       clearTimeout(amountAnimTimerRef.current);
       clearTimeout(dockTimerRef.current);
       clearTimeout(deleteTimerRef.current);
+      clearTimeout(copiedTimerRef.current);
     };
   }, [readOfflineQueue, userId]);
 
+  // Hydrate full ledger history asynchronously from IndexedDB while keeping hot localStorage sync instant.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const initialVersion = dataVersionRef.current;
+    readFullWorkspaceIdb(userId).then((idbCache) => {
+      if (cancelled || !mountedRef.current || !idbCache) return;
+      if (dataVersionRef.current !== initialVersion || mutationLockRef.current) return;
+      if (!Array.isArray(idbCache.transactions) || idbCache.transactions.length <= transactions.length) return;
+      const idbIds = new Set(idbCache.transactions.map((tx) => tx.id));
+      const reconciled = withPendingEntries(
+        idbCache.wallets || accounts,
+        idbCache.transactions,
+        queueRef.current.filter((item) => !idbIds.has(item.tempId))
+      );
+      setAccounts(reconciled.wallets);
+      if (Array.isArray(idbCache.categories) && idbCache.categories.length > 0) setCategories(idbCache.categories);
+      if (idbCache.settings) setSettings(idbCache.settings);
+      setTransactions(reconciled.transactions);
+    });
+    return () => { cancelled = true; };
+  }, [userId]);
+
   useEffect(() => {
     if (!session?.user?.id) return;
-    try {
-      localStorage.setItem(
-        CACHE_KEY,
-        JSON.stringify({
-          userId: session.user.id,
-          userEmail: session.user.email || '',
-          userMetadata: session.user.user_metadata || {},
-          settings,
-          wallets: accounts,
-          categories,
-          transactions
-        })
-      );
-    } catch {}
+    const snapshot = {
+      userId: session.user.id,
+      userEmail: session.user.email || '',
+      userMetadata: session.user.user_metadata || {},
+      settings,
+      wallets: accounts,
+      categories,
+      transactions
+    };
+    const persistTimer = setTimeout(() => {
+      writeHotCachedWorkspace(snapshot);
+      writeFullWorkspaceIdb(snapshot);
+    }, 150);
+    return () => clearTimeout(persistTimer);
   }, [session?.user?.id, session?.user?.email, session?.user?.user_metadata, settings, accounts, categories, transactions]);
 
   const showToast = useCallback((message, onUndo = null, durationMs = 2200) => {
@@ -447,6 +475,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     setPendingDeleteId(null);
     return runMutation(operation);
   };
+
+  const withUserLedgerLock = useCallback(
+    (task) => (navigator.locks?.request ? navigator.locks.request(`tapx-sync-${userId}`, task) : task()),
+    [userId]
+  );
 
   const flushOfflineQueue = useCallback(() => {
     if (flushingQueueRef.current) return flushingQueueRef.current;
@@ -498,13 +531,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       if (firstError) throw firstError;
     };
 
-    const syncWork = navigator.locks?.request ? navigator.locks.request(`tapx-sync-${userId}`, drain) : drain();
+    const syncWork = withUserLedgerLock(drain);
     flushingQueueRef.current = syncWork.finally(() => {
       activeSyncItemRef.current = null;
       flushingQueueRef.current = null;
     });
     return flushingQueueRef.current;
-  }, [userId, readOfflineQueue, mutateOfflineQueue]);
+  }, [userId, readOfflineQueue, mutateOfflineQueue, withUserLedgerLock]);
 
   const fetchWorkspaceData = useCallback(
     async (uid, { force = false } = {}) => {
@@ -533,13 +566,25 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         const snapshotVersion = dataVersionRef.current;
         if (!mountedRef.current) return false;
 
-        let { data: userSettings, error: settingsError } = await supabase
-          .from('user_settings')
-          .select('*')
-          .eq('user_id', uid)
-          .maybeSingle();
-        if (settingsError) throw settingsError;
+        // Execute initial workspace queries in parallel to cut cold-start DB waterfall latency.
+        const [settingsRes, accountsRes, categoriesRes, firstTxRes] = await Promise.all([
+          supabase.from('user_settings').select('*').eq('user_id', uid).maybeSingle(),
+          supabase.from('wallets').select('*').eq('user_id', uid).order('created_at', { ascending: true }),
+          supabase.from('categories').select('*').eq('user_id', uid).order('created_at', { ascending: true }),
+          supabase
+            .from('transactions')
+            .select('*')
+            .eq('user_id', uid)
+            .order('created_at', { ascending: false })
+            .range(0, TX_PAGE_SIZE - 1)
+        ]);
 
+        if (settingsRes.error) throw settingsRes.error;
+        if (accountsRes.error) throw accountsRes.error;
+        if (categoriesRes.error) throw categoriesRes.error;
+        if (firstTxRes.error) throw firstTxRes.error;
+
+        let userSettings = settingsRes.data;
         if (!userSettings) {
           const { data: created, error: insertError } = await supabase
             .from('user_settings')
@@ -550,25 +595,20 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           userSettings = created;
         }
 
-        const [accountsRes, categoriesRes] = await Promise.all([
-          supabase.from('wallets').select('*').eq('user_id', uid).order('created_at', { ascending: true }),
-          supabase.from('categories').select('*').eq('user_id', uid).order('created_at', { ascending: true })
-        ]);
-        if (accountsRes.error) throw accountsRes.error;
-        if (categoriesRes.error) throw categoriesRes.error;
-
-        let fetchedTx = [];
-        for (let offset = 0; offset < TX_MAX_ROWS; offset += TX_PAGE_SIZE) {
-          const txRes = await supabase
-            .from('transactions')
-            .select('*')
-            .eq('user_id', uid)
-            .order('created_at', { ascending: false })
-            .range(offset, offset + TX_PAGE_SIZE - 1);
-          if (txRes.error) throw txRes.error;
-          const batch = Array.isArray(txRes.data) ? txRes.data : [];
-          fetchedTx = fetchedTx.concat(batch);
-          if (batch.length < TX_PAGE_SIZE) break;
+        let fetchedTx = Array.isArray(firstTxRes.data) ? firstTxRes.data : [];
+        if (fetchedTx.length === TX_PAGE_SIZE) {
+          for (let offset = TX_PAGE_SIZE; offset < TX_MAX_ROWS; offset += TX_PAGE_SIZE) {
+            const txRes = await supabase
+              .from('transactions')
+              .select('*')
+              .eq('user_id', uid)
+              .order('created_at', { ascending: false })
+              .range(offset, offset + TX_PAGE_SIZE - 1);
+            if (txRes.error) throw txRes.error;
+            const batch = Array.isArray(txRes.data) ? txRes.data : [];
+            fetchedTx = fetchedTx.concat(batch);
+            if (batch.length < TX_PAGE_SIZE) break;
+          }
         }
 
         let fetchedAccounts = Array.isArray(accountsRes.data) ? accountsRes.data : [];
@@ -630,11 +670,16 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         });
 
         if (shortcutReconciliations.length > 0) {
-          Promise.all(
-            shortcutReconciliations.map((u) =>
-              supabase.from('transactions').update({ category_id: u.category_id, note: u.note }).eq('id', u.id)
-            )
-          ).catch(() => {});
+          (async () => {
+            for (let i = 0; i < shortcutReconciliations.length; i += 5) {
+              const chunk = shortcutReconciliations.slice(i, i + 5);
+              await Promise.all(
+                chunk.map((u) =>
+                  supabase.from('transactions').update({ category_id: u.category_id, note: u.note }).eq('id', u.id)
+                )
+              );
+            }
+          })().catch(() => {});
         }
 
         if (!mountedRef.current || snapshotVersion !== dataVersionRef.current || mutationLockRef.current) return false;
@@ -693,19 +738,26 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   useEffect(() => {
     if (!userId) return;
-    const onResume = () => {
-      if (document.visibilityState !== 'visible') return;
+    const syncRolloverDate = () => {
       const currentToday = getTodayDateString();
       if (currentToday !== lastKnownDateRef.current) {
         const previousToday = lastKnownDateRef.current;
         lastKnownDateRef.current = currentToday;
         setEntryDate((prev) => (prev === previousToday ? currentToday : prev));
       }
+    };
+    const onResume = () => {
+      if (document.visibilityState !== 'visible') return;
+      syncRolloverDate();
       fetchWorkspaceData(userId);
     };
+    const rolloverTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') syncRolloverDate();
+    }, 60000);
     window.addEventListener('focus', onResume);
     document.addEventListener('visibilitychange', onResume);
     return () => {
+      clearInterval(rolloverTimer);
       window.removeEventListener('focus', onResume);
       document.removeEventListener('visibilitychange', onResume);
     };
@@ -855,7 +907,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     if (noteInputRef.current && document.activeElement === noteInputRef.current) noteInputRef.current.blur();
     playQuickChip();
     pulseAmountDisplay();
-    setAmountStr((prev) => String(Math.max(0, roundMoney((parseFloat(prev) || 0) + delta))));
+    setAmountStr((prev) => String(Math.min(MAX_QUICK_ADD_AMOUNT, Math.max(0, roundMoney((parseFloat(prev) || 0) + delta)))));
   };
 
   const handleApplyPreset = useCallback(
@@ -885,6 +937,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   }, []);
 
   const submitTransaction = async () => {
+    if (isSubmittingTxRef.current) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const numericAmount = roundMoney(parseFloat(amountStr));
     if (!numericAmount || numericAmount <= 0) {
@@ -914,6 +967,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       }
     }
 
+    isSubmittingTxRef.current = true;
     const id = newEntryId();
     const tempId = `temp-${id}`;
     const insertPayload = {
@@ -933,16 +987,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     try {
       mutateOfflineQueue((items) => [...items, { tempId, action: 'insert_tx', payload: insertPayload }]);
     } catch {
+      isSubmittingTxRef.current = false;
       showToast('Device storage is unavailable. Transaction remains on the keypad.');
       return;
     }
 
     dataVersionRef.current++;
-    setTransactions((prev) =>
-      [{ ...insertPayload, id: tempId, pendingSync: true }, ...prev].sort(
-        (a, b) => new Date(b.created_at) - new Date(a.created_at)
-      )
-    );
+    setTransactions((prev) => insertTransactionSorted(prev, { ...insertPayload, id: tempId, pendingSync: true }));
     setAccounts((prev) => applyChanges(prev, new Map(walletChanges(insertPayload))));
 
     const backdated = entryDate && entryDate !== getTodayDateString();
@@ -951,6 +1002,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     setEntryDate(getTodayDateString());
     setSplitConfig(DEFAULT_SPLIT_CONFIG);
     playSuccess(entryType);
+    isSubmittingTxRef.current = false;
 
     if (!navigator.onLine) {
       showToast('Saved offline · Queued for sync');
@@ -987,13 +1039,14 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     if (!target) return;
     const reversalDeltas = new Map(walletChanges(target).map(([k, v]) => [k, -v]));
     const draft = String(id).startsWith('temp-') ? assertEditableDraft(id) : null;
+    const linkedSettlementIds = transactions.filter((tx) => tx.split_parent_id === id).map((tx) => tx.id);
 
     let balancesSynced = true;
     if (draft) {
       mutateOfflineQueue((items) => items.filter((item) => item.tempId !== id));
     } else {
-      balancesSynced = await writeTransactionChange(supabase, reversalDeltas, () =>
-        supabase.from('transactions').delete().eq('id', id)
+      balancesSynced = await withUserLedgerLock(() =>
+        writeTransactionChange(supabase, reversalDeltas, () => supabase.from('transactions').delete().eq('id', id))
       );
     }
 
@@ -1023,16 +1076,24 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       }
 
       dataVersionRef.current++;
-      setTransactions((prev) =>
-        [{ ...payload, id: tempId, pendingSync: true }, ...prev].sort(
-          (a, b) => new Date(b.created_at) - new Date(a.created_at)
-        )
-      );
+      setTransactions((prev) => {
+        const linkedSet = new Set(linkedSettlementIds);
+        const relinked = linkedSet.size
+          ? prev.map((tx) => (linkedSet.has(tx.id) ? { ...tx, split_parent_id: payload.id } : tx))
+          : prev;
+        return insertTransactionSorted(relinked, { ...payload, id: tempId, pendingSync: true });
+      });
       setAccounts((prev) => applyChanges(prev, new Map(walletChanges(payload))));
       playUndo();
       showToast(navigator.onLine ? 'Transaction restored' : 'Transaction restored offline');
       try {
         await flushOfflineQueue();
+        if (linkedSettlementIds.length > 0 && navigator.onLine) {
+          await supabase
+            .from('transactions')
+            .update({ split_parent_id: payload.id })
+            .in('id', linkedSettlementIds);
+        }
       } catch {
         showToast('Transaction restored locally. Sync pending.');
       }
@@ -1100,11 +1161,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     }
 
     dataVersionRef.current++;
-    setTransactions((prev) =>
-      [{ ...insertPayload, id: tempId, pendingSync: true }, ...prev].sort(
-        (a, b) => new Date(b.created_at) - new Date(a.created_at)
-      )
-    );
+    setTransactions((prev) => insertTransactionSorted(prev, { ...insertPayload, id: tempId, pendingSync: true }));
     setAccounts((prev) => applyChanges(prev, new Map(walletChanges(insertPayload))));
     playSuccess('income');
     showToast(
@@ -1199,15 +1256,15 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         items.map((item) => (item.tempId === originalTx.id ? { ...item, payload: { ...item.payload, ...updatedFields } } : item))
       );
     } else {
-      balancesSynced = await writeTransactionChange(supabase, balanceDeltas, () =>
-        supabase.from('transactions').update(updatedFields).eq('id', originalTx.id)
+      balancesSynced = await withUserLedgerLock(() =>
+        writeTransactionChange(supabase, balanceDeltas, () =>
+          supabase.from('transactions').update(updatedFields).eq('id', originalTx.id)
+        )
       );
     }
 
     setAccounts((prev) => applyChanges(prev, balanceDeltas));
-    setTransactions((prev) =>
-      prev.map((tx) => (tx.id === originalTx.id ? nextTx : tx)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    );
+    setTransactions((prev) => sortTransactionsDesc(prev.map((tx) => (tx.id === originalTx.id ? nextTx : tx))));
     setEditingTransaction(null);
 
     if (!balancesSynced) {
@@ -1227,7 +1284,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     if (error) throw error;
 
     setAccounts((prev) =>
-      accountId ? prev.map((item) => (item.id === saved.id ? { ...item, ...fields } : item)) : [...prev, saved]
+      accountId
+        ? prev.map((item) =>
+            item.id === saved.id
+              ? { ...saved, balance: fields.balance !== undefined ? saved.balance : item.balance }
+              : item
+          )
+        : [...prev, saved]
     );
     setSelectedAccountId((prev) => prev || saved.id);
     setAccountDraft(null);
@@ -1249,9 +1312,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       prev.filter((tx) => tx.wallet_id !== id).map((tx) => (tx.to_wallet_id === id ? { ...tx, to_wallet_id: null } : tx))
     );
 
-    if (selectedAccountId === id) setSelectedAccountId(remaining[0]?.id || '');
+    const nextSelected = selectedAccountId === id ? remaining[0]?.id || '' : selectedAccountId;
+    if (selectedAccountId === id) setSelectedAccountId(nextSelected);
     if (destinationAccountId === id) {
-      setDestinationAccountId((remaining.find((a) => a.id !== selectedAccountId) || remaining[0])?.id || '');
+      setDestinationAccountId((remaining.find((a) => a.id !== nextSelected) || remaining[0])?.id || '');
     }
     if (activityAccountFilter === id) setActivityAccountFilter('all');
     if (accountDraft?.wallet?.id === id) setAccountDraft(null);
@@ -1307,7 +1371,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       playCopy();
       setCopiedField(fieldKey);
       showToast('Copied to clipboard');
-      setTimeout(() => setCopiedField(''), 2000);
+      clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = setTimeout(() => setCopiedField(''), 2000);
     } catch {
       playError();
       showToast('Clipboard access blocked. Copy manually.');
@@ -1350,9 +1415,9 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         const matched = findMatchingCategoryObj(tagCategoryName, categories);
         if (matched) return { category: matched, cleanNote };
       }
-      return { category: categories.find((item) => item.id === tx?.category_id) || null, cleanNote };
+      return { category: categoryById.get(tx?.category_id) || null, cleanNote };
     },
-    [categories]
+    [categories, categoryById]
   );
 
   const recurringPresets = useMemo(() => {
@@ -1387,8 +1452,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     return Array.from(frequencyMap.values()).sort((a, b) => b.score - a.score).slice(0, 4);
   }, [transactions, entryType, resolveTxCategory]);
 
+  const deferredSearch = useDeferredValue(activitySearch);
+
   const matchingTransactions = useMemo(() => {
-    const query = activitySearch.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     return transactions.filter((tx) => {
       if (
         activityAccountFilter !== 'all' &&
@@ -1412,14 +1479,14 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         .toLowerCase()
         .includes(query);
     });
-  }, [transactions, activityAccountFilter, activityTypeFilter, activitySplitOnly, activitySearch, accountById, resolveTxCategory, splitSummary]);
+  }, [transactions, activityAccountFilter, activityTypeFilter, activitySplitOnly, deferredSearch, accountById, resolveTxCategory, splitSummary]);
 
   const matchingSummary = useMemo(() => {
     let inflow = 0;
     let outflow = 0;
     matchingTransactions.forEach((tx) => {
       const amt = Number(tx.amount) || 0;
-      if (tx.type === 'income') inflow += amt;
+      if (tx.type === 'income' && !isSettlementTx(tx)) inflow += amt;
       else if (tx.type === 'expense') outflow += getPersonalExpenseAmount(tx);
     });
     return {
@@ -1431,10 +1498,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   }, [matchingTransactions]);
 
   const groupedTransactions = useMemo(() => {
+    const formatDayLabel = createDayGroupFormatter();
     const groups = [];
     const byLabel = new Map();
     matchingTransactions.slice(0, activityLimit).forEach((tx) => {
-      const label = formatDayGroupLabel(tx.created_at);
+      const label = formatDayLabel(tx.created_at);
       if (!byLabel.has(label)) {
         const entry = { label, items: [], netSpend: 0 };
         byLabel.set(label, entry);
@@ -1603,7 +1671,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     pad: { title: 'Keypad', subtitle: 'Type digits on your keyboard · Enter to save' },
     wallets: { title: 'Accounts', subtitle: `${accounts.length} wallets · ${matchingTransactions.length} entries` },
     analytics: { title: 'Insights', subtitle: analyticsData.windowLabel },
-    settings: { title: 'Settings', subtitle: 'Back Tap shortcut, categories & preferences' }
+    settings: { title: 'Settings', subtitle: 'iOS Shortcut setup, categories & preferences' }
   }[activeTab] || { title: 'Velo', subtitle: '' };
 
   return (
@@ -1872,172 +1940,198 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           )}
 
           {activeTab === 'wallets' && (
-            <AccountsTab
-              key="tab-wallets"
-              theme={theme}
-              isDark={isDark}
-              privacyMode={privacyMode}
-              tabTransitionClass={tabTransitionClass}
-              accounts={accounts}
-              currencySymbol={currencySymbol}
-              activityAccountFilter={activityAccountFilter}
-              setActivityAccountFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityAccountFilter(next); }}
-              activitySearch={activitySearch}
-              setActivitySearch={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySearch(next); }}
-              activityTypeFilter={activityTypeFilter}
-              setActivityTypeFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityTypeFilter(next); }}
-              activitySplitOnly={activitySplitOnly}
-              setActivitySplitOnly={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySplitOnly(next); }}
-              splitSummary={splitSummary}
-              matchingSummary={matchingSummary}
-              groupedTransactions={groupedTransactions}
-              visibleCount={Math.min(activityLimit, matchingTransactions.length)}
-              totalMatchedCount={matchingTransactions.length}
-              hasMore={matchingTransactions.length > activityLimit}
-              onLoadMore={() => setActivityLimit((count) => count + ACTIVITY_PAGE_STEP)}
-              resolveTxCategory={resolveTxCategory}
-              onOpenEditAccount={(account) => {
-                playModalOpen();
-                setPendingDeleteId(null);
-                setAccountDraft({ mode: 'edit', account });
-              }}
-              onOpenNewAccount={() => {
-                playModalOpen();
-                setPendingDeleteId(null);
-                setAccountDraft({ mode: 'create' });
-              }}
-              onOpenEditTransaction={openEditTransactionModal}
-            />
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center">
+                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'}`} />
+                </div>
+              }
+            >
+              <AccountsTab
+                key="tab-wallets"
+                theme={theme}
+                isDark={isDark}
+                privacyMode={privacyMode}
+                tabTransitionClass={tabTransitionClass}
+                accounts={accounts}
+                currencySymbol={currencySymbol}
+                activityAccountFilter={activityAccountFilter}
+                setActivityAccountFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityAccountFilter(next); }}
+                activitySearch={activitySearch}
+                setActivitySearch={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySearch(next); }}
+                activityTypeFilter={activityTypeFilter}
+                setActivityTypeFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityTypeFilter(next); }}
+                activitySplitOnly={activitySplitOnly}
+                setActivitySplitOnly={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivitySplitOnly(next); }}
+                splitSummary={splitSummary}
+                matchingSummary={matchingSummary}
+                groupedTransactions={groupedTransactions}
+                visibleCount={Math.min(activityLimit, matchingTransactions.length)}
+                totalMatchedCount={matchingTransactions.length}
+                hasMore={matchingTransactions.length > activityLimit}
+                onLoadMore={() => setActivityLimit((count) => count + ACTIVITY_PAGE_STEP)}
+                resolveTxCategory={resolveTxCategory}
+                onOpenEditAccount={(account) => {
+                  playModalOpen();
+                  setPendingDeleteId(null);
+                  setAccountDraft({ mode: 'edit', account });
+                }}
+                onOpenNewAccount={() => {
+                  playModalOpen();
+                  setPendingDeleteId(null);
+                  setAccountDraft({ mode: 'create' });
+                }}
+                onOpenEditTransaction={openEditTransactionModal}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'analytics' && (
-            <InsightsTab
-              key="tab-analytics"
-              theme={theme}
-              isDark={isDark}
-              privacyMode={privacyMode}
-              tabTransitionClass={tabTransitionClass}
-              analyticsRange={analyticsRange}
-              setAnalyticsRange={setAnalyticsRange}
-              customStartDate={customStartDate}
-              setCustomStartDate={setCustomStartDate}
-              customEndDate={customEndDate}
-              setCustomEndDate={setCustomEndDate}
-              analyticsData={analyticsData}
-              splitSummary={splitSummary}
-              currencySymbol={currencySymbol}
-              selectedDonutCatId={selectedDonutCatId}
-              setSelectedDonutCatId={setSelectedDonutCatId}
-              selectedBarIdx={selectedBarIdx}
-              setSelectedBarIdx={setSelectedBarIdx}
-              accounts={accounts}
-              resolveTxCategory={resolveTxCategory}
-              onOpenEditTransaction={openEditTransactionModal}
-              onExportCsv={exportCsv}
-            />
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center">
+                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'}`} />
+                </div>
+              }
+            >
+              <InsightsTab
+                key="tab-analytics"
+                theme={theme}
+                isDark={isDark}
+                privacyMode={privacyMode}
+                tabTransitionClass={tabTransitionClass}
+                analyticsRange={analyticsRange}
+                setAnalyticsRange={setAnalyticsRange}
+                customStartDate={customStartDate}
+                setCustomStartDate={setCustomStartDate}
+                customEndDate={customEndDate}
+                setCustomEndDate={setCustomEndDate}
+                analyticsData={analyticsData}
+                splitSummary={splitSummary}
+                currencySymbol={currencySymbol}
+                selectedDonutCatId={selectedDonutCatId}
+                setSelectedDonutCatId={setSelectedDonutCatId}
+                selectedBarIdx={selectedBarIdx}
+                setSelectedBarIdx={setSelectedBarIdx}
+                accounts={accounts}
+                resolveTxCategory={resolveTxCategory}
+                onOpenEditTransaction={openEditTransactionModal}
+                onExportCsv={exportCsv}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'settings' && (
-            <SettingsTab
-              key="tab-settings"
-              theme={theme}
-              tabTransitionClass={tabTransitionClass}
-              themePref={themePref}
-              setThemePref={setThemePref}
-              soundEnabled={soundEnabled}
-              onToggleSound={(enabled) => {
-                setSoundEnabled(enabled);
-                setSoundEnabledState(enabled);
-                if (enabled) playSuccess('save');
-              }}
-              settingsSection={settingsSection}
-              setSettingsSection={setSettingsSection}
-              shortcutEndpointUrl={shortcutEndpointUrl}
-              copyToClipboard={copyToClipboard}
-              copiedField={copiedField}
-              onInstallShortcut={installAppleShortcut}
-              settings={settings}
-              onRegenerateToken={() => runMutation(regenerateShortcutToken)}
-              categories={categories}
-              currentMonthSpendByCat={analyticsData.currentMonthCatTotals}
-              currencySymbol={currencySymbol}
-              onOpenNewCategory={() => {
-                playModalOpen();
-                setPendingDeleteId(null);
-                setCategoryDraft({ mode: 'create', defaultType: 'expense' });
-              }}
-              onOpenEditCategory={(category) => {
-                playModalOpen();
-                setPendingDeleteId(null);
-                setCategoryDraft({ mode: 'edit', category });
-              }}
-              onDeleteCategory={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
-              pendingDeleteId={pendingDeleteId}
-              session={session}
-              isSyncing={isSyncing}
-              onSync={async () => {
-                if (!navigator.onLine) return showToast('Offline · Reconnect to sync');
-                if (await fetchWorkspaceData(userId, { force: true })) {
-                  playSuccess('save');
-                  showToast('Synchronized');
-                }
-              }}
-              onSignOut={handleSignOut}
-            />
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center">
+                  <div className={`w-6 h-6 rounded-full border-[3px] border-t-transparent animate-spin ${isDark ? 'border-[#C8FF2E]' : 'border-[#111318]'}`} />
+                </div>
+              }
+            >
+              <SettingsTab
+                key="tab-settings"
+                theme={theme}
+                tabTransitionClass={tabTransitionClass}
+                themePref={themePref}
+                setThemePref={setThemePref}
+                soundEnabled={soundEnabled}
+                onToggleSound={(enabled) => {
+                  setSoundEnabled(enabled);
+                  setSoundEnabledState(enabled);
+                  if (enabled) playSuccess('save');
+                }}
+                settingsSection={settingsSection}
+                setSettingsSection={setSettingsSection}
+                shortcutEndpointUrl={shortcutEndpointUrl}
+                copyToClipboard={copyToClipboard}
+                copiedField={copiedField}
+                onInstallShortcut={installAppleShortcut}
+                settings={settings}
+                onRegenerateToken={() => runMutation(regenerateShortcutToken)}
+                categories={categories}
+                currentMonthSpendByCat={analyticsData.currentMonthCatTotals}
+                currencySymbol={currencySymbol}
+                onOpenNewCategory={() => {
+                  playModalOpen();
+                  setPendingDeleteId(null);
+                  setCategoryDraft({ mode: 'create', defaultType: 'expense' });
+                }}
+                onOpenEditCategory={(category) => {
+                  playModalOpen();
+                  setPendingDeleteId(null);
+                  setCategoryDraft({ mode: 'edit', category });
+                }}
+                onDeleteCategory={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
+                pendingDeleteId={pendingDeleteId}
+                session={session}
+                isSyncing={isSyncing}
+                onSync={async () => {
+                  if (!navigator.onLine) return showToast('Offline · Reconnect to sync');
+                  if (await fetchWorkspaceData(userId, { force: true })) {
+                    playSuccess('save');
+                    showToast('Synchronized');
+                  }
+                }}
+                onSignOut={handleSignOut}
+              />
+            </Suspense>
           )}
         </main>
       </div>
 
-      {accountDraft && (
-        <AccountModal
-          key={accountDraft.account?.id || 'new-account'}
-          theme={theme}
-          account={accountDraft.account || null}
-          pendingDeleteId={pendingDeleteId}
-          busy={isMutating}
-          onSave={(fields, id) => runMutation(() => saveAccount(fields, id))}
-          onDelete={(id) => confirmOrRunDelete(id, () => deleteAccount(id))}
-          onClose={() => { setPendingDeleteId(null); setAccountDraft(null); }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {accountDraft && (
+          <AccountModal
+            key={accountDraft.account?.id || 'new-account'}
+            theme={theme}
+            account={accountDraft.account || null}
+            pendingDeleteId={pendingDeleteId}
+            busy={isMutating}
+            onSave={(fields, id) => runMutation(() => saveAccount(fields, id))}
+            onDelete={(id) => confirmOrRunDelete(id, () => deleteAccount(id))}
+            onClose={() => { setPendingDeleteId(null); setAccountDraft(null); }}
+          />
+        )}
 
-      {categoryDraft && (
-        <CategoryModal
-          key={categoryDraft.category?.id || `new-cat-${categoryDraft.defaultType || 'expense'}`}
-          theme={theme}
-          category={categoryDraft.category || null}
-          defaultType={categoryDraft.defaultType || 'expense'}
-          pendingDeleteId={pendingDeleteId}
-          busy={isMutating}
-          onSave={(fields, id) => runMutation(() => saveCategory(fields, id))}
-          onDelete={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
-          onClose={() => { setPendingDeleteId(null); setCategoryDraft(null); }}
-        />
-      )}
+        {categoryDraft && (
+          <CategoryModal
+            key={categoryDraft.category?.id || `new-cat-${categoryDraft.defaultType || 'expense'}`}
+            theme={theme}
+            category={categoryDraft.category || null}
+            defaultType={categoryDraft.defaultType || 'expense'}
+            pendingDeleteId={pendingDeleteId}
+            busy={isMutating}
+            onSave={(fields, id) => runMutation(() => saveCategory(fields, id))}
+            onDelete={(id) => confirmOrRunDelete(id, () => deleteCategory(id))}
+            onClose={() => { setPendingDeleteId(null); setCategoryDraft(null); }}
+          />
+        )}
 
-      {editingTransaction && (
-        <TransactionModal
-          key={editingTransaction.id}
-          theme={theme}
-          transaction={editingTransaction}
-          currencySymbol={currencySymbol}
-          wallets={accounts}
-          categories={categories}
-          splitSummary={splitSummary}
-          allTransactions={transactions}
-          pendingDeleteId={pendingDeleteId}
-          busy={isMutating}
-          onSave={(original, fields) => runMutation(() => saveEditedTransaction(original, fields))}
-          onRecordSettlement={(parentTx, draft) => runMutation(() => recordSettlement(parentTx, draft))}
-          onSelectTransaction={(nextTx) => {
-            playModalOpen();
-            setPendingDeleteId(null);
-            setEditingTransaction(nextTx);
-          }}
-          onDelete={(id) => confirmOrRunDelete(id, () => deleteTransaction(id))}
-          onClose={() => { setPendingDeleteId(null); setEditingTransaction(null); }}
-        />
-      )}
+        {editingTransaction && (
+          <TransactionModal
+            key={editingTransaction.id}
+            theme={theme}
+            transaction={editingTransaction}
+            currencySymbol={currencySymbol}
+            wallets={accounts}
+            categories={categories}
+            splitSummary={splitSummary}
+            allTransactions={transactions}
+            pendingDeleteId={pendingDeleteId}
+            busy={isMutating}
+            onSave={(original, fields) => runMutation(() => saveEditedTransaction(original, fields))}
+            onRecordSettlement={(parentTx, draft) => runMutation(() => recordSettlement(parentTx, draft))}
+            onSelectTransaction={(nextTx) => {
+              playModalOpen();
+              setPendingDeleteId(null);
+              setEditingTransaction(nextTx);
+            }}
+            onDelete={(id) => confirmOrRunDelete(id, () => deleteTransaction(id))}
+            onClose={() => { setPendingDeleteId(null); setEditingTransaction(null); }}
+          />
+        )}
+      </Suspense>
 
       {/* Smooth bottom fade for content passing behind the floating dock */}
       <div
@@ -2129,10 +2223,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 }
 
 function SessionGate() {
-  const [session, setSession] = useState(() => (hasOAuthParamsInUrl() ? null : getInitialSyncSession(readCachedWorkspace())));
+  const initialCached = readHotCachedWorkspace();
+  const [session, setSession] = useState(() => (hasOAuthParamsInUrl() ? null : getInitialSyncSession(initialCached)));
   const [isAuthChecking, setIsAuthChecking] = useState(!session);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const activeUidRef = useRef(session?.user?.id || null);
+  activeUidRef.current = session?.user?.id || null;
 
   useEffect(() => {
     let isMounted = true;
@@ -2150,7 +2247,10 @@ function SessionGate() {
       if (!isMounted) return;
       if (nextSession || event === 'SIGNED_OUT') {
         resolvedViaEvent = true;
-        if (event === 'SIGNED_OUT') clearCachedWorkspace();
+        if (event === 'SIGNED_OUT') {
+          clearHotCachedWorkspace();
+          if (activeUidRef.current) clearFullWorkspaceIdb(activeUidRef.current);
+        }
         completeAuth(nextSession);
       }
     });
@@ -2159,11 +2259,17 @@ function SessionGate() {
       .getSession()
       .then(({ data: sessionData, error }) => {
         if (!isMounted || resolvedViaEvent) return;
-        if (!sessionData?.session && !isOAuthCallback && !navigator.onLine) {
+        const isTransientAuthError =
+          Boolean(error) &&
+          (error.name === 'AuthRetryableFetchError' || error.status === 0 || error.status >= 500);
+        if (!sessionData?.session && !isOAuthCallback && (!navigator.onLine || isTransientAuthError)) {
           setIsAuthChecking(false);
           return;
         }
-        if (!sessionData?.session && !error) clearCachedWorkspace();
+        if (!sessionData?.session) {
+          clearHotCachedWorkspace();
+          if (activeUidRef.current) clearFullWorkspaceIdb(activeUidRef.current);
+        }
         completeAuth(sessionData?.session || null);
       })
       .catch(() => {

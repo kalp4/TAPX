@@ -1,5 +1,16 @@
 import { roundMoney } from './analytics.js';
 
+const MAX_CAS_RETRIES = 4;
+
+function isAtomicRpcEnabled(options) {
+  if (typeof options?.atomicRpc === 'boolean') return options.atomicRpc;
+  try {
+    return import.meta.env?.VITE_ATOMIC_LEDGER_RPC === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function newEntryId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -11,11 +22,20 @@ export function newEntryId() {
 
 export function walletChanges(transaction) {
   const amount = Number(transaction.amount);
-  const deltas = [[transaction.wallet_id, transaction.type === 'income' ? amount : -amount]];
-  if (transaction.type === 'transfer' && transaction.to_wallet_id) {
-    deltas.push([transaction.to_wallet_id, amount]);
+  const byAccount = new Map();
+
+  if (transaction.wallet_id) {
+    const firstDelta = transaction.type === 'income' ? amount : -amount;
+    byAccount.set(transaction.wallet_id, firstDelta);
   }
-  return deltas.filter(([accountId]) => accountId);
+  if (transaction.type === 'transfer' && transaction.to_wallet_id) {
+    const prev = byAccount.get(transaction.to_wallet_id) || 0;
+    const next = roundMoney(prev + amount);
+    if (next === 0) byAccount.delete(transaction.to_wallet_id);
+    else byAccount.set(transaction.to_wallet_id, next);
+  }
+
+  return [...byAccount.entries()];
 }
 
 export function applyChanges(wallets, deltas) {
@@ -23,6 +43,38 @@ export function applyChanges(wallets, deltas) {
     const delta = deltas.get(wallet.id);
     return delta ? { ...wallet, balance: roundMoney(Number(wallet.balance) + delta) } : wallet;
   });
+}
+
+export function sortTransactionsDesc(transactions) {
+  const tsCache = new Map();
+  const getTs = (tx) => {
+    let ts = tsCache.get(tx);
+    if (ts === undefined) {
+      ts = tx?.created_at ? Date.parse(tx.created_at) || 0 : 0;
+      tsCache.set(tx, ts);
+    }
+    return ts;
+  };
+  return [...transactions].sort((a, b) => getTs(b) - getTs(a));
+}
+
+export function insertTransactionSorted(transactions, entry) {
+  const entryTs = entry?.created_at ? Date.parse(entry.created_at) || 0 : 0;
+  if (!transactions.length) return [entry];
+  const firstTs = transactions[0]?.created_at ? Date.parse(transactions[0].created_at) || 0 : 0;
+  if (entryTs >= firstTs) return [entry, ...transactions];
+
+  const next = transactions.slice();
+  let insertAt = next.length;
+  for (let i = 1; i < next.length; i++) {
+    const rowTs = next[i]?.created_at ? Date.parse(next[i].created_at) || 0 : 0;
+    if (entryTs >= rowTs) {
+      insertAt = i;
+      break;
+    }
+  }
+  next.splice(insertAt, 0, entry);
+  return next;
 }
 
 export function withPendingEntries(wallets, transactions, queue) {
@@ -38,10 +90,10 @@ export function withPendingEntries(wallets, transactions, queue) {
 
   return {
     wallets: applyChanges(wallets, pendingDeltas),
-    transactions: [
+    transactions: sortTransactionsDesc([
       ...transactions,
       ...pendingItems.map(({ tempId, payload }) => ({ ...payload, id: tempId, pendingSync: true }))
-    ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    ])
   };
 }
 
@@ -57,29 +109,75 @@ async function readBalances(db, deltas) {
   return Object.fromEntries(data.map((account) => [account.id, account.balance]));
 }
 
-async function commitBalanceUpdates(db, balancesBefore, deltas, onAccountApplied) {
+async function executeBalanceCas(db, accountId, previousBalance, targetBalance) {
+  const baseQuery = db.from('wallets').update({ balance: targetBalance }).eq('id', accountId);
+  const filteredQuery = previousBalance == null
+    ? baseQuery.is('balance', null)
+    : baseQuery.eq('balance', previousBalance);
+  return typeof filteredQuery?.select === 'function' ? filteredQuery.select('id') : filteredQuery;
+}
+
+async function commitBalanceUpdates(
+  db,
+  balancesBefore,
+  deltas,
+  onAccountApplied,
+  { allowTriggerNoop = false, atomicRpc = false } = {}
+) {
   for (const [accountId, delta] of deltas) {
-    const previousBalance = balancesBefore[accountId];
-    const query = db
-      .from('wallets')
-      .update({ balance: roundMoney(Number(previousBalance) + delta) })
-      .eq('id', accountId);
-    const result = await (previousBalance == null
-      ? query.is('balance', null)
-      : query.eq('balance', previousBalance));
-    if (result.error) throw result.error;
+    if (atomicRpc && typeof db.rpc === 'function') {
+      const { error } = await db.rpc('ledger_adjust_wallet_balance', {
+        p_wallet_id: accountId,
+        p_delta: roundMoney(delta)
+      });
+      if (error) throw error;
+      onAccountApplied?.(accountId);
+      continue;
+    }
+
+    let previousBalance = balancesBefore[accountId];
+    let applied = false;
+
+    for (let attempt = 0; attempt <= MAX_CAS_RETRIES; attempt++) {
+      const targetBalance = roundMoney(Number(previousBalance) + delta);
+      const result = await executeBalanceCas(db, accountId, previousBalance, targetBalance);
+      if (result.error) throw result.error;
+
+      // Real PostgREST returns data rows when .select('id') is supported; mock DBs omit data.
+      if (!Array.isArray(result.data) || result.data.length > 0) {
+        applied = true;
+        break;
+      }
+
+      // Zero rows matched previousBalance: verify whether a DB insert trigger already updated or a concurrent writer collided.
+      const freshBalances = await readBalances(db, [[accountId, delta]]);
+      const currentBalance = freshBalances[accountId];
+      if (allowTriggerNoop && roundMoney(currentBalance) === targetBalance) {
+        applied = true;
+        break;
+      }
+      previousBalance = currentBalance;
+    }
+
+    if (!applied) {
+      throw new Error('Concurrent balance modification detected. Please sync and retry.');
+    }
     onAccountApplied?.(accountId);
   }
 }
 
-export async function writeTransactionChange(db, changes, executeMutation) {
+export async function writeTransactionChange(db, changes, executeMutation, options = {}) {
+  const atomicRpc = isAtomicRpcEnabled(options);
   const nonZeroDeltas = [...changes].filter(([, delta]) => delta);
-  const balancesBefore = await readBalances(db, nonZeroDeltas);
+  const balancesBefore = atomicRpc ? {} : await readBalances(db, nonZeroDeltas);
   const { error } = await executeMutation().select('id').single();
   if (error) throw error;
 
   try {
-    await commitBalanceUpdates(db, balancesBefore, nonZeroDeltas);
+    await commitBalanceUpdates(db, balancesBefore, nonZeroDeltas, null, {
+      allowTriggerNoop: false,
+      atomicRpc
+    });
     return true;
   } catch {
     return false;
@@ -88,12 +186,13 @@ export async function writeTransactionChange(db, changes, executeMutation) {
 
 // Supports schemas both with and without an insert balance trigger by persisting
 // pre-insert balances alongside the queued UUID so retries finish pending transfer legs safely.
-export async function sendQueuedEntry(db, entry, checkpoint) {
+export async function sendQueuedEntry(db, entry, checkpoint, options = {}) {
+  const atomicRpc = isAtomicRpcEnabled(options);
   const payload = { ...entry.payload, id: entry.payload.id || newEntryId() };
   const deltas = walletChanges(payload);
   let balancesBefore = entry.balancesBefore;
 
-  if (!balancesBefore) {
+  if (!balancesBefore && !atomicRpc) {
     balancesBefore = await readBalances(db, deltas);
     checkpoint({ ...entry, payload, balancesBefore });
   }
@@ -121,10 +220,16 @@ export async function sendQueuedEntry(db, entry, checkpoint) {
 
   let appliedAccounts = entry.appliedWallets || [];
   const remainingDeltas = deltas.filter(([accountId]) => !appliedAccounts.includes(accountId));
-  await commitBalanceUpdates(db, balancesBefore, remainingDeltas, (accountId) => {
-    appliedAccounts = [...appliedAccounts, accountId];
-    checkpoint({ ...entry, payload, balancesBefore, appliedWallets: appliedAccounts });
-  });
+  await commitBalanceUpdates(
+    db,
+    balancesBefore,
+    remainingDeltas,
+    (accountId) => {
+      appliedAccounts = [...appliedAccounts, accountId];
+      checkpoint({ ...entry, payload, balancesBefore, appliedWallets: appliedAccounts });
+    },
+    { allowTriggerNoop: true, atomicRpc }
+  );
 
   return persistedRow;
 }

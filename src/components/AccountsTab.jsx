@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ACCOUNT_COLORS, getContrastInkColor } from '../constants';
 import { formatTimeOnly, getCategoryAccentColor, isSettlementTx } from '../analytics';
 import { playQuickChip } from '../sounds';
@@ -38,6 +38,8 @@ export function AccountsTab({
   onOpenNewAccount,
   onOpenEditTransaction
 }) {
+  const accountById = useMemo(() => new Map(accounts.map((item) => [item.id, item])), [accounts]);
+
   const renderSplitBanner = (visibilityClass) =>
     (splitSummary?.totalPendingOwed > 0 || activitySplitOnly) && (
       <button
@@ -112,54 +114,82 @@ export function AccountsTab({
               return (
                 <div
                   key={account.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={isFiltered}
-                  onClick={toggleFilter}
-                  onKeyDown={(event) => {
-                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-                      event.preventDefault();
-                      toggleFilter();
-                    }
-                  }}
                   style={{
                     backgroundColor: isFiltered ? accent : theme.surfaceHex
                   }}
-                  className={`min-w-[176px] md:min-w-0 p-3.5 pt-4 rounded-[22px] flex flex-col justify-between cursor-pointer transition-all shrink-0 relative overflow-hidden tactile-press ${
+                  className={`min-w-[176px] md:min-w-0 rounded-[22px] shrink-0 relative overflow-hidden ${
                     isFiltered ? theme.accountCardHero : `${theme.card} account-sheen`
                   }`}
                 >
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-1.5"
-                  style={{ backgroundColor: isFiltered ? theme.inkHex : accent }}
-                />
-                <div className="flex items-center justify-between gap-2.5 relative z-10">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`w-8 h-8 rounded-2xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
-                      style={{
-                        backgroundColor: isFiltered ? (isDark ? '#F7F8FA' : '#FFFFFF') : accent
-                      }}
-                    >
-                      {account.icon}
-                    </span>
-                    <span
-                      style={isFiltered ? { color: filteredInk } : undefined}
-                      className={`font-display font-bold text-xs truncate ${isFiltered ? '' : theme.textPrimary}`}
-                    >
-                      {account.name}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={isFiltered}
+                    onClick={toggleFilter}
+                    className="w-full h-full p-3.5 pt-4 flex flex-col justify-between text-left cursor-pointer tactile-press relative"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-0 top-0 h-1.5"
+                      style={{ backgroundColor: isFiltered ? theme.inkHex : accent }}
+                    />
+                    <div className="flex items-center justify-between gap-2.5 pr-8 relative z-10 w-full">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-8 h-8 rounded-2xl flex items-center justify-center text-sm shrink-0 ${theme.iconBadge}`}
+                          style={{
+                            backgroundColor: isFiltered ? (isDark ? '#F7F8FA' : '#FFFFFF') : accent
+                          }}
+                        >
+                          {account.icon}
+                        </span>
+                        <span
+                          style={isFiltered ? { color: filteredInk } : undefined}
+                          className={`font-display font-bold text-xs truncate ${isFiltered ? '' : theme.textPrimary}`}
+                        >
+                          {account.name}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3.5 relative z-10 flex items-end justify-between gap-2 w-full">
+                      <div className="min-w-0">
+                        <p
+                          style={isFiltered ? { color: filteredInk } : undefined}
+                          className={`font-display font-bold text-[15px] leading-tight tabular-nums truncate ${
+                            isFiltered ? '' : theme.textPrimary
+                          }`}
+                        >
+                          {privacyMode
+                            ? `${currencySymbol}••••`
+                            : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN', {
+                                minimumFractionDigits: 2
+                              })}`}
+                        </p>
+                        <p
+                          style={isFiltered ? { color: filteredInk, opacity: 0.78 } : undefined}
+                          className={`text-[10.5px] font-semibold truncate mt-0.5 ${isFiltered ? '' : theme.textMuted}`}
+                        >
+                          {account.type}
+                        </p>
+                      </div>
+                      {isFiltered && (
+                        <span
+                          className={`text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold shrink-0 ${
+                            isDark ? 'bg-[#0E0F13] text-[#C8FF2E]' : 'bg-[#111318] text-[#C8FF2E]'
+                          }`}
+                        >
+                          Active
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
                   <button
                     type="button"
                     aria-label={`Edit ${account.name} account`}
                     title={`Edit ${account.name}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onOpenEditAccount(account);
-                    }}
-                    className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-colors ${theme.badgeBorder} ${
+                    onClick={() => onOpenEditAccount(account)}
+                    className={`absolute top-4 right-3.5 z-20 w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-colors tactile-press ${theme.badgeBorder} ${
                       isFiltered
                         ? isDark
                           ? 'bg-[#0E0F13] text-[#C8FF2E]'
@@ -178,40 +208,7 @@ export function AccountsTab({
                     </svg>
                   </button>
                 </div>
-
-                <div className="mt-3.5 relative z-10 flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <p
-                      style={isFiltered ? { color: filteredInk } : undefined}
-                      className={`font-display font-bold text-[15px] leading-tight tabular-nums truncate ${
-                        isFiltered ? '' : theme.textPrimary
-                      }`}
-                    >
-                      {privacyMode
-                        ? `${currencySymbol}••••`
-                        : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN', {
-                            minimumFractionDigits: 2
-                          })}`}
-                    </p>
-                    <p
-                      style={isFiltered ? { color: filteredInk, opacity: 0.78 } : undefined}
-                      className={`text-[10.5px] font-semibold truncate mt-0.5 ${isFiltered ? '' : theme.textMuted}`}
-                    >
-                      {account.type}
-                    </p>
-                  </div>
-                  {isFiltered && (
-                    <span
-                      className={`text-[10.5px] px-2 py-0.5 rounded-full font-display font-bold shrink-0 ${
-                        isDark ? 'bg-[#0E0F13] text-[#C8FF2E]' : 'bg-[#111318] text-[#C8FF2E]'
-                      }`}
-                    >
-                      Active
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
+              );
           })}
 
             <button
@@ -349,8 +346,8 @@ export function AccountsTab({
               <div className="space-y-1.5 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-2">
 
               {group.items.map((tx, index) => {
-                const sourceAccount = accounts.find((item) => item.id === tx.wallet_id);
-                const destinationAccount = accounts.find((item) => item.id === tx.to_wallet_id);
+                const sourceAccount = accountById.get(tx.wallet_id);
+                const destinationAccount = accountById.get(tx.to_wallet_id);
                 const { category, cleanNote } = resolveTxCategory(tx);
                 const isSettlement = isSettlementTx(tx);
                 const splitInfo = splitSummary?.splitInfoById?.get(tx.id) || null;
@@ -406,7 +403,7 @@ export function AccountsTab({
                             <span
                               className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded-full border font-display font-bold shrink-0 ${theme.accentBadge} ${theme.badgeBorder}`}
                             >
-                              ⚡ Back Tap
+                              ⚡ Shortcut
                             </span>
                           )}
                           {isSettlement && (

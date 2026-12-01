@@ -1,6 +1,6 @@
 # Velo
 
-A multi-wallet personal expense tracker and Progressive Web App (PWA) with a serverless webhook API for iOS Back Tap Shortcuts.
+A multi-wallet personal expense tracker and Progressive Web App (PWA) with a serverless webhook API for Apple Shortcuts.
 
 **Production:** [velo-cash.vercel.app](https://velo-cash.vercel.app) · **Privacy Policy:** [velo-cash.vercel.app/privacy.html](https://velo-cash.vercel.app/privacy.html)
 
@@ -9,14 +9,14 @@ A multi-wallet personal expense tracker and Progressive Web App (PWA) with a ser
 Logging small daily transactions often fails because opening an app, waiting for authentication, and navigating forms introduces too much friction.
 
 Velo solves this in two ways:
-1. **Headless Ingestion (`/api/shortcut`):** A stateless Vercel Serverless Function that lets iOS Shortcuts (triggered via iPhone Back Tap) fetch live account metadata and commit transactions directly to PostgreSQL from the Lock Screen.
+1. **Headless Ingestion (`/api/shortcut`):** A stateless Vercel Serverless Function that lets Apple Shortcuts (triggered via Action Button, Control Center, Lock Screen, Home Screen, or Siri) fetch live account metadata and commit transactions directly to PostgreSQL.
 2. **Optimistic Offline-Ready PWA:** A React 19 web client that hydrates synchronously from `localStorage`, applies optimistic balance updates, queues offline entries, and reconciles with Supabase in the background.
 
 ## Key Features
 
 - **Tactile Keypad & Multi-Wallet Tracking:** Fast expense, income, and inter-wallet transfer entry with quick-add chips (`+₹50`, `+₹100`, `+₹500`, `+₹1k`), recurring presets, and instant balance previews.
 - **Split & Reimbursable Expenses:** Built-in split presets (`1/2`, `1/3`, `1/4`, `1/n`, `All Owed`, `Custom`) track your personal share (`my_share`), monitor pending amounts owed, record partial or full payback settlements (`split_parent_id`), and exclude reimbursements from Insights income and personal spend averages.
-- **iPhone Back Tap Integration:** One-tap iCloud Shortcut setup with revocable per-user security tokens and fuzzy wallet/category matching.
+- **Apple Shortcuts Integration:** One-tap iCloud Shortcut setup with revocable per-user security tokens and fuzzy wallet/category matching (works with Action Button, Control Center, Lock Screen, Home Screen, or Siri).
 - **Organized Insights & CSV Export:** Period presets (`7D`, `This Month`, `Last Month`, `30D`, `90D`, `All`, `Custom`), interactive SVG category donut, spending rhythm chart, weekday equalizer, time-of-day & spend-tier habits, current-month budget guardrails, and UTF-8 BOM CSV export.
 - **Custom Accounts & 110+ Icon Library:** Searchable emoji picker with custom keyboard emoji input, vibrant swatch colors, and optional monthly category limits.
 - **Zero-Dependency Sound & Haptics Engine:** Synthesized Web Audio API keypad pops, chimes, and cross-platform haptics (Vibration API + iOS 17.4+ Taptic switch fallback) with a persistent mute toggle.
@@ -49,7 +49,7 @@ velo/
 │   │   ├── InsightsTab.jsx                 # Overview, Breakdown donut/budgets, and Habits analytics
 │   │   ├── KeypadTab.jsx                   # Fast entry keypad, presets, split selector, and live balances
 │   │   ├── Modals.jsx                      # AuthScreen, AccountModal, CategoryModal, TransactionModal
-│   │   └── SettingsTab.jsx                 # Theme/sound toggles, Back Tap setup, and category budgets
+│   │   └── SettingsTab.jsx                 # Theme/sound toggles, Shortcut setup, and category budgets
 │   ├── analytics.js                        # Session hydration, date windows, splits, and spending analytics
 │   ├── App.jsx                             # Core application state, sync queue, SW updates, and ErrorBoundary
 │   ├── constants.js                        # Obsidian & Electric Lime tokens, defaults, and 110+ icon catalog
@@ -207,7 +207,7 @@ Configure a Supabase project with the following tables and RPC functions (and ap
 1. Sign in to Velo and open **Settings → Shortcut Setup**.
 2. Tap **Copy Personal URL & Install Shortcut** (or open the [shared iCloud Shortcut template](https://www.icloud.com/shortcuts/dbde4b0b294c4fbca2ba72264897c13a)).
 3. Paste your personal URL when prompted and tap **Add Shortcut**.
-4. Bind it to hardware gestures in iOS **Settings → Accessibility → Touch → Back Tap → Double Tap** and choose **Velo**.
+4. Trigger **Velo** any way you prefer on iOS — assign it to the **Action Button**, **Control Center**, **Lock Screen**, **Home Screen**, or run it via **Siri**.
 
 ## Author
 **Kalp Patel**

@@ -1,0 +1,250 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  computeAnalytics,
+  hasOAuthParamsInUrl,
+  parseShortcutCategoryTag
+} from '../src/analytics.js';
+import {
+  insertTransactionSorted,
+  sendQueuedEntry,
+  sortTransactionsDesc,
+  walletChanges,
+  writeTransactionChange
+} from '../src/ledger.js';
+
+test('computeAnalytics handles 150k+ rows without Math.min spread stack overflow and buckets trend bars accurately', () => {
+  const categories = [{ id: 'cat-1', name: 'Food & Drinks', type: 'expense', icon: '🍔' }];
+  const wallets = [{ id: 'w-1', name: 'UPI', balance: 10000 }];
+  const nowIso = new Date().toISOString();
+  const count = 150000;
+  const txs = new Array(count);
+  for (let i = 0; i < count; i++) {
+    txs[i] = {
+      id: `tx-${i}`,
+      type: 'expense',
+      wallet_id: 'w-1',
+      category_id: 'cat-1',
+      amount: 10,
+      created_at: nowIso
+    };
+  }
+
+  const result = computeAnalytics({
+    transactions: txs,
+    categories,
+    wallets,
+    analyticsRange: 'all',
+    resolveTxCategory: () => ({ category: categories[0], cleanNote: '' })
+  });
+
+  assert.equal(result.totalExpense, 1500000);
+  assert.equal(result.expenseCount, count);
+  assert.equal(result.trendBars.at(-1).amount, 1500000);
+});
+
+test('hasOAuthParamsInUrl ignores non-OAuth query parameters containing code= substring', () => {
+  const prevWindow = globalThis.window;
+  globalThis.window = { location: { search: '?barcode=12345&quickAdd=true', hash: '' } };
+  assert.equal(hasOAuthParamsInUrl(), false);
+
+  globalThis.window = { location: { search: '?code=oauth_code_123', hash: '' } };
+  assert.equal(hasOAuthParamsInUrl(), true);
+
+  globalThis.window = { location: { search: '', hash: '#access_token=jwt' } };
+  assert.equal(hasOAuthParamsInUrl(), true);
+  globalThis.window = prevWindow;
+});
+
+test('parseShortcutCategoryTag strips [cat:Name] regardless of case and leaves clean notes intact', () => {
+  assert.deepEqual(parseShortcutCategoryTag('Coffee [CAT:Food & Drinks]'), {
+    cleanNote: 'Coffee',
+    tagCategoryName: 'Food & Drinks'
+  });
+  assert.deepEqual(parseShortcutCategoryTag('Regular note [2x]'), {
+    cleanNote: 'Regular note [2x]',
+    tagCategoryName: null
+  });
+});
+
+test('walletChanges merges duplicate wallet IDs and writeTransactionChange retries CAS collisions safely', async () => {
+  assert.deepEqual(
+    walletChanges({ type: 'transfer', wallet_id: 'w1', to_wallet_id: 'w1', amount: 100 }),
+    []
+  );
+
+  let balance = 1000;
+  let forceExternalRace = true;
+  const mockDb = {
+    from(table) {
+      if (table === 'wallets') {
+        return {
+          select: () => ({
+            in: async () => ({ data: [{ id: 'w1', balance }], error: null })
+          }),
+          update: ({ balance: nextBal }) => ({
+            eq: () => ({
+              eq: (_, prevBal) => ({
+                select: async () => {
+                  // Simulate an external concurrent deposit of +250 before our CAS update runs.
+                  if (forceExternalRace) {
+                    forceExternalRace = false;
+                    balance += 250;
+                  }
+                  if (balance === prevBal) {
+                    balance = nextBal;
+                    return { data: [{ id: 'w1' }], error: null };
+                  }
+                  return { data: [], error: null };
+                }
+              })
+            })
+          })
+        };
+      }
+      return {};
+    }
+  };
+
+  const ok = await writeTransactionChange(mockDb, new Map([['w1', 100]]), () => ({
+    select: () => ({ single: async () => ({ data: { id: 'tx1' }, error: null }) })
+  }));
+
+  assert.equal(ok, true);
+  // Initial 1000 + external 250 + our reversed 100 = 1350
+  assert.equal(balance, 1350);
+});
+
+test('insertTransactionSorted and sortTransactionsDesc preserve descending timestamp order', () => {
+  const list = sortTransactionsDesc([
+    { id: '1', created_at: '2026-12-01T10:00:00Z' },
+    { id: '3', created_at: '2026-12-01T12:00:00Z' },
+    { id: '2', created_at: '2026-12-01T11:00:00Z' }
+  ]);
+  assert.deepEqual(list.map((t) => t.id), ['3', '2', '1']);
+
+  const inserted = insertTransactionSorted(list, { id: '2.5', created_at: '2026-12-01T11:30:00Z' });
+  assert.deepEqual(inserted.map((t) => t.id), ['3', '2.5', '2', '1']);
+});
+
+test('sendQueuedEntry with atomicRpc option loses 0 updates under 50 concurrent identical deductions', async () => {
+  let balance = 10000;
+  const rows = new Map();
+  const mockDb = {
+    async rpc(fn, { p_delta }) {
+      assert.equal(fn, 'ledger_adjust_wallet_balance');
+      await new Promise((r) => setTimeout(r, Math.random() * 5));
+      balance = Math.round((balance + p_delta) * 100) / 100;
+      return { data: balance, error: null };
+    },
+    from() {
+      return {
+        upsert: (row) => ({
+          select: () => ({
+            maybeSingle: async () => {
+              await new Promise((r) => setTimeout(r, Math.random() * 5));
+              rows.set(row.id, row);
+              return { data: row, error: null };
+            }
+          })
+        })
+      };
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: 50 }, (_, i) =>
+      sendQueuedEntry(
+        mockDb,
+        {
+          tempId: `temp-${i}`,
+          payload: { id: `tx-${i}`, user_id: 'u1', wallet_id: 'w1', type: 'expense', amount: 100, created_at: '2026-12-01T12:00:00Z' }
+        },
+        () => {},
+        { atomicRpc: true }
+      )
+    )
+  );
+
+  assert.equal(rows.size, 50);
+  assert.equal(balance, 5000);
+});
+
+test('computeAnalytics computes runway, streaks, category deltas, merchants, wallet cashflow, heatmap, and Pareto share', () => {
+  const now = new Date();
+  const daysAgoIso = (daysAgo, hour = 10) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hour, 0, 0, 0);
+    return d.toISOString();
+  };
+
+  const categories = [
+    { id: 'c-food', name: 'Food & Drinks', type: 'expense', icon: '🍔', monthly_budget: 3000 },
+    { id: 'c-travel', name: 'Transport', type: 'expense', icon: '⛽', monthly_budget: null },
+    { id: 'c-sal', name: 'Salary', type: 'income', icon: '💰', monthly_budget: null }
+  ];
+  const wallets = [
+    { id: 'w-upi', name: 'UPI', balance: 6000 },
+    { id: 'w-cash', name: 'Cash', balance: 4000 }
+  ];
+
+  const txs = [
+    // Current 7D period
+    { id: '1', type: 'income', wallet_id: 'w-upi', category_id: 'c-sal', amount: 10000, created_at: daysAgoIso(5, 9) },
+    { id: '2', type: 'expense', wallet_id: 'w-upi', category_id: 'c-food', amount: 1000, note: 'Swiggy', created_at: daysAgoIso(6, 20) },
+    { id: '3', type: 'expense', wallet_id: 'w-cash', category_id: 'c-food', amount: 200, note: 'Swiggy', created_at: daysAgoIso(2, 13) },
+    { id: '4', type: 'expense', wallet_id: 'w-upi', category_id: 'c-travel', amount: 300, note: 'Metro', created_at: daysAgoIso(2, 18) },
+    { id: '5', type: 'transfer', wallet_id: 'w-upi', to_wallet_id: 'w-cash', amount: 500, created_at: daysAgoIso(1, 12) },
+    // Previous 7D period (daysAgo 7..13) for period-over-period delta
+    { id: '6', type: 'expense', wallet_id: 'w-upi', category_id: 'c-food', amount: 600, note: 'Lunch', created_at: daysAgoIso(9, 13) }
+  ];
+
+  const res = computeAnalytics({
+    transactions: txs,
+    categories,
+    wallets,
+    analyticsRange: 'week',
+    resolveTxCategory: (tx) => ({
+      category: categories.find((c) => c.id === tx.category_id) || null,
+      cleanNote: tx.note || ''
+    })
+  });
+
+  // Totals & flows
+  assert.equal(res.totalExpense, 1500);
+  assert.equal(res.grossOutflow, 1500);
+  assert.equal(res.totalIncome, 10000);
+  assert.equal(res.transferCount, 1);
+  assert.equal(res.transferVolume, 500);
+
+  // Period-over-period deltas: prev food was 600, cur food is 1200 (+100%)
+  const foodCat = res.categoryBreakdown.find((c) => c.id === 'c-food');
+  assert.equal(foodCat.amount, 1200);
+  assert.equal(foodCat.prevAmount, 600);
+  assert.equal(foodCat.deltaPct, 100);
+  assert.equal(res.expenseDeltaPct, 150);
+
+  // Runway & streaks (active days in 7D: daysAgo 6 and daysAgo 2 -> gap days 5,4,3 = 3-day streak)
+  assert.equal(res.totalLiquidBalance, 10000);
+  assert.ok(res.cashRunwayDays > 0);
+  assert.equal(res.longestNoSpendStreak, 3);
+  assert.equal(res.currentNoSpendStreak, 2); // daysAgo 1 and 0 have no expenses
+
+  // Merchants leaderboard
+  assert.equal(res.topMerchants[0].name, 'Swiggy');
+  assert.equal(res.topMerchants[0].count, 2);
+  assert.equal(res.topMerchants[0].amount, 1200);
+
+  // Wallet cashflow matrix
+  const upiFlow = res.walletCashflow.find((w) => w.id === 'w-upi');
+  assert.equal(upiFlow.inflow, 10000);
+  assert.equal(upiFlow.outflow, 1300);
+  assert.equal(upiFlow.transferNet, -500);
+  assert.equal(upiFlow.net, 8200);
+
+  // Heatmap (always 35 cells) & Pace series & Income breakdown
+  assert.equal(res.calendarHeatmap.length, 35);
+  assert.equal(res.paceSeries.length, 7);
+  assert.equal(res.incomeBreakdown[0].name, 'Salary');
+  assert.equal(res.p90Ticket, 1000);
+  assert.ok(res.paretoTop20PctShare >= 60);
+});

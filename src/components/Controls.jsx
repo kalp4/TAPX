@@ -328,6 +328,9 @@ export function IconPicker({ selectedIcon, onSelectIcon, theme, defaultGroup = '
             type="text"
             value={selectedIcon}
             onChange={handleCustomEmoji}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
             placeholder="😀"
             aria-label="Custom emoji"
             className={`w-12 h-10 text-center rounded-2xl text-[16px] font-bold focus:outline-none ${theme.input}`}
@@ -342,6 +345,9 @@ export function IconPicker({ selectedIcon, onSelectIcon, theme, defaultGroup = '
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
             placeholder="Search icons (coffee, fuel, gym)..."
             aria-label="Search icons"
             className="w-full bg-transparent text-[16px] leading-snug font-medium focus:outline-none"
@@ -424,6 +430,7 @@ export function BottomSheet({
   const [isDragging, setIsDragging] = useState(false);
   const isDraggingRef = useRef(false);
   const dragStartYRef = useRef(0);
+  const dragOffsetRef = useRef(0);
   const dragStartTimeRef = useRef(0);
   const closeTimerRef = useRef(null);
 
@@ -452,6 +459,7 @@ export function BottomSheet({
 
   const startDrag = (clientY) => {
     dragStartYRef.current = clientY;
+    dragOffsetRef.current = 0;
     dragStartTimeRef.current = Date.now();
     isDraggingRef.current = true;
     setIsDragging(true);
@@ -459,17 +467,21 @@ export function BottomSheet({
 
   const moveDrag = (clientY) => {
     if (!isDraggingRef.current) return;
-    setDragOffsetY(Math.max(0, clientY - dragStartYRef.current));
+    const nextOffset = Math.max(0, clientY - dragStartYRef.current);
+    dragOffsetRef.current = nextOffset;
+    setDragOffsetY(nextOffset);
   };
 
   const finishDrag = () => {
     if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
+    const finalOffset = dragOffsetRef.current;
     const elapsedMs = Math.max(1, Date.now() - dragStartTimeRef.current);
-    const velocity = dragOffsetY / elapsedMs;
+    const velocity = finalOffset / elapsedMs;
+    dragOffsetRef.current = 0;
     setIsDragging(false);
 
-    if (dragOffsetY > 85 || velocity > 0.55) dismissSheet();
+    if (finalOffset > 85 || velocity > 0.55) dismissSheet();
     else setDragOffsetY(0);
   };
 
