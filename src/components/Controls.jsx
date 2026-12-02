@@ -829,19 +829,118 @@ export function SplitSharePicker({
   );
 }
 
+export function CurrencySearchPanel({
+  theme,
+  activeCode = 'INR',
+  onSelect,
+  autoFocus = true,
+  maxHeightClass = 'max-h-56',
+  trailingAction = null,
+  className = ''
+}) {
+  const [query, setQuery] = useState('');
+  const searchInputRef = useRef(null);
+  const filteredList = useMemo(() => searchCurrencies(query), [query]);
+
+  useEffect(() => {
+    if (!autoFocus) return undefined;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
+    return () => clearTimeout(timer);
+  }, [autoFocus]);
+
+  const handlePick = (code) => {
+    playQuickChip();
+    onSelect?.(code);
+    setQuery('');
+  };
+
+  return (
+    <div className={`p-2.5 rounded-3xl space-y-2 animate-tab ${theme.cardSubtle} ${className}`}>
+      <div className="flex items-center gap-1.5">
+        <div className={`min-w-0 flex-1 flex items-center gap-2 px-3 py-1.5 rounded-full ${theme.input}`}>
+          <span className="text-xs opacity-65" aria-hidden="true">🔍</span>
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (filteredList.length > 0) handlePick(filteredList[0].code);
+              }
+            }}
+            placeholder="Search any currency (Won, Dirham, KRW, BRL)..."
+            aria-label="Search all UN currencies"
+            className={`min-w-0 flex-1 bg-transparent text-[16px] md:text-xs leading-snug font-semibold focus:outline-none ${theme.textPrimary}`}
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear currency search"
+              className={`px-1 text-xs font-bold rounded-full ${theme.textMuted}`}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+        {trailingAction}
+      </div>
+
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 ${maxHeightClass} overflow-y-auto custom-scroll pr-0.5`}>
+        {filteredList.length === 0 ? (
+          <div className={`col-span-1 sm:col-span-2 py-4 text-center text-xs font-display ${theme.textMuted}`}>
+            No matching UN currency found
+          </div>
+        ) : (
+          filteredList.map((item) => {
+            const selected = activeCode === item.code;
+            return (
+              <button
+                key={item.code}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => handlePick(item.code)}
+                className={`px-2.5 py-2 rounded-2xl text-left flex items-center justify-between gap-2 transition-colors tactile-press ${
+                  selected ? theme.pillActive : `${theme.card} hover:opacity-90`
+                }`}
+              >
+                <span className="text-base leading-none shrink-0" aria-hidden="true">
+                  {item.flag}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-display font-bold tracking-tight shrink-0">
+                      {item.code}
+                    </span>
+                    <span className="text-[11px] font-display font-bold opacity-85 shrink-0">
+                      {item.symbol}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] opacity-75 truncate leading-tight">
+                    {item.name}
+                  </p>
+                </div>
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function CurrencyPicker({
   theme,
   value = 'INR',
   onChange,
   quickCodes = [],
-  extraCodes = [],
   showSymbolOnChips = false,
   expanded: controlledExpanded,
   onToggleExpanded = null
 }) {
   const [internalExpanded, setInternalExpanded] = useState(false);
-  const [query, setQuery] = useState('');
-  const searchInputRef = useRef(null);
 
   const isExpanded = typeof controlledExpanded === 'boolean' ? controlledExpanded : internalExpanded;
   const setExpanded = (next) => {
@@ -868,23 +967,6 @@ export function CurrencyPicker({
     for (const c of CURRENCIES) addCode(c.code);
     return out;
   }, [activeCode, quickCodes]);
-
-  const filteredList = useMemo(() => searchCurrencies(query), [query]);
-
-  useEffect(() => {
-    if (isExpanded) {
-      const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [isExpanded]);
-
-  const selectCode = (code) => {
-    playQuickChip();
-    onChange?.(code);
-    setQuery('');
-    setExpanded(false);
-  };
 
   return (
     <div className="space-y-2">
@@ -922,92 +1004,27 @@ export function CurrencyPicker({
           </button>
         </div>
       ) : (
-        <div className={`p-2.5 rounded-3xl space-y-2 animate-tab ${theme.cardSubtle}`}>
-          <div className="flex items-center gap-1.5">
-            <div className={`min-w-0 flex-1 flex items-center gap-2 px-3 py-1.5 rounded-full ${theme.input}`}>
-              <span className="text-xs opacity-65" aria-hidden="true">🔍</span>
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (filteredList.length > 0) {
-                      selectCode(filteredList[0].code);
-                    }
-                  }
-                }}
-                placeholder="Search any currency (Won, Dirham, KRW, BRL)..."
-                aria-label="Search all world currencies"
-                className={`min-w-0 flex-1 bg-transparent text-[16px] md:text-xs leading-snug font-semibold focus:outline-none ${theme.textPrimary}`}
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Clear currency search"
-                  className={`px-1 text-xs font-bold rounded-full ${theme.textMuted}`}
-                >
-                  ✕
-                </button>
-              )}
-            </div>
+        <CurrencySearchPanel
+          theme={theme}
+          activeCode={activeCode}
+          onSelect={(code) => {
+            onChange?.(code);
+            setExpanded(false);
+          }}
+          trailingAction={
             <button
               type="button"
               aria-expanded={true}
               onClick={() => {
                 playQuickChip();
-                setQuery('');
                 setExpanded(false);
               }}
               className={`px-3 py-1.5 rounded-full text-xs font-display font-bold shrink-0 tactile-press ${theme.pillActive}`}
             >
               Done
             </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto custom-scroll pr-0.5">
-            {filteredList.length === 0 ? (
-              <div className={`col-span-1 sm:col-span-2 py-4 text-center text-xs font-display ${theme.textMuted}`}>
-                No matching UN currency found
-              </div>
-            ) : (
-              filteredList.map((item) => {
-                const selected = activeCode === item.code;
-                return (
-                  <button
-                    key={item.code}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => selectCode(item.code)}
-                    className={`px-2.5 py-2 rounded-2xl text-left flex items-center justify-between gap-2 transition-colors tactile-press ${
-                      selected ? theme.pillActive : `${theme.card} hover:opacity-90`
-                    }`}
-                  >
-                    <span className="text-base leading-none shrink-0" aria-hidden="true">
-                      {item.flag}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11.5px] font-display font-bold tracking-tight shrink-0">
-                          {item.code}
-                        </span>
-                        <span className="text-[11px] font-display font-bold opacity-85 shrink-0">
-                          {item.symbol}
-                        </span>
-                      </div>
-                      <p className="text-[10.5px] opacity-75 truncate leading-tight">
-                        {item.name}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
+          }
+        />
       )}
     </div>
   );

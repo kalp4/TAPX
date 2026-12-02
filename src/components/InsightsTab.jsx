@@ -4,11 +4,13 @@ import {
   convertCurrencyAmount,
   DEFAULT_RATES_USD,
   formatCurrencyAmount,
-  getCurrencyMeta
+  getCurrencyMeta,
+  getExchangeRate,
+  normalizeCurrencyCode
 } from '../currencies';
 import { formatDayGroupLabel, getCategoryAccentColor, getPersonalExpenseAmount, isSplitExpense } from '../analytics';
 import { playQuickChip } from '../sounds';
-import { EmptyState, ProgressBar, SegmentedControl, SelectionChip } from './Controls';
+import { CurrencySearchPanel, EmptyState, ProgressBar, SegmentedControl, SelectionChip } from './Controls';
 
 const RANGE_PRESETS = [
   { id: 'week', label: '7D' },
@@ -83,6 +85,7 @@ export function InsightsTab({
   const [selectedPaceIdx, setSelectedPaceIdx] = useState(null);
   const [selectedHeatmapIdx, setSelectedHeatmapIdx] = useState(null);
   const [showHomeBreakdown, setShowHomeBreakdown] = useState(false);
+  const [showConverter, setShowConverter] = useState(false);
 
   const accountById = useMemo(() => new Map(accounts.map((item) => [item.id, item])), [accounts]);
   const activeCurrency = analyticsData?.activeCurrency || homeCurrency || 'INR';
@@ -91,6 +94,74 @@ export function InsightsTab({
   const availableCurrencies = analyticsData?.availableCurrencies || [];
   const hasMultipleCurrencies = availableCurrencies.length > 1 || activeCurrency !== homeCurrencyMeta.code;
   const effectiveRates = fxRates || DEFAULT_RATES_USD;
+
+  const [converterFrom, setConverterFrom] = useState(() => {
+    const startActive = normalizeCurrencyCode(analyticsData?.activeCurrency || homeCurrency, 'INR');
+    const startHome = normalizeCurrencyCode(homeCurrency, 'INR');
+    if (startActive !== startHome) return startActive;
+    return startHome === 'USD' ? 'EUR' : 'USD';
+  });
+  const [converterTo, setConverterTo] = useState(() => normalizeCurrencyCode(homeCurrency, 'INR'));
+  const [converterEditSide, setConverterEditSide] = useState('from');
+  const [converterRawAmount, setConverterRawAmount] = useState('100');
+  const [converterPickerSide, setConverterPickerSide] = useState(null);
+
+  const converterFromMeta = getCurrencyMeta(converterFrom);
+  const converterToMeta = getCurrencyMeta(converterTo);
+  const converterQuickRate = getExchangeRate(converterFrom, converterTo, effectiveRates);
+  const converterInverseRate = getExchangeRate(converterTo, converterFrom, effectiveRates);
+
+  const sanitizeConverterInput = (raw) => {
+    const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
+    const dotIdx = cleaned.indexOf('.');
+    return dotIdx === -1
+      ? cleaned
+      : `${cleaned.slice(0, dotIdx + 1)}${cleaned.slice(dotIdx + 1).replace(/\./g, '')}`;
+  };
+
+  const converterNumericInput = parseFloat(converterRawAmount) || 0;
+  const converterFromDisplay =
+    converterEditSide === 'from'
+      ? converterRawAmount
+      : converterRawAmount === ''
+      ? ''
+      : String(convertCurrencyAmount(converterNumericInput, converterTo, converterFrom, effectiveRates));
+  const converterToDisplay =
+    converterEditSide === 'to'
+      ? converterRawAmount
+      : converterRawAmount === ''
+      ? ''
+      : String(convertCurrencyAmount(converterNumericInput, converterFrom, converterTo, effectiveRates));
+
+  const formatUnitFx = (rate, targetCode) => {
+    const meta = getCurrencyMeta(targetCode);
+    const digits = rate >= 100 ? 2 : rate >= 1 ? 4 : 6;
+    const formatted = Number(rate || 0).toLocaleString(meta.locale, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits
+    });
+    const needsSpace = /[A-Za-z0-9\u0600-\u06FF]$/.test(meta.symbol);
+    return `${needsSpace ? `${meta.symbol} ` : meta.symbol}${formatted}`;
+  };
+
+  const handleSelectConverterCurrency = (pickedCode) => {
+    const nextCode = normalizeCurrencyCode(pickedCode, converterTo);
+    if (converterPickerSide === 'from') {
+      if (nextCode === converterTo) setConverterTo(converterFrom);
+      setConverterFrom(nextCode);
+    } else if (converterPickerSide === 'to') {
+      if (nextCode === converterFrom) setConverterFrom(converterTo);
+      setConverterTo(nextCode);
+    }
+    setConverterPickerSide(null);
+  };
+
+  const handleSwapConverter = () => {
+    playQuickChip();
+    setConverterFrom(converterTo);
+    setConverterTo(converterFrom);
+    setConverterPickerSide(null);
+  };
 
   const formatAmount = (value, options = { maximumFractionDigits: 0 }, code = activeCurrency) => {
     const symbol = getCurrencyMeta(code).symbol;
@@ -324,90 +395,251 @@ export function InsightsTab({
           </div>
         </div>
 
-        {(availableCurrencies.length > 1 || hasMultipleCurrencies) && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              {availableCurrencies.length > 1 ? (
-                <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 py-0.5">
-                  {availableCurrencies.map((entry) => (
-                    <SelectionChip
-                      key={entry.code}
-                      theme={theme}
-                      active={activeCurrency === entry.code}
-                      onClick={() => {
-                        playQuickChip();
-                        onSelectCurrency?.(entry.code);
-                        setSelectedDonutCatId(null);
-                        setSelectedBarIdx(null);
-                        setSelectedPaceIdx(null);
-                      }}
-                    >
-                      <span>{entry.flag}</span>
-                      <span>{entry.code}</span>
-                      <span className="opacity-75 tabular-nums">{formatAmount(entry.balance, { maximumFractionDigits: 0 }, entry.code)}</span>
-                    </SelectionChip>
-                  ))}
-                </div>
-              ) : (
-                <span className={`text-[11px] font-display font-bold px-1 ${theme.textMuted}`}>
-                  {activeCurrencyMeta.flag} {activeCurrencyMeta.code}
-                </span>
-              )}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            {availableCurrencies.length > 1 ? (
+              <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 py-0.5">
+                {availableCurrencies.map((entry) => (
+                  <SelectionChip
+                    key={entry.code}
+                    theme={theme}
+                    active={activeCurrency === entry.code}
+                    onClick={() => {
+                      playQuickChip();
+                      onSelectCurrency?.(entry.code);
+                      setSelectedDonutCatId(null);
+                      setSelectedBarIdx(null);
+                      setSelectedPaceIdx(null);
+                    }}
+                  >
+                    <span>{entry.flag}</span>
+                    <span>{entry.code}</span>
+                    <span className="opacity-75 tabular-nums">{formatAmount(entry.balance, { maximumFractionDigits: 0 }, entry.code)}</span>
+                  </SelectionChip>
+                ))}
+              </div>
+            ) : (
+              <span className={`text-[11px] font-display font-bold px-1 ${theme.textMuted}`}>
+                {activeCurrencyMeta.flag} {activeCurrencyMeta.code}
+              </span>
+            )}
 
+            <div className="flex items-center gap-1.5 flex-wrap ml-auto">
               <button
                 type="button"
-                aria-expanded={showHomeBreakdown}
+                aria-expanded={showConverter}
                 onClick={() => {
                   playQuickChip();
-                  setShowHomeBreakdown((prev) => !prev);
+                  setShowConverter((prev) => {
+                    const next = !prev;
+                    if (next) setShowHomeBreakdown(false);
+                    return next;
+                  });
+                  setConverterPickerSide(null);
                 }}
-                className={`px-3 py-1 rounded-full text-[11px] font-display font-bold tabular-nums flex items-center gap-1.5 shrink-0 border tactile-press ${theme.pillIdle} ${theme.badgeBorder}`}
+                className={`px-3 py-1 rounded-full text-[11px] font-display font-bold tabular-nums flex items-center gap-1.5 shrink-0 border tactile-press ${
+                  showConverter ? theme.pillActive : `${theme.pillIdle} ${theme.badgeBorder}`
+                }`}
               >
-                <span>{homeCurrencyMeta.flag}</span>
-                <span>
-                  Total ({homeCurrencyMeta.code}): ≈ {formatAmount(homeCurrencyTotals.holdings, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
-                </span>
-                <span className="opacity-65 text-[10px]">{showHomeBreakdown ? '▲' : '▼'}</span>
+                <span>💱</span>
+                <span>Convert</span>
+                <span className="opacity-65 text-[10px]">{showConverter ? '▲' : '▼'}</span>
               </button>
-            </div>
 
-            {showHomeBreakdown && (
-              <div className={`p-3 rounded-2xl space-y-2 animate-tab ${theme.cardSubtle}`}>
-                <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
-                  <span className={`font-display font-bold ${theme.textPrimary}`}>
-                    Combined Portfolio in {homeCurrencyMeta.name} ({homeCurrencyMeta.code})
-                    {fxRatesUpdatedAt && !Number.isNaN(Date.parse(fxRatesUpdatedAt)) && (
-                      <span className={`ml-1.5 text-[10px] font-medium ${theme.textMuted}`}>
-                        · Rates {new Date(fxRatesUpdatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      </span>
-                    )}
+              {(availableCurrencies.length > 1 || hasMultipleCurrencies) && (
+                <button
+                  type="button"
+                  aria-expanded={showHomeBreakdown}
+                  onClick={() => {
+                    playQuickChip();
+                    setShowHomeBreakdown((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        setShowConverter(false);
+                        setConverterPickerSide(null);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`px-3 py-1 rounded-full text-[11px] font-display font-bold tabular-nums flex items-center gap-1.5 shrink-0 border tactile-press ${
+                    showHomeBreakdown ? theme.pillActive : `${theme.pillIdle} ${theme.badgeBorder}`
+                  }`}
+                >
+                  <span>{homeCurrencyMeta.flag}</span>
+                  <span>
+                    Total ({homeCurrencyMeta.code}): ≈ {formatAmount(homeCurrencyTotals.holdings, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
                   </span>
-                  <div className="flex items-center gap-3 tabular-nums font-display font-bold">
-                    <span className={theme.expenseText}>
-                      Period Spend: ≈ {formatAmount(homeCurrencyTotals.periodSpend, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
-                    </span>
-                    <span className={theme.incomeText}>
-                      Holdings: ≈ {formatAmount(homeCurrencyTotals.holdings, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {homeCurrencyTotals.perCurrency.map((entry) => (
-                    <span
-                      key={entry.code}
-                      className={`px-2.5 py-1 rounded-full text-[10.5px] font-display font-bold tabular-nums ${theme.well} ${theme.textSecondary}`}
+                  <span className="opacity-65 text-[10px]">{showHomeBreakdown ? '▲' : '▼'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {showConverter && (
+            <div className={`p-3 rounded-2xl space-y-2.5 animate-tab ${theme.cardSubtle}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                <span className={`font-display font-bold tabular-nums ${theme.textPrimary}`}>
+                  1 {converterFromMeta.code} = {formatUnitFx(converterQuickRate, converterTo)}
+                  <span className={`ml-2 font-semibold ${theme.textMuted}`}>
+                    · 1 {converterToMeta.code} = {formatUnitFx(converterInverseRate, converterFrom)}
+                  </span>
+                </span>
+                {fxRatesUpdatedAt && !Number.isNaN(Date.parse(fxRatesUpdatedAt)) && (
+                  <span className={`text-[10px] font-medium ${theme.textMuted}`}>
+                    Rates · {new Date(fxRatesUpdatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                {[
+                  { side: 'from', meta: converterFromMeta, value: converterFromDisplay, label: 'Convert from amount' },
+                  { side: 'to', meta: converterToMeta, value: converterToDisplay, label: 'Convert to amount' }
+                ].map((item, idx) => {
+                  const isPickingThis = converterPickerSide === item.side;
+                  return (
+                    <React.Fragment key={item.side}>
+                      {idx === 1 && (
+                        <button
+                          type="button"
+                          onClick={handleSwapConverter}
+                          aria-label="Swap currencies"
+                          title="Swap currencies"
+                          className={`self-center w-8 h-8 rounded-full flex items-center justify-center text-xs font-display font-bold shrink-0 border tactile-press ${theme.pillIdle} ${theme.badgeBorder}`}
+                        >
+                          ⇄
+                        </button>
+                      )}
+                      <div className={`flex-1 min-w-0 p-1.5 pl-2 pr-3 rounded-2xl flex items-center gap-2 ${theme.input}`}>
+                        <button
+                          type="button"
+                          aria-expanded={isPickingThis}
+                          onClick={() => {
+                            playQuickChip();
+                            setConverterPickerSide((prev) => (prev === item.side ? null : item.side));
+                          }}
+                          className={`px-2.5 py-1 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 shrink-0 tactile-press ${
+                            isPickingThis ? theme.pillActive : theme.pillIdle
+                          }`}
+                        >
+                          <span>{item.meta.flag}</span>
+                          <span>{item.meta.code}</span>
+                          <span className="opacity-65 text-[10px]">{isPickingThis ? '▲' : '▾'}</span>
+                        </button>
+                        <div className="min-w-0 flex-1 flex items-center justify-end gap-1">
+                          <span className={`text-xs font-display font-bold shrink-0 ${theme.textMuted}`}>
+                            {item.meta.symbol}
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            aria-label={item.label}
+                            placeholder="0"
+                            value={item.value}
+                            onFocus={() => {
+                              if (converterEditSide !== item.side) {
+                                setConverterEditSide(item.side);
+                                setConverterRawAmount(item.value);
+                              }
+                            }}
+                            onChange={(e) => {
+                              setConverterEditSide(item.side);
+                              setConverterRawAmount(sanitizeConverterInput(e.target.value));
+                            }}
+                            className={`min-w-0 w-full text-right bg-transparent text-[16px] md:text-sm leading-snug font-display font-bold tabular-nums focus:outline-none ${theme.textPrimary}`}
+                          />
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x no-scrollbar">
+                  {[1, 10, 100, 1000, 5000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        playQuickChip();
+                        setConverterEditSide('from');
+                        setConverterRawAmount(String(preset));
+                      }}
+                      className={`px-2.5 py-1 rounded-full text-[10.5px] font-display font-bold tabular-nums shrink-0 tactile-press ${
+                        converterEditSide === 'from' && Number(converterRawAmount) === preset
+                          ? theme.pillActive
+                          : theme.pillIdle
+                      }`}
                     >
-                      {entry.flag} {formatAmount(entry.balance, { maximumFractionDigits: 0 }, entry.code)}
-                      {entry.code !== homeCurrencyMeta.code
-                        ? ` ≈ ${formatAmount(entry.convertedBalance, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}`
-                        : ''}
-                    </span>
+                      {preset.toLocaleString('en-US')}
+                    </button>
                   ))}
                 </div>
+                <span className={`text-[10.5px] font-semibold truncate ${theme.textMuted}`}>
+                  {converterFromMeta.name} → {converterToMeta.name}
+                </span>
               </div>
-            )}
-          </div>
-        )}
+
+              {converterPickerSide && (
+                <CurrencySearchPanel
+                  theme={theme}
+                  activeCode={converterPickerSide === 'from' ? converterFrom : converterTo}
+                  onSelect={handleSelectConverterCurrency}
+                  maxHeightClass="max-h-48"
+                  trailingAction={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playQuickChip();
+                        setConverterPickerSide(null);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-display font-bold shrink-0 tactile-press ${theme.pillActive}`}
+                    >
+                      Done
+                    </button>
+                  }
+                />
+              )}
+            </div>
+          )}
+
+          {showHomeBreakdown && (availableCurrencies.length > 1 || hasMultipleCurrencies) && (
+            <div className={`p-3 rounded-2xl space-y-2 animate-tab ${theme.cardSubtle}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                <span className={`font-display font-bold ${theme.textPrimary}`}>
+                  Combined Portfolio in {homeCurrencyMeta.name} ({homeCurrencyMeta.code})
+                  {fxRatesUpdatedAt && !Number.isNaN(Date.parse(fxRatesUpdatedAt)) && (
+                    <span className={`ml-1.5 text-[10px] font-medium ${theme.textMuted}`}>
+                      · Rates {new Date(fxRatesUpdatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                  )}
+                </span>
+                <div className="flex items-center gap-3 tabular-nums font-display font-bold">
+                  <span className={theme.expenseText}>
+                    Period Spend: ≈ {formatAmount(homeCurrencyTotals.periodSpend, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
+                  </span>
+                  <span className={theme.incomeText}>
+                    Holdings: ≈ {formatAmount(homeCurrencyTotals.holdings, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {homeCurrencyTotals.perCurrency.map((entry) => (
+                  <span
+                    key={entry.code}
+                    className={`px-2.5 py-1 rounded-full text-[10.5px] font-display font-bold tabular-nums ${theme.well} ${theme.textSecondary}`}
+                  >
+                    {entry.flag} {formatAmount(entry.balance, { maximumFractionDigits: 0 }, entry.code)}
+                    {entry.code !== homeCurrencyMeta.code
+                      ? ` ≈ ${formatAmount(entry.convertedBalance, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}`
+                      : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         {analyticsRange === 'custom' && (
           <div className={`p-3 rounded-3xl grid grid-cols-2 lg:max-w-md gap-2.5 animate-tab ${theme.card}`}>
