@@ -1231,7 +1231,7 @@ export function applyThemeToDocument(themeDef) {
 
   const statusBarMeta = document.getElementById('apple-status-bar-meta');
   if (statusBarMeta) {
-    statusBarMeta.setAttribute('content', isDark ? 'black' : 'default');
+    statusBarMeta.setAttribute('content', 'black-translucent');
   }
 
   try {

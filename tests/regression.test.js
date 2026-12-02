@@ -256,24 +256,28 @@ test('viewport safe-area, status bar, and dock lens invariants stay intact acros
   const appJsx = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const themesJs = readFileSync(new URL('../src/themes.js', import.meta.url), 'utf8');
 
-  // Keep height: 100% + min-height: 100% on :root/html and body/#root so WebKit h-full fills cover-fit without 100dvh bottom chin
+  // Keep full-bleed standalone height (100lvh) and unconstrained inset: 0 on body/#root so iOS PWA never shows a bottom black bar
   for (const source of [indexHtml, indexCss]) {
     const htmlBlock = source.match(/:root,\s*html\s*\{[^}]*\}/);
     assert.ok(htmlBlock, 'Expected :root, html rule');
     assert.equal(htmlBlock[0].includes('100dvh'), false, ':root, html must avoid 100dvh bottom chin on iOS PWA');
     assert.ok(htmlBlock[0].includes('height: 100%'), ':root, html must set height: 100%');
+    assert.ok(source.includes('height: 100lvh'), 'Expected full-bleed 100lvh height for standalone PWA');
 
     const bodyBlock = source.match(/body,\s*#root\s*\{[^}]*\}/);
     assert.ok(bodyBlock, 'Expected body, #root rule');
-    assert.ok(bodyBlock[0].includes('height: 100%'), 'body, #root must keep height: 100% so h-full works in WebKit');
-    assert.equal(bodyBlock[0].includes('height: auto'), false, 'body, #root must not collapse h-full via height: auto');
+    assert.ok(bodyBlock[0].includes('inset: 0'), 'body, #root must pin all four edges via inset: 0');
+    assert.equal(
+      bodyBlock[0].includes('height: 100%'),
+      false,
+      'body, #root must not overconstrain inset: 0 with height: 100%'
+    );
   }
 
-  assert.equal(indexHtml.includes('black-translucent'), false, 'Avoid black-translucent system status bar blur on iOS');
-  assert.equal(themesJs.includes('black-translucent'), false, 'Never toggle status bar to black-translucent');
-  assert.ok(themesJs.includes("isDark ? 'black' : 'default'"), 'Expected crisp opaque status bar style');
+  assert.ok(indexHtml.includes('black-translucent'), 'Use black-translucent for edge-to-edge full-screen iOS PWA without bottom chin');
+  assert.ok(themesJs.includes("'black-translucent'"), 'Keep status bar style at black-translucent across theme switches');
   assert.ok(indexCss.includes('--v-dock-bottom:'), 'Expected shared --v-dock-bottom token');
-  assert.ok(indexCss.includes('@media (display-mode: standalone)'), 'Expected standalone PWA safe-area bottom adjustment');
+  assert.ok(indexCss.includes('@media (display-mode: standalone)'), 'Expected standalone PWA safe-area adjustment');
   assert.ok(indexCss.includes('--v-lens-top-offset:') && indexCss.includes('--v-lens-bottom-offset:'), 'Expected flat/tactile lens vertical offset tokens');
   assert.ok(/@layer utilities\s*\{[\s\S]*?\.app-safe-top\s*\{/.test(indexCss), '.app-safe-top must live inside @layer utilities');
   assert.equal(appJsx.includes("height: 'env(safe-area-inset-top, 0px)'"), false, 'Avoid fixed top-0 bar triggering iOS edge blur');

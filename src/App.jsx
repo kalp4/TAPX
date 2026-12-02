@@ -2008,7 +2008,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       setDestinationAccountId((remaining.find((a) => a.id !== nextSelected) || remaining[0])?.id || '');
     }
     if (activityAccountFilter === id) setActivityAccountFilter('all');
-    if (accountDraft?.wallet?.id === id) setAccountDraft(null);
+    if (accountDraft?.account?.id === id) setAccountDraft(null);
     showToast('Account deleted');
   };
 
