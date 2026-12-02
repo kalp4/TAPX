@@ -250,23 +250,30 @@ test('computeAnalytics computes runway, streaks, category deltas, merchants, wal
   assert.ok(res.paretoTop20PctShare >= 60);
 });
 
-test('viewport safe-area, top shield, and dock lens invariants stay intact across builds', () => {
+test('viewport safe-area, status bar, and dock lens invariants stay intact across builds', () => {
   const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const indexCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
   const appJsx = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const themesJs = readFileSync(new URL('../src/themes.js', import.meta.url), 'utf8');
 
-  // Avoid fixed height: 100% competing with inset: 0 on body/#root (which causes bottom gaps on mobile Safari)
+  // Keep height: 100% + min-height: 100% on :root/html and body/#root so WebKit h-full fills cover-fit without 100dvh bottom chin
   for (const source of [indexHtml, indexCss]) {
-    assert.ok(source.includes('100dvh'), 'Expected dynamic viewport height (100dvh) on root');
+    const htmlBlock = source.match(/:root,\s*html\s*\{[^}]*\}/);
+    assert.ok(htmlBlock, 'Expected :root, html rule');
+    assert.equal(htmlBlock[0].includes('100dvh'), false, ':root, html must avoid 100dvh bottom chin on iOS PWA');
+    assert.ok(htmlBlock[0].includes('height: 100%'), ':root, html must set height: 100%');
+
     const bodyBlock = source.match(/body,\s*#root\s*\{[^}]*\}/);
     assert.ok(bodyBlock, 'Expected body, #root rule');
-    assert.equal(bodyBlock[0].includes('height: 100%'), false, 'body, #root must use height: auto with inset: 0');
-    assert.ok(bodyBlock[0].includes('height: auto'), 'body, #root must set height: auto');
+    assert.ok(bodyBlock[0].includes('height: 100%'), 'body, #root must keep height: 100% so h-full works in WebKit');
+    assert.equal(bodyBlock[0].includes('height: auto'), false, 'body, #root must not collapse h-full via height: auto');
   }
 
   assert.ok(indexCss.includes('--v-dock-bottom:'), 'Expected shared --v-dock-bottom token');
+  assert.ok(indexCss.includes('--v-lens-bottom-offset:'), 'Expected flat/tactile lens vertical offset tokens');
   assert.ok(/@layer utilities\s*\{[\s\S]*?\.app-safe-top\s*\{/.test(indexCss), '.app-safe-top must live inside @layer utilities');
-  assert.ok(appJsx.includes("height: 'env(safe-area-inset-top, 0px)'"), 'Expected opaque top safe-area shield');
+  assert.equal(appJsx.includes("height: 'env(safe-area-inset-top, 0px)'"), false, 'Avoid fixed top-0 bar triggering iOS edge blur');
+  assert.ok(themesJs.includes("meta.setAttribute('content', p.canvas)"), 'Expected in-place theme-color update');
   assert.ok(appJsx.includes('--v-dock-bottom'), 'Expected dock positioning bound to --v-dock-bottom');
   assert.ok(appJsx.includes('w-1/4 rounded-full pointer-events-none'), 'Expected inner 4-column lens track');
 });

@@ -1214,12 +1214,16 @@ export function applyThemeToDocument(themeDef) {
   const rootNode = document.getElementById('root');
   if (rootNode) rootNode.style.backgroundColor = p.canvas;
 
-  document.querySelectorAll('meta[name="theme-color"]').forEach((node) => node.remove());
-  const meta = document.createElement('meta');
-  meta.id = 'theme-color-meta';
-  meta.name = 'theme-color';
-  meta.content = p.canvas;
-  document.head.appendChild(meta);
+  // Sync <meta name="theme-color"> in place so Safari updates chrome without removing/re-inserting meta nodes.
+  const themeColorMetas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+  const meta = themeColorMetas[0] || document.createElement('meta');
+  if (!meta.parentNode) {
+    meta.id = 'theme-color-meta';
+    meta.name = 'theme-color';
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute('content', p.canvas);
+  themeColorMetas.slice(1).forEach((extra) => extra.remove());
 
   const statusBarMeta = document.getElementById('apple-status-bar-meta');
   if (statusBarMeta) {

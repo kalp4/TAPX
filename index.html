@@ -64,13 +64,14 @@
           var savedSurfaceStyle = localStorage.getItem('tapx_surface_style_v1');
           document.documentElement.dataset.surfaceStyle = savedSurfaceStyle === 'flat' ? 'flat' : 'tactile';
 
-          var previousMeta = document.getElementById('theme-color-meta');
-          if (previousMeta) previousMeta.remove();
-          var themeMeta = document.createElement('meta');
-          themeMeta.id = 'theme-color-meta';
-          themeMeta.name = 'theme-color';
-          themeMeta.content = backgroundHex;
-          document.head.appendChild(themeMeta);
+          var themeMeta = document.getElementById('theme-color-meta');
+          if (!themeMeta) {
+            themeMeta = document.createElement('meta');
+            themeMeta.id = 'theme-color-meta';
+            themeMeta.name = 'theme-color';
+            document.head.appendChild(themeMeta);
+          }
+          themeMeta.setAttribute('content', backgroundHex);
 
           var statusBarMeta = document.getElementById('apple-status-bar-meta');
           if (statusBarMeta) {
@@ -178,8 +179,6 @@
         width: 100%;
         max-width: 100%;
         height: 100%;
-        height: -webkit-fill-available;
-        height: 100dvh;
         min-height: 100%;
         margin: 0;
         padding: 0;
@@ -194,7 +193,8 @@
         inset: 0;
         width: 100%;
         max-width: 100%;
-        height: auto;
+        height: 100%;
+        min-height: 100%;
         margin: 0;
         padding: 0;
         overflow: hidden;

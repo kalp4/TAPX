@@ -2512,16 +2512,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     <div
       className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none app-safe-top flex flex-col max-w-md md:max-w-4xl md:px-3 lg:px-0 lg:max-w-none lg:flex-row mx-auto overflow-hidden overscroll-x-none relative select-none`}
     >
-      {/* Solid opaque top safe-area shield so the status/notification bar stays crisp without translucent blur */}
-      <div
-        aria-hidden="true"
-        className="lg:hidden fixed inset-x-0 top-0 z-50 pointer-events-none"
-        style={{
-          height: 'env(safe-area-inset-top, 0px)',
-          backgroundColor: 'var(--v-canvas)'
-        }}
-      />
-
       {/* Desktop & iPad Landscape Left Sidebar Rail */}
       <aside
         aria-label="Workspace sidebar"
@@ -2644,7 +2634,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           <div
             role="status"
             aria-live="polite"
-            className={`fixed lg:absolute left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+48px)] lg:top-3 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
+            className={`fixed lg:absolute left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+54px)] lg:top-3 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
           >
             <span>{toast.message}</span>
             {toast.onUndo && (
@@ -2669,7 +2659,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         )}
 
         {/* Mobile & iPad Portrait Header */}
-        <header className={`relative z-20 px-5 pt-1 pb-1.5 flex items-center justify-between gap-2 shrink-0 lg:hidden ${theme.bg}`}>
+        <header className={`relative z-20 px-5 pt-0.5 pb-1.5 flex items-center justify-between gap-2 shrink-0 lg:hidden ${theme.bg}`}>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className={`text-[11px] font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
@@ -3079,8 +3069,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           <div ref={navInnerRef} className="relative grid grid-cols-4 items-center w-full h-full">
             <div
               aria-hidden="true"
-              className={`absolute top-0 bottom-[2px] left-0 w-1/4 rounded-full pointer-events-none z-20 ${theme.dockLens}`}
+              className={`absolute left-0 w-1/4 rounded-full pointer-events-none z-20 ${theme.dockLens}`}
               style={{
+                top: '0px',
+                bottom: 'var(--v-lens-bottom-offset, 3px)',
                 transition:
                   scrubProgress !== null
                     ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
@@ -3104,9 +3096,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                   aria-selected={active}
                   aria-label={tab.label}
                   onClick={() => selectTab(tab.id)}
-                  className={`relative z-30 h-full pb-[2px] flex flex-col items-center justify-center rounded-full transition-colors duration-200 ${
+                  className={`relative z-30 h-full flex flex-col items-center justify-center rounded-full transition-colors duration-200 ${
                     active ? theme.dockTextActive : theme.dockTextIdle
                   }`}
+                  style={{ paddingBottom: 'var(--v-dock-content-pb, 3px)' }}
                 >
                   <div
                     className="flex flex-col items-center justify-center gap-[2px]"

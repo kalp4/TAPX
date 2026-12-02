@@ -4,14 +4,14 @@ import { BrandLogo } from './Controls';
 export function AuthScreen({ theme, savedAccounts, loginError, onGoogleLogin, onRemoveSavedAccount }) {
   return (
     <div
-      className={`h-full w-full ${theme.bg} custom-scroll select-none relative md:flex md:flex-col md:items-center md:px-6 md:pb-6 md:pt-[max(calc(env(safe-area-inset-top,0px)+22px),48px)]`}
+      className={`h-full w-full ${theme.bg} custom-scroll select-none relative md:flex md:flex-col md:items-center md:px-6 md:pb-6 md:pt-[max(calc(env(safe-area-inset-top,0px)+12px),40px)]`}
     >
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-x-0 top-24 md:inset-0 md:m-auto md:max-w-lg md:h-96 h-64 z-0 ${theme.surfaceHalo}`}
+        className={`pointer-events-none fixed inset-x-0 top-32 md:inset-0 md:m-auto md:max-w-lg md:h-96 h-64 z-0 ${theme.surfaceHalo}`}
       />
       <div
-        className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col justify-between gap-3 px-7 max-w-md mx-auto relative z-10 pt-[max(env(safe-area-inset-top,0px),20px)] pb-[max(env(safe-area-inset-bottom,0px),20px)] md:h-auto md:my-auto md:rounded-[36px] md:p-8 md:gap-6 md:border-2 ${theme.authFrame}`}
+        className={`h-full w-full ${theme.bg} ${theme.appFrame} flex flex-col justify-between gap-3 px-7 max-w-md mx-auto relative z-10 pt-[max(calc(env(safe-area-inset-top,0px)+12px),20px)] pb-[max(calc(env(safe-area-inset-bottom,0px)+10px),20px)] md:h-auto md:my-auto md:rounded-[36px] md:p-8 md:gap-6 md:border-2 ${theme.authFrame}`}
       >
         {loginError && (
           <p role="alert" className={`relative z-10 p-3 rounded-2xl text-sm ${theme.warningBanner}`}>
