@@ -171,11 +171,14 @@ test('supports all world ISO-4217 currencies, dynamic Intl metadata, search, and
     assert.equal(/\d/.test(item.name), false, `Unexpected digit in currency name for ${item.code}: ${item.name}`);
   }
   assert.equal(all.some((c) => c.code === 'SLL' || c.code === 'ZWL' || c.code === 'MRO' || c.code === 'STD'), false);
+  assert.equal(all.some((c) => c.code === 'CNH' || c.code === 'CLF' || c.code === 'ANG' || c.code === 'GGP'), false);
   // If a legacy code is explicitly resolved directly, its name still strips the year range cleanly.
   assert.equal(/\d/.test(getCurrencyMeta('SLL').name), false);
 
   const wonMatches = searchCurrencies('Won');
   assert.equal(wonMatches[0].code, 'KRW');
+  assert.equal(wonMatches.some((c) => c.code === 'WON'), false);
+  assert.equal(searchCurrencies('yen').some((c) => c.code === 'YEN'), false);
 
   const customMatches = searchCurrencies('XYZ');
   assert.equal(customMatches[0].code, 'XYZ');

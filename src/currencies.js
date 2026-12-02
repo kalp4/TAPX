@@ -2,17 +2,27 @@ export const CURRENCY_PREFS_KEY = 'tapx_currency_prefs_v1';
 export const FX_RATES_CACHE_KEY = 'tapx_fx_rates_v1';
 
 const NON_CIRCULATING_CODES = new Set([
+  'ANG',
   'BOV',
   'BYR',
   'CHE',
   'CHW',
+  'CLF',
+  'CNH',
   'COU',
   'CUC',
+  'FOK',
+  'GGP',
   'HRK',
+  'IMP',
+  'JEP',
+  'KID',
   'MRO',
   'MXV',
   'SLL',
   'STD',
+  'SVC',
+  'TVD',
   'USN',
   'UYI',
   'UYW',
@@ -36,15 +46,7 @@ const NON_CIRCULATING_CODES = new Set([
 ]);
 
 const EXTRA_FRIENDLY_NAMES = {
-  CLF: 'Chilean Unit of Account',
-  CNH: 'Chinese Yuan (Offshore)',
-  FOK: 'Faroese Króna',
-  GGP: 'Guernsey Pound',
-  IMP: 'Isle of Man Pound',
-  JEP: 'Jersey Pound',
-  KID: 'Kiribati Dollar',
   SLE: 'Sierra Leonean Leone',
-  TVD: 'Tuvaluan Dollar',
   ZWG: 'Zimbabwe Gold'
 };
 
@@ -379,9 +381,8 @@ export function searchCurrencies(query = '', extraCodes = []) {
   }
 
   const results = [...exactCode, ...prefixCode, ...nameOrSymbol];
-  if (/^[A-Z]{3}$/.test(qUpper) && !exactCode.some((c) => c.code === qUpper)) {
-    // Keep real ISO currency name/code matches first (e.g. "Won" -> KRW, "Yen" -> JPY),
-    // appending a custom 3-letter code option at the end (or first when nothing else matched).
+  if (results.length === 0 && /^[A-Z]{3}$/.test(qUpper)) {
+    // Only suggest a custom 3-letter code when no real currency matched the search query.
     results.push({
       ...resolveIntlCurrencyMeta(qUpper),
       isCustom: true
