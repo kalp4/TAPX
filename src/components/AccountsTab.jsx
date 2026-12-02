@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ACCOUNT_COLORS, getContrastInkColor } from '../constants';
-import { formatTimeOnly, getCategoryAccentColor, isSettlementTx } from '../analytics';
+import { formatCurrencyAmount, getCurrencyMeta, normalizeCurrencyCode } from '../currencies';
+import { formatTimeOnly, getCategoryAccentColor, getTransferReceiveAmount, isSettlementTx } from '../analytics';
 import { playQuickChip } from '../sounds';
 import { EmptyState, SegmentedControl, SelectionChip } from './Controls';
 
@@ -17,6 +18,7 @@ export function AccountsTab({
   privacyMode,
   tabTransitionClass,
   accounts,
+  homeCurrency = 'INR',
   currencySymbol,
   activityAccountFilter,
   setActivityAccountFilter,
@@ -42,6 +44,28 @@ export function AccountsTab({
   onOpenEditTransaction
 }) {
   const accountById = useMemo(() => new Map(accounts.map((item) => [item.id, item])), [accounts]);
+  const baseHome = normalizeCurrencyCode(homeCurrency || currencySymbol, 'INR');
+  const distinctCurrencies = useMemo(() => {
+    const set = new Set(accounts.map((a) => normalizeCurrencyCode(a?.currency || baseHome, baseHome)));
+    return set.size;
+  }, [accounts, baseHome]);
+  const hasMultipleCurrencies = distinctCurrencies > 1;
+
+  const formatMoney = (value, code = baseHome, options = {}) => {
+    const meta = getCurrencyMeta(code);
+    return privacyMode ? `${meta.symbol}••••` : formatCurrencyAmount(value, meta.code, options);
+  };
+
+  const formatMultiCurrencyList = (entries, fallbackZero = true) => {
+    if (!entries || entries.length === 0) {
+      return fallbackZero ? formatMoney(0, baseHome) : '';
+    }
+    if (privacyMode) {
+      return entries.map((e) => `${getCurrencyMeta(e.currency).symbol}••••`).join(' · ');
+    }
+    return entries.map((e) => formatCurrencyAmount(e.amount, e.currency)).join(' + ');
+  };
+
   const [settlingPersonKey, setSettlingPersonKey] = useState(null);
   const [settleWalletId, setSettleWalletId] = useState(() => accounts[0]?.id || '');
 
@@ -50,6 +74,13 @@ export function AccountsTab({
     activityPersonFilter !== 'all'
       ? personBalances.find((p) => p.key === activityPersonFilter) || null
       : null;
+  const selectedPersonPrimaryCurrency = selectedPerson?.pendingByCurrency?.[0]?.currency || selectedPerson?.currency || baseHome;
+  const matchingSettleAccounts = useMemo(() => {
+    const filtered = accounts.filter(
+      (w) => normalizeCurrencyCode(w?.currency || baseHome, baseHome) === selectedPersonPrimaryCurrency
+    );
+    return filtered.length > 0 ? filtered : accounts;
+  }, [accounts, baseHome, selectedPersonPrimaryCurrency]);
 
   const renderSplitBanner = (visibilityClass) =>
     (splitSummary?.totalPendingOwed > 0 || activitySplitOnly || personBalances.length > 0) && (
@@ -74,9 +105,7 @@ export function AccountsTab({
               <span className="truncate">
                 Owed to you:{' '}
                 <span className="tabular-nums">
-                  {privacyMode
-                    ? `${currencySymbol}••••`
-                    : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
+                  {formatMultiCurrencyList(splitSummary.pendingByCurrency)}
                 </span>
               </span>
               <span className={`text-[10.5px] font-semibold ${activitySplitOnly ? 'opacity-80' : theme.textMuted}`}>
@@ -124,9 +153,11 @@ export function AccountsTab({
                     }`}
                   >
                     {person.pendingOwed > 0
-                      ? privacyMode
-                        ? `${currencySymbol}•••`
-                        : `${currencySymbol}${person.pendingOwed.toLocaleString('en-IN')}`
+                      ? formatMultiCurrencyList(
+                          person.pendingByCurrency?.length
+                            ? person.pendingByCurrency
+                            : [{ currency: person.currency || baseHome, amount: person.pendingOwed }]
+                        )
                       : '✓'}
                   </span>
                 </button>
@@ -143,9 +174,11 @@ export function AccountsTab({
                 <span className={`font-semibold ${theme.textMuted}`}>
                   owes{' '}
                   <strong className={`font-display tabular-nums ${theme.transferText}`}>
-                    {privacyMode
-                      ? `${currencySymbol}••••`
-                      : `${currencySymbol}${selectedPerson.pendingOwed.toLocaleString('en-IN')}`}
+                    {formatMultiCurrencyList(
+                      selectedPerson.pendingByCurrency?.length
+                        ? selectedPerson.pendingByCurrency
+                        : [{ currency: selectedPerson.currency || baseHome, amount: selectedPerson.pendingOwed }]
+                    )}
                   </strong>{' '}
                   ({selectedPerson.pendingCount})
                 </span>
@@ -154,7 +187,10 @@ export function AccountsTab({
                 type="button"
                 onClick={() => {
                   playQuickChip();
-                  if (!settleWalletId && accounts[0]?.id) setSettleWalletId(accounts[0].id);
+                  const defaultWallet = matchingSettleAccounts[0]?.id || accounts[0]?.id || '';
+                  if (!settleWalletId || !matchingSettleAccounts.some((w) => w.id === settleWalletId)) {
+                    setSettleWalletId(defaultWallet);
+                  }
                   setSettlingPersonKey((prev) => (prev === selectedPerson.key ? null : selectedPerson.key));
                 }}
                 className={`px-3 py-1 rounded-full text-[11px] font-display font-bold shrink-0 tactile-press ${
@@ -168,11 +204,11 @@ export function AccountsTab({
             {settlingPersonKey === selectedPerson.key && accounts.length > 0 && (
               <div className="space-y-2 pt-1 border-t border-dashed border-current/15 animate-tab">
                 <div className="flex gap-1.5 overflow-x-auto touch-pan-x no-scrollbar px-0.5 py-0.5">
-                  {accounts.map((w, index) => (
+                  {matchingSettleAccounts.map((w, index) => (
                     <SelectionChip
                       key={w.id}
                       theme={theme}
-                      active={(settleWalletId || accounts[0]?.id) === w.id}
+                      active={(settleWalletId || matchingSettleAccounts[0]?.id) === w.id}
                       accentColor={w.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length]}
                       onClick={() => {
                         playQuickChip();
@@ -181,21 +217,31 @@ export function AccountsTab({
                     >
                       <span>{w.icon}</span>
                       <span>{w.name}</span>
+                      {hasMultipleCurrencies && (
+                        <span className="text-[10px] opacity-75">
+                          {normalizeCurrencyCode(w.currency || baseHome, baseHome)}
+                        </span>
+                      )}
                     </SelectionChip>
                   ))}
                 </div>
                 <button
                   type="button"
                   onClick={async () => {
-                    const targetWallet = settleWalletId || accounts[0]?.id;
+                    const targetWallet = settleWalletId || matchingSettleAccounts[0]?.id;
                     if (!targetWallet) return;
                     const ok = await onSettlePersonSplits(selectedPerson, targetWallet);
                     if (ok) setSettlingPersonKey(null);
                   }}
                   className={`w-full py-2 rounded-full text-xs font-display font-bold tactile-press ${theme.primaryBtnIncome}`}
                 >
-                  Confirm +{currencySymbol}
-                  {selectedPerson.pendingOwed.toLocaleString('en-IN')}
+                  Confirm +
+                  {formatMultiCurrencyList(
+                    selectedPerson.pendingByCurrency?.filter((c) => c.currency === selectedPersonPrimaryCurrency)
+                      ?.length
+                      ? selectedPerson.pendingByCurrency.filter((c) => c.currency === selectedPersonPrimaryCurrency)
+                      : [{ currency: selectedPersonPrimaryCurrency, amount: selectedPerson.pendingOwed }]
+                  )}
                 </button>
               </div>
             )}
@@ -231,6 +277,8 @@ export function AccountsTab({
               const isFiltered = activityAccountFilter === account.id;
               const accent = account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
               const filteredInk = getContrastInkColor(accent, isDark);
+              const acctCurrency = normalizeCurrencyCode(account.currency || baseHome, baseHome);
+              const acctMeta = getCurrencyMeta(acctCurrency);
               const toggleFilter = () => {
                 playQuickChip();
                 setActivityAccountFilter((prev) => (prev === account.id ? 'all' : account.id));
@@ -284,17 +332,13 @@ export function AccountsTab({
                             isFiltered ? '' : theme.textPrimary
                           }`}
                         >
-                          {privacyMode
-                            ? `${currencySymbol}••••`
-                            : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN', {
-                                minimumFractionDigits: 2
-                              })}`}
+                          {formatMoney(account.balance || 0, acctCurrency, { minimumFractionDigits: acctMeta.decimals })}
                         </p>
                         <p
                           style={isFiltered ? { color: filteredInk, opacity: 0.78 } : undefined}
                           className={`text-[10.5px] font-semibold truncate mt-0.5 ${isFiltered ? '' : theme.textMuted}`}
                         >
-                          {account.type}
+                          {hasMultipleCurrencies ? `${account.type} · ${acctCurrency}` : account.type}
                         </p>
                       </div>
                       {isFiltered && (
@@ -389,9 +433,16 @@ export function AccountsTab({
                 Outflow
               </span>
               <span className={`text-sm font-display font-bold tabular-nums truncate ${theme.expenseText}`}>
-                {privacyMode
-                  ? `${currencySymbol}••••`
-                  : `-${currencySymbol}${matchingSummary.outflow.toLocaleString('en-IN')}`}
+                {matchingSummary.byCurrency?.length > 1
+                  ? formatMultiCurrencyList(
+                      matchingSummary.byCurrency
+                        .filter((c) => c.outflow > 0)
+                        .map((c) => ({ currency: c.currency, amount: c.outflow })),
+                      true
+                    )
+                  : privacyMode
+                  ? `${getCurrencyMeta(matchingSummary.currency || baseHome).symbol}••••`
+                  : `-${formatCurrencyAmount(matchingSummary.outflow, matchingSummary.currency || baseHome)}`}
               </span>
             </div>
             <div className={`px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 ${theme.card}`}>
@@ -399,23 +450,43 @@ export function AccountsTab({
                 Inflow
               </span>
               <span className={`text-sm font-display font-bold tabular-nums truncate ${theme.incomeText}`}>
-                {privacyMode
-                  ? `${currencySymbol}••••`
-                  : `+${currencySymbol}${matchingSummary.inflow.toLocaleString('en-IN')}`}
+                {matchingSummary.byCurrency?.length > 1
+                  ? formatMultiCurrencyList(
+                      matchingSummary.byCurrency
+                        .filter((c) => c.inflow > 0)
+                        .map((c) => ({ currency: c.currency, amount: c.inflow })),
+                      true
+                    )
+                  : privacyMode
+                  ? `${getCurrencyMeta(matchingSummary.currency || baseHome).symbol}••••`
+                  : `+${formatCurrencyAmount(matchingSummary.inflow, matchingSummary.currency || baseHome)}`}
               </span>
             </div>
             <div className={`px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 ${theme.card}`}>
               <span className={`text-[10.5px] font-display font-bold uppercase tracking-wider ${theme.textMuted}`}>
-                {matchingSummary.count} {matchingSummary.count === 1 ? 'Entry' : 'Entries'}
+                {matchingSummary.byCurrency?.length > 1 ? 'Net by Currency' : 'Period Net'}
               </span>
               <span
                 className={`text-sm font-display font-bold tabular-nums truncate ${
-                  matchingSummary.net >= 0 ? theme.incomeText : theme.textPrimary
+                  matchingSummary.byCurrency?.length > 1 || matchingSummary.net >= 0
+                    ? theme.incomeText
+                    : theme.textPrimary
                 }`}
               >
-                {privacyMode
-                  ? `${currencySymbol}••••`
-                  : `${matchingSummary.net >= 0 ? '+' : '-'}${currencySymbol}${Math.abs(matchingSummary.net).toLocaleString('en-IN')}`}
+                {matchingSummary.byCurrency?.length > 1
+                  ? matchingSummary.byCurrency
+                      .map((c) =>
+                        privacyMode
+                          ? `${getCurrencyMeta(c.currency).symbol}••••`
+                          : `${c.net >= 0 ? '+' : '-'}${formatCurrencyAmount(Math.abs(c.net), c.currency)}`
+                      )
+                      .join(' · ')
+                  : privacyMode
+                  ? `${getCurrencyMeta(matchingSummary.currency || baseHome).symbol}••••`
+                  : `${matchingSummary.net >= 0 ? '+' : '-'}${formatCurrencyAmount(
+                      Math.abs(matchingSummary.net),
+                      matchingSummary.currency || baseHome
+                    )}`}
               </span>
             </div>
           </div>
@@ -443,19 +514,31 @@ export function AccountsTab({
             }
           />
         ) : (
-          groupedTransactions.map((group) => (
+          groupedTransactions.map((group) => {
+            const groupCurrencies = group.netByCurrency || [];
+            const singleGroupCurrency = groupCurrencies[0]?.currency || baseHome;
+            return (
             <div key={group.label} className="space-y-1.5">
               <div className={`sticky top-0 z-10 py-1 ${theme.stickyHeader}`}>
                 <div
                   className={`py-1.5 px-3 rounded-full flex items-center justify-between text-[11px] font-display font-bold ${theme.cardSubtle}`}
                 >
                   <span className={theme.textSecondary}>{group.label}</span>
-                  <span className={`tabular-nums ${group.netSpend > 0 ? theme.incomeText : theme.textMuted}`}>
-                    {privacyMode
-                      ? `${currencySymbol}•••`
-                      : `${group.netSpend > 0 ? '+' : group.netSpend < 0 ? '-' : ''}${currencySymbol}${Math.abs(
-                          group.netSpend
-                        ).toLocaleString('en-IN')}`}
+                  <span className={`tabular-nums ${groupCurrencies.length === 1 && group.netSpend > 0 ? theme.incomeText : theme.textMuted}`}>
+                    {groupCurrencies.length > 1
+                      ? groupCurrencies
+                          .map((c) =>
+                            privacyMode
+                              ? `${getCurrencyMeta(c.currency).symbol}•••`
+                              : `${c.net > 0 ? '+' : c.net < 0 ? '-' : ''}${formatCurrencyAmount(Math.abs(c.net), c.currency)}`
+                          )
+                          .join(' · ')
+                      : privacyMode
+                      ? `${getCurrencyMeta(singleGroupCurrency).symbol}•••`
+                      : `${group.netSpend > 0 ? '+' : group.netSpend < 0 ? '-' : ''}${formatCurrencyAmount(
+                          Math.abs(group.netSpend),
+                          singleGroupCurrency
+                        )}`}
                   </span>
                 </div>
               </div>
@@ -465,9 +548,15 @@ export function AccountsTab({
               {group.items.map((tx, index) => {
                 const sourceAccount = accountById.get(tx.wallet_id);
                 const destinationAccount = accountById.get(tx.to_wallet_id);
+                const txCurrency = normalizeCurrencyCode(tx.currency || sourceAccount?.currency || baseHome, baseHome);
+                const destCurrency = normalizeCurrencyCode(destinationAccount?.currency || txCurrency, txCurrency);
+                const isCrossCurrencyTransfer =
+                  tx.type === 'transfer' && Boolean(destinationAccount) && txCurrency !== destCurrency;
+                const receiveAmount = isCrossCurrencyTransfer ? getTransferReceiveAmount(tx) : Number(tx.amount || 0);
                 const { category, cleanNote } = resolveTxCategory(tx);
                 const isSettlement = isSettlementTx(tx);
                 const splitInfo = splitSummary?.splitInfoById?.get(tx.id) || null;
+                const splitCurrency = splitInfo?.currency || txCurrency;
                 const badgeColor =
                   tx.type === 'transfer'
                     ? theme.transferHex
@@ -539,11 +628,10 @@ export function AccountsTab({
                               }`}
                             >
                               {splitInfo.pendingOwed > 0
-                                ? `🤝 ${splitInfo.splitWith ? `${splitInfo.splitWith} · ` : ''}${
-                                    privacyMode
-                                      ? `${currencySymbol}•••`
-                                      : `${currencySymbol}${splitInfo.pendingOwed.toLocaleString('en-IN')}`
-                                  } owed`
+                                ? `🤝 ${splitInfo.splitWith ? `${splitInfo.splitWith} · ` : ''}${formatMoney(
+                                    splitInfo.pendingOwed,
+                                    splitCurrency
+                                  )} owed`
                                 : `✓ ${splitInfo.splitWith ? `${splitInfo.splitWith} settled` : 'Settled'}`}
                             </span>
                           )}
@@ -562,18 +650,16 @@ export function AccountsTab({
                               : theme.textPrimary
                           }`}
                         >
-                          {privacyMode
-                            ? `${currencySymbol}•••`
-                            : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
-                                tx.amount || 0
-                              ).toLocaleString('en-IN')}`}
+                          {isCrossCurrencyTransfer
+                            ? `-${formatMoney(tx.amount || 0, txCurrency)} → +${formatMoney(receiveAmount, destCurrency)}`
+                            : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${formatMoney(
+                                tx.amount || 0,
+                                txCurrency
+                              )}`}
                         </span>
                         {splitInfo && (
                           <span className={`block text-[10px] font-semibold tabular-nums ${theme.textMuted}`}>
-                            Mine{' '}
-                            {privacyMode
-                              ? `${currencySymbol}•••`
-                              : `${currencySymbol}${splitInfo.myShare.toLocaleString('en-IN')}`}
+                            Mine {formatMoney(splitInfo.myShare, splitCurrency)}
                           </span>
                         )}
                       </div>
@@ -584,7 +670,8 @@ export function AccountsTab({
               })}
               </div>
             </div>
-          ))
+            );
+          })
         )}
 
           {hasMore && (

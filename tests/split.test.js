@@ -184,7 +184,8 @@ test('note tag helpers parse and format split person tags alongside shortcut cat
   assert.deepEqual(parseNoteTags('Sushi [cat:Food & Drinks] [with:Bob Chen]'), {
     cleanNote: 'Sushi',
     tagCategoryName: 'Food & Drinks',
-    splitWith: 'Bob Chen'
+    splitWith: 'Bob Chen',
+    receiveAmount: null
   });
 
   assert.equal(formatNoteWithSplitTag('Coffee [with:OldName]', 'Maya'), 'Coffee [with:Maya]');
@@ -258,4 +259,57 @@ test('computeSplitSummary aggregates per-person balances and maps settlements to
     : '';
   const linkedKey = typeof linkedPerson === 'string' ? linkedPerson.trim().toLowerCase() : linkedPerson?.key;
   assert.equal(linkedKey, 'alice');
+});
+
+test('computeSplitSummary keeps pending split totals isolated by source wallet currency', () => {
+  const nowIso = new Date().toISOString();
+  const multiWallets = [
+    { id: 'w-inr', name: 'UPI', balance: 5000, currency: 'INR' },
+    { id: 'w-usd', name: 'USD Card', balance: 400, currency: 'USD' }
+  ];
+  const txs = [
+    {
+      id: 'tx-inr',
+      type: 'expense',
+      wallet_id: 'w-inr',
+      amount: 1000,
+      my_share: 500,
+      note: 'Lunch [with:Alex]',
+      created_at: nowIso
+    },
+    {
+      id: 'tx-usd',
+      type: 'expense',
+      wallet_id: 'w-usd',
+      amount: 100,
+      my_share: 40,
+      note: 'Cab [with:Alex]',
+      created_at: nowIso
+    },
+    {
+      id: 'tx-usd-settle',
+      type: 'income',
+      wallet_id: 'w-usd',
+      amount: 20,
+      split_parent_id: 'tx-usd',
+      note: 'Payback · Alex · Cab',
+      created_at: nowIso
+    }
+  ];
+
+  const summary = computeSplitSummary(txs, multiWallets, 'INR');
+  assert.equal(summary.splitInfoById.get('tx-inr')?.currency, 'INR');
+  assert.equal(summary.splitInfoById.get('tx-usd')?.currency, 'USD');
+  assert.equal(summary.splitInfoById.get('tx-usd')?.pendingOwed, 40);
+
+  const alex = summary.personBalances.find((p) => p.key === 'alex');
+  assert.ok(alex);
+  const alexInr = alex.pendingByCurrency.find((c) => c.currency === 'INR');
+  const alexUsd = alex.pendingByCurrency.find((c) => c.currency === 'USD');
+  assert.equal(alexInr?.pendingOwed, 500);
+  assert.equal(alexUsd?.pendingOwed, 40);
+  assert.deepEqual(alexInr?.pendingTxIds, ['tx-inr']);
+  assert.deepEqual(alexUsd?.pendingTxIds, ['tx-usd']);
+  assert.equal(summary.pendingByCurrency.find((c) => c.currency === 'INR')?.amount, 500);
+  assert.equal(summary.pendingByCurrency.find((c) => c.currency === 'USD')?.amount, 40);
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { sendQueuedEntry, withPendingEntries, writeTransactionChange } from '../src/ledger.js';
+import { sendQueuedEntry, walletChanges, withPendingEntries, writeTransactionChange } from '../src/ledger.js';
 
 globalThis.crypto ??= webcrypto;
 
@@ -128,4 +128,35 @@ test('preserves account balances when a transaction mutation fails', async () =>
   const failingMutation = () => ({ select: () => ({ single: () => ({ error: new Error('Save failed') }) }) });
   await assert.rejects(writeTransactionChange(db, new Map([['cash', -15]]), failingMutation), /Save failed/);
   assert.equal(balances.get('cash'), 100);
+});
+
+test('walletChanges credits cross-currency transfer destination using to_amount or [recv:] note tag', () => {
+  assert.deepEqual(
+    walletChanges({
+      type: 'transfer',
+      wallet_id: 'w-usd',
+      to_wallet_id: 'w-inr',
+      amount: 100,
+      note: 'FX transfer [recv:8450]'
+    }),
+    [
+      ['w-usd', -100],
+      ['w-inr', 8450]
+    ]
+  );
+
+  assert.deepEqual(
+    walletChanges({
+      type: 'transfer',
+      wallet_id: 'w-usd',
+      to_wallet_id: 'w-inr',
+      amount: 100,
+      to_amount: 8620,
+      note: 'FX transfer [recv:8450]'
+    }),
+    [
+      ['w-usd', -100],
+      ['w-inr', 8620]
+    ]
+  );
 });

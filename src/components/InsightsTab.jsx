@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { getContrastInkColor } from '../constants';
+import {
+  convertCurrencyAmount,
+  DEFAULT_RATES_USD,
+  formatCurrencyAmount,
+  getCurrencyMeta
+} from '../currencies';
 import { formatDayGroupLabel, getCategoryAccentColor, getPersonalExpenseAmount, isSplitExpense } from '../analytics';
 import { playQuickChip } from '../sounds';
 import { EmptyState, ProgressBar, SegmentedControl, SelectionChip } from './Controls';
@@ -58,7 +64,9 @@ export function InsightsTab({
   setCustomEndDate,
   analyticsData,
   splitSummary,
-  currencySymbol,
+  homeCurrency = 'INR',
+  onSelectCurrency = null,
+  fxRates = null,
   selectedDonutCatId,
   setSelectedDonutCatId,
   selectedBarIdx,
@@ -73,20 +81,79 @@ export function InsightsTab({
   const [selectedTimeSlotId, setSelectedTimeSlotId] = useState(null);
   const [selectedPaceIdx, setSelectedPaceIdx] = useState(null);
   const [selectedHeatmapIdx, setSelectedHeatmapIdx] = useState(null);
+  const [showHomeBreakdown, setShowHomeBreakdown] = useState(false);
 
   const accountById = useMemo(() => new Map(accounts.map((item) => [item.id, item])), [accounts]);
+  const activeCurrency = analyticsData?.activeCurrency || homeCurrency || 'INR';
+  const activeCurrencyMeta = getCurrencyMeta(activeCurrency);
+  const homeCurrencyMeta = getCurrencyMeta(homeCurrency);
+  const availableCurrencies = analyticsData?.availableCurrencies || [];
+  const hasMultipleCurrencies = availableCurrencies.length > 1 || activeCurrency !== homeCurrencyMeta.code;
+  const effectiveRates = fxRates || DEFAULT_RATES_USD;
 
-  const formatAmount = (value, options = { maximumFractionDigits: 0 }) =>
-    privacyMode
-      ? `${currencySymbol}••••`
-      : `${currencySymbol}${Number(value || 0).toLocaleString('en-IN', options)}`;
+  const formatAmount = (value, options = { maximumFractionDigits: 0 }, code = activeCurrency) => {
+    const symbol = getCurrencyMeta(code).symbol;
+    return privacyMode ? `${symbol}••••` : formatCurrencyAmount(value, code, options);
+  };
+
+  const homeCurrencyTotals = useMemo(() => {
+    if (!availableCurrencies.length) {
+      return { holdings: 0, periodSpend: 0, periodIncome: 0, perCurrency: [] };
+    }
+    let holdings = 0;
+    let periodSpend = 0;
+    let periodIncome = 0;
+    const perCurrency = availableCurrencies.map((entry) => {
+      const convertedBalance = convertCurrencyAmount(entry.balance, entry.code, homeCurrencyMeta.code, effectiveRates);
+      const convertedSpend = convertCurrencyAmount(entry.spend, entry.code, homeCurrencyMeta.code, effectiveRates);
+      const convertedIncome = convertCurrencyAmount(entry.income, entry.code, homeCurrencyMeta.code, effectiveRates);
+      holdings += convertedBalance;
+      periodSpend += convertedSpend;
+      periodIncome += convertedIncome;
+      return {
+        ...entry,
+        convertedBalance,
+        convertedSpend,
+        convertedIncome
+      };
+    });
+    return {
+      holdings: Math.round(holdings * 100) / 100,
+      periodSpend: Math.round(periodSpend * 100) / 100,
+      periodIncome: Math.round(periodIncome * 100) / 100,
+      perCurrency
+    };
+  }, [availableCurrencies, homeCurrencyMeta.code, effectiveRates]);
 
   const formatCompactNumber = (value) => {
     if (privacyMode) return '••';
-    if (value >= 100000) return `${(value / 100000).toFixed(1)}L`;
+    if (activeCurrency === 'INR') {
+      if (value >= 100000) return `${(value / 100000).toFixed(1)}L`;
+      if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+      return String(Math.round(value));
+    }
+    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
     if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
     return String(Math.round(value));
   };
+
+  const activeCurrencyPendingOwed = useMemo(() => {
+    const entry = (splitSummary?.pendingByCurrency || []).find((c) => c.currency === activeCurrency);
+    if (entry) return entry.amount;
+    return availableCurrencies.length <= 1 ? splitSummary?.totalPendingOwed || 0 : 0;
+  }, [splitSummary, activeCurrency, availableCurrencies.length]);
+
+  const activeCurrencyPersonSplits = useMemo(
+    () =>
+      (splitSummary?.personBalances || [])
+        .map((person) => {
+          const curEntry = (person.pendingByCurrency || []).find((c) => c.currency === activeCurrency);
+          const pending = curEntry ? curEntry.amount : availableCurrencies.length <= 1 ? person.pendingOwed : 0;
+          return { ...person, activePending: pending };
+        })
+        .filter((p) => p.activePending > 0),
+    [splitSummary, activeCurrency, availableCurrencies.length]
+  );
 
   const barCount = analyticsData.trendBars?.length || 0;
   const activeBarIdx =
@@ -126,7 +193,8 @@ export function InsightsTab({
       ? Math.max(0, pacePoints.length - 1)
       : Math.max(0, selectedPaceIdx);
   const selectedPacePoint = pacePoints[activePaceIdx] || null;
-  const showBudgetLine = analyticsRange === 'month' && analyticsData.totalBudgetLimit > 0;
+  const showBudgetLine =
+    analyticsRange === 'month' && activeCurrency === homeCurrencyMeta.code && analyticsData.totalBudgetLimit > 0;
 
   const paceGeometry = useMemo(() => {
     if (pacePoints.length < 2) return null;
@@ -182,12 +250,12 @@ export function InsightsTab({
       : 0;
 
   const tierEntries = Object.values(analyticsData.ticketBuckets);
-  const tierTotalCount = tierEntries.reduce((sum, item) => sum + item.count, 0);
+  const tierTotalAmount = tierEntries.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   const maxTimeSlotAmount = Math.max(...analyticsData.timeOfDayBreakdown.map((s) => s.amount), 1);
   const maxMerchantAmount = Math.max(...(analyticsData.topMerchants || []).map((m) => m.amount), 1);
 
   const hasSplitLedgerActivity =
-    splitSummary?.totalPendingOwed > 0 || analyticsData.owedCreatedInPeriod > 0 || analyticsData.totalSettledInPeriod > 0;
+    activeCurrencyPendingOwed > 0 || analyticsData.owedCreatedInPeriod > 0 || analyticsData.totalSettledInPeriod > 0;
   const splitRecoveryPct =
     analyticsData.owedCreatedInPeriod > 0
       ? Math.min(100, Math.round((analyticsData.totalSettledInPeriod / analyticsData.owedCreatedInPeriod) * 100))
@@ -255,6 +323,86 @@ export function InsightsTab({
           </div>
         </div>
 
+        {(availableCurrencies.length > 1 || hasMultipleCurrencies) && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              {availableCurrencies.length > 1 ? (
+                <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 py-0.5">
+                  {availableCurrencies.map((entry) => (
+                    <SelectionChip
+                      key={entry.code}
+                      theme={theme}
+                      active={activeCurrency === entry.code}
+                      onClick={() => {
+                        playQuickChip();
+                        onSelectCurrency?.(entry.code);
+                        setSelectedDonutCatId(null);
+                        setSelectedBarIdx(null);
+                        setSelectedPaceIdx(null);
+                      }}
+                    >
+                      <span>{entry.flag}</span>
+                      <span>{entry.code}</span>
+                      <span className="opacity-75 tabular-nums">{formatAmount(entry.balance, { maximumFractionDigits: 0 }, entry.code)}</span>
+                    </SelectionChip>
+                  ))}
+                </div>
+              ) : (
+                <span className={`text-[11px] font-display font-bold px-1 ${theme.textMuted}`}>
+                  {activeCurrencyMeta.flag} {activeCurrencyMeta.code}
+                </span>
+              )}
+
+              <button
+                type="button"
+                aria-expanded={showHomeBreakdown}
+                onClick={() => {
+                  playQuickChip();
+                  setShowHomeBreakdown((prev) => !prev);
+                }}
+                className={`px-3 py-1 rounded-full text-[11px] font-display font-bold tabular-nums flex items-center gap-1.5 shrink-0 border tactile-press ${theme.pillIdle} ${theme.badgeBorder}`}
+              >
+                <span>{homeCurrencyMeta.flag}</span>
+                <span>
+                  Total ({homeCurrencyMeta.code}): ≈ {formatAmount(homeCurrencyTotals.holdings, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
+                </span>
+                <span className="opacity-65 text-[10px]">{showHomeBreakdown ? '▲' : '▼'}</span>
+              </button>
+            </div>
+
+            {showHomeBreakdown && (
+              <div className={`p-3 rounded-2xl space-y-2 animate-tab ${theme.cardSubtle}`}>
+                <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                  <span className={`font-display font-bold ${theme.textPrimary}`}>
+                    Combined Portfolio in {homeCurrencyMeta.name} ({homeCurrencyMeta.code})
+                  </span>
+                  <div className="flex items-center gap-3 tabular-nums font-display font-bold">
+                    <span className={theme.expenseText}>
+                      Period Spend: ≈ {formatAmount(homeCurrencyTotals.periodSpend, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
+                    </span>
+                    <span className={theme.incomeText}>
+                      Holdings: ≈ {formatAmount(homeCurrencyTotals.holdings, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {homeCurrencyTotals.perCurrency.map((entry) => (
+                    <span
+                      key={entry.code}
+                      className={`px-2.5 py-1 rounded-full text-[10.5px] font-display font-bold tabular-nums ${theme.well} ${theme.textSecondary}`}
+                    >
+                      {entry.flag} {formatAmount(entry.balance, { maximumFractionDigits: 0 }, entry.code)}
+                      {entry.code !== homeCurrencyMeta.code
+                        ? ` ≈ ${formatAmount(entry.convertedBalance, { maximumFractionDigits: 0 }, homeCurrencyMeta.code)}`
+                        : ''}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {analyticsRange === 'custom' && (
           <div className={`p-3 rounded-3xl grid grid-cols-2 lg:max-w-md gap-2.5 animate-tab ${theme.card}`}>
             {[
@@ -320,11 +468,11 @@ export function InsightsTab({
                           · personal share
                         </span>
                       )}
-                      {splitSummary?.totalPendingOwed > 0 && (
+                      {activeCurrencyPendingOwed > 0 && (
                         <span
                           className={`text-[10px] px-1.5 py-0.5 rounded-full font-display font-bold tabular-nums border ${theme.transferSoft} ${theme.transferSoftBorder}`}
                         >
-                          🤝 {formatAmount(splitSummary.totalPendingOwed)} owed
+                          🤝 {formatAmount(activeCurrencyPendingOwed)} owed
                         </span>
                       )}
                     </div>
@@ -366,7 +514,7 @@ export function InsightsTab({
                         {analyticsRange === 'month' ? 'Est. Month' : 'Net Flow'}
                       </span>
                       <span className={`text-[10px] font-semibold ${theme.textMuted}`}>
-                        {analyticsRange === 'month' ? 'Run rate' : `${analyticsData.shortcutPct}% Shortcut`}
+                        {analyticsRange === 'month' ? 'Run rate' : 'Balance delta'}
                       </span>
                     </div>
                     <p
@@ -415,10 +563,11 @@ export function InsightsTab({
                     {analyticsData.noSpendDays}d no-spend
                   </span>
                   <span className={theme.textSecondary}>
-                    Avg tx <span className={`font-display font-bold ${theme.textPrimary}`}>{formatAmount(analyticsData.avgTicket)}</span>
-                  </span>
-                  <span className={theme.textMuted}>
-                    <span className={`font-display font-bold ${theme.textPrimary}`}>{analyticsData.expenseCount}</span> out
+                    {analyticsData.grossOutflow > analyticsData.totalExpense
+                      ? `Gross ${formatAmount(analyticsData.grossOutflow)}`
+                      : analyticsRange === 'month'
+                      ? `Net ${analyticsData.netFlow >= 0 ? '+' : '-'}${formatAmount(Math.abs(analyticsData.netFlow))}`
+                      : `Bal ${formatAmount(analyticsData.totalLiquidBalance)}`}
                   </span>
                 </div>
               </div>
@@ -687,7 +836,7 @@ export function InsightsTab({
                     </p>
                     <p className={`text-[10px] font-medium truncate ${theme.textMuted}`}>
                       {analyticsData.peakSingleDay
-                        ? `${analyticsData.peakSingleDay.dateLabel} (${analyticsData.peakSingleDay.count}x)`
+                        ? analyticsData.peakSingleDay.dateLabel
                         : 'No expenses'}
                     </p>
                   </div>
@@ -704,7 +853,7 @@ export function InsightsTab({
                   <div className="flex items-center justify-between gap-1">
                     <span className={theme.textMuted}>Transfers</span>
                     <span className={`font-display font-bold tabular-nums ${theme.transferText}`}>
-                      {analyticsData.transferCount} ({formatAmount(analyticsData.transferVolume)})
+                      {formatAmount(analyticsData.transferVolume)}
                     </span>
                   </div>
                   {analyticsData.owedCreatedInPeriod > 0 && (
@@ -937,10 +1086,10 @@ export function InsightsTab({
                         </div>
                         <div className={`text-[11px] font-semibold space-y-1 ${theme.textSecondary}`}>
                           <p>
-                            {activeCategory.count} {activeCategory.count === 1 ? 'entry' : 'entries'} · Avg{' '}
-                            {formatAmount(activeCategory.avgTicket)}
+                            {activeCategory.pct}% of total spend
+                            {activeCategory.prevAmount > 0 ? ` · Prev ${formatAmount(activeCategory.prevAmount)}` : ''}
                           </p>
-                          {activeCategory.budget > 0 && (
+                          {activeCategory.budget > 0 && activeCurrency === homeCurrencyMeta.code && (
                             <span
                               className={`inline-block px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold ${
                                 activeCategory.budgetPct > 100 ? theme.expenseSoft : theme.transferSoft
@@ -1011,7 +1160,6 @@ export function InsightsTab({
                                 {item.icon}
                               </span>
                               <span className={`font-display font-bold truncate ${theme.textPrimary}`}>{item.name}</span>
-                              <span className={`text-[11px] font-semibold ${theme.textMuted}`}>({item.count})</span>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
                               {item.deltaPct !== null && (
@@ -1047,7 +1195,7 @@ export function InsightsTab({
 
               <div className="space-y-3 md:space-y-4 xl:col-span-6">
                 {/* Budget Guardrails & Safe Daily Pacing */}
-                {analyticsData.budgetedCategories.length > 0 && (
+                {analyticsData.budgetedCategories.length > 0 && activeCurrency === homeCurrencyMeta.code && (
                   <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
                     <div className="flex items-center justify-between gap-2">
                       <div>
@@ -1116,7 +1264,7 @@ export function InsightsTab({
                               <span>{merchant.categoryIcon}</span>
                               <span className="truncate">{merchant.name}</span>
                               <span className={`text-[10.5px] font-semibold ${theme.textMuted}`}>
-                                ({merchant.count}× · avg {formatAmount(merchant.avgTicket)})
+                                ({merchant.sharePct}%)
                               </span>
                             </span>
                             <span className={`font-display font-bold shrink-0 ${theme.textPrimary}`}>
@@ -1170,8 +1318,8 @@ export function InsightsTab({
                   </div>
                 )}
 
-                {/* Income Sources, Split Recovery & Entry Channels */}
-                {(analyticsData.incomeBreakdown?.length > 0 || hasSplitLedgerActivity || analyticsData.shortcutCount > 0) && (
+                {/* Income Sources & Split Recovery */}
+                {(analyticsData.incomeBreakdown?.length > 0 || hasSplitLedgerActivity) && (
                   <div className={`p-4 rounded-3xl space-y-3 ${theme.card}`}>
                     {analyticsData.incomeBreakdown?.length > 0 && (
                       <div className="space-y-2">
@@ -1185,7 +1333,7 @@ export function InsightsTab({
                           {analyticsData.incomeBreakdown.map((inc) => (
                             <div key={inc.id} className="flex items-center justify-between text-xs tabular-nums">
                               <span className={`font-display font-bold truncate ${theme.textPrimary}`}>
-                                {inc.icon} {inc.name} <span className={`text-[10.5px] ${theme.textMuted}`}>({inc.count})</span>
+                                {inc.icon} {inc.name}
                               </span>
                               <span className={`font-display font-bold ${theme.incomeText}`}>
                                 +{formatAmount(inc.amount)} ({inc.pct}%)
@@ -1208,34 +1356,22 @@ export function InsightsTab({
                         <div className={`flex items-center justify-between text-[10.5px] font-semibold tabular-nums ${theme.textMuted}`}>
                           <span>Created: {formatAmount(analyticsData.owedCreatedInPeriod)}</span>
                           <span className={theme.incomeText}>Settled: +{formatAmount(analyticsData.totalSettledInPeriod)}</span>
-                          <span className={theme.transferText}>Pending: {formatAmount(splitSummary?.totalPendingOwed || 0)}</span>
+                          <span className={theme.transferText}>Pending: {formatAmount(activeCurrencyPendingOwed)}</span>
                         </div>
-                        {splitSummary?.personBalances?.some((p) => p.pendingOwed > 0) && (
+                        {activeCurrencyPersonSplits.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-1">
-                            {splitSummary.personBalances
-                              .filter((p) => p.pendingOwed > 0)
-                              .slice(0, 6)
-                              .map((person) => (
-                                <span
-                                  key={person.key}
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-display font-bold tabular-nums border ${theme.transferSoft} ${theme.transferSoftBorder}`}
-                                >
-                                  {person.name} · {formatAmount(person.pendingOwed)}
-                                </span>
-                              ))}
+                            {activeCurrencyPersonSplits.slice(0, 6).map((person) => (
+                              <span
+                                key={person.key}
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-display font-bold tabular-nums border ${theme.transferSoft} ${theme.transferSoftBorder}`}
+                              >
+                                {person.name} · {formatAmount(person.activePending)}
+                              </span>
+                            ))}
                           </div>
                         )}
                       </div>
                     )}
-
-                    <div className={`${analyticsData.incomeBreakdown?.length > 0 || hasSplitLedgerActivity ? `pt-2.5 border-t border-dashed ${theme.divider}` : ''} flex items-center justify-between text-[11px] font-semibold`}>
-                      <span className={theme.textSecondary}>
-                        📱 App: <strong className={`font-display ${theme.textPrimary}`}>{analyticsData.appCount}</strong>
-                      </span>
-                      <span className={theme.textSecondary}>
-                        ⚡ Shortcut: <strong className={`font-display ${theme.textAccent}`}>{analyticsData.shortcutCount}</strong> ({analyticsData.shortcutPct}%)
-                      </span>
-                    </div>
                   </div>
                 )}
               </div>
@@ -1269,12 +1405,12 @@ export function InsightsTab({
                 </div>
 
                 <div className={`p-3 rounded-3xl flex flex-col justify-between ${theme.card}`}>
-                  <span className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>⚡ Pace</span>
+                  <span className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>💰 Daily Avg</span>
                   <p className={`text-base font-display font-bold tabular-nums mt-1 ${theme.textPrimary}`}>
-                    {(analyticsData.expenseCount / Math.max(1, analyticsData.effectiveDays)).toFixed(1)}/d
+                    {formatAmount(analyticsData.dailyAvgExpense)}/d
                   </p>
-                  <span className={`text-[10.5px] font-semibold ${theme.textSecondary}`}>
-                    {analyticsData.activeSpendDays} active days
+                  <span className={`text-[10px] font-semibold ${theme.textSecondary}`}>
+                    {analyticsData.activeSpendDays} spend days
                   </span>
                 </div>
 
@@ -1313,7 +1449,6 @@ export function InsightsTab({
                           <strong className={`font-display ${activeHeatmapCell.amount > 0 ? theme.textAccent : theme.incomeText}`}>
                             {activeHeatmapCell.amount > 0 ? formatAmount(activeHeatmapCell.amount) : 'Zero spend'}
                           </strong>
-                          {activeHeatmapCell.count > 0 ? ` · ${activeHeatmapCell.count} tx` : ''}
                         </p>
                       )}
                     </div>
@@ -1389,7 +1524,7 @@ export function InsightsTab({
                         key={day.dayNum}
                         type="button"
                         aria-pressed={isSelected}
-                        aria-label={`${day.label}: ${formatAmount(day.amount)} across ${day.count} entries`}
+                        aria-label={`${day.label}: ${formatAmount(day.amount)} (${day.sharePct}%)`}
                         onClick={() => {
                           playQuickChip();
                           setSelectedWeekday(day.dayNum);
@@ -1445,11 +1580,7 @@ export function InsightsTab({
                         <span className={theme.textAccent}>{formatAmount(Math.round(activeWeekday.amount))}</span>
                       </span>
                       <span className={`tabular-nums ${theme.textSecondary}`}>
-                        {activeWeekday.sharePct}% · {activeWeekday.count}{' '}
-                        {activeWeekday.count === 1 ? 'entry' : 'entries'}
-                        {activeWeekday.count > 0 && !privacyMode
-                          ? ` (avg ${currencySymbol}${Math.round(activeWeekday.amount / activeWeekday.count).toLocaleString('en-IN')})`
-                          : ''}
+                        {activeWeekday.sharePct}% of total spend
                       </span>
                     </div>
                   )}
@@ -1502,7 +1633,9 @@ export function InsightsTab({
                           </div>
                           <div className="text-right shrink-0 tabular-nums">
                             <p className={`text-[11px] font-display font-bold ${theme.textAccent}`}>{slot.pct}%</p>
-                            <p className={`text-[10px] font-semibold ${theme.textMuted}`}>{slot.count}x</p>
+                            <p className={`text-[10px] font-semibold ${theme.textMuted}`}>
+                              {formatAmount(Math.round(slot.amount))}
+                            </p>
                           </div>
                         </div>
                         <div className={`w-full h-1.5 rounded-full overflow-hidden ${theme.trackBg}`}>
@@ -1522,16 +1655,13 @@ export function InsightsTab({
                       {activeTimeSlot.icon} {activeTimeSlot.label}
                     </span>
                     <span className={`tabular-nums ${theme.textAccent} font-display font-bold`}>
-                      {formatAmount(Math.round(activeTimeSlot.amount))}
-                      {activeTimeSlot.count > 0 && !privacyMode
-                        ? ` · avg ${currencySymbol}${Math.round(activeTimeSlot.amount / activeTimeSlot.count).toLocaleString('en-IN')}`
-                        : ''}
+                      {formatAmount(Math.round(activeTimeSlot.amount))} · {activeTimeSlot.pct}%
                     </span>
                   </div>
                 )}
               </div>
 
-              {/* Ticket Size Distribution & Pareto */}
+              {/* Spend Distribution by Money */}
               <div
                 className={`p-4 rounded-3xl space-y-2.5 ${
                   analyticsData.smartInsights.length === 0 ? 'md:col-span-2' : ''
@@ -1540,20 +1670,20 @@ export function InsightsTab({
                 <div className="flex items-center justify-between gap-2">
                   <h4 className={`text-xs font-display font-bold ${theme.textPrimary}`}>Spend Tiers</h4>
                   <span className={`text-[11px] font-semibold tabular-nums ${theme.textMuted}`}>
-                    Top 20% = {analyticsData.paretoTop20PctShare}% of spend
+                    Top tier share: {analyticsData.paretoTop20PctShare}%
                   </span>
                 </div>
 
-                {tierTotalCount > 0 && (
+                {tierTotalAmount > 0 && (
                   <div className={`w-full h-2.5 rounded-full overflow-hidden flex p-0.5 gap-0.5 ${theme.trackBg}`}>
                     {tierEntries
-                      .filter((tier) => tier.count > 0)
+                      .filter((tier) => tier.amount > 0)
                       .map((tier) => (
                         <div
                           key={tier.label}
                           className="h-full rounded-full transition-all duration-500"
                           style={{
-                            flexGrow: tier.count,
+                            flexGrow: Math.max(0.01, tier.amount),
                             flexBasis: 0,
                             minWidth: '10px',
                             backgroundColor: tier.color
@@ -1570,11 +1700,13 @@ export function InsightsTab({
                       : tier.label.startsWith('Mid')
                       ? theme.transferText
                       : theme.expenseText;
+                    const tierSharePct =
+                      tierTotalAmount > 0 ? Math.round(((Number(tier.amount) || 0) / tierTotalAmount) * 100) : 0;
                     return (
                       <div key={tier.label} className={`p-2.5 rounded-2xl text-center space-y-0.5 ${subtleWellClass}`}>
                         <p className={`text-[10px] font-display font-bold ${theme.textSecondary}`}>{tier.label}</p>
                         <p className={`text-sm font-display font-bold tabular-nums ${theme.textPrimary}`}>
-                          {tier.count} <span className={`text-[10px] font-normal ${theme.textMuted}`}>txns</span>
+                          {tierSharePct}%
                         </p>
                         <p className={`text-[11px] font-display font-bold tabular-nums ${tierTextClass}`}>
                           {formatAmount(Math.round(tier.amount))}

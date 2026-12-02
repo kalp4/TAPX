@@ -1,9 +1,17 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { ACCOUNT_COLORS } from '../constants';
 import {
+  convertCurrencyAmount,
+  DEFAULT_RATES_USD,
+  formatCurrencyAmount,
+  getCurrencyMeta,
+  normalizeCurrencyCode
+} from '../currencies';
+import {
   computeSplitShareFromPreset,
   formatDayGroupLabel,
   getCategoryAccentColor,
+  getTransferReceiveAmount,
   isSettlementTx
 } from '../analytics';
 import { playQuickChip } from '../sounds';
@@ -15,8 +23,17 @@ const ENTRY_TYPE_OPTIONS = [
   { id: 'transfer', label: '⇄ Transfer' }
 ];
 
-const QUICK_ADD_AMOUNTS = [50, 100, 500, 1000];
+const QUICK_ADD_DEFAULT = [50, 100, 500, 1000];
+const QUICK_ADD_WESTERN = [10, 25, 50, 100];
+const QUICK_ADD_YEN = [500, 1000, 5000, 10000];
 const NUMPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL'];
+
+function getQuickAddAmounts(currencyCode) {
+  const code = normalizeCurrencyCode(currencyCode, 'INR');
+  if (code === 'JPY') return QUICK_ADD_YEN;
+  if (['USD', 'EUR', 'GBP', 'SGD', 'CAD', 'AUD', 'CHF'].includes(code)) return QUICK_ADD_WESTERN;
+  return QUICK_ADD_DEFAULT;
+}
 
 function formatDateChipLabel(dateStr, todayStr) {
   if (!dateStr || dateStr === todayStr) return 'Today';
@@ -47,6 +64,10 @@ export function KeypadTab({
   formattedDisplayAmount,
   amountFontSizeClass,
   isAmountAnimating,
+  homeCurrency = 'INR',
+  fxRates = null,
+  transferReceiveAmount = '',
+  setTransferReceiveAmount = null,
   currencySymbol,
   note,
   setNote,
@@ -126,6 +147,16 @@ export function KeypadTab({
     return () => window.removeEventListener('keydown', handlePhysicalKeyDown);
   }, [hasOpenModal]);
 
+  const baseHome = normalizeCurrencyCode(homeCurrency || currencySymbol, 'INR');
+  const activeCurrency = normalizeCurrencyCode(selectedAccount?.currency || baseHome, baseHome);
+  const activeCurrencyMeta = getCurrencyMeta(activeCurrency);
+  const activeSymbol = activeCurrencyMeta.symbol;
+  const quickAddAmounts = getQuickAddAmounts(activeCurrency);
+  const hasMultipleCurrencies = useMemo(
+    () => new Set(accounts.map((a) => normalizeCurrencyCode(a?.currency || baseHome, baseHome))).size > 1,
+    [accounts, baseHome]
+  );
+
   const numericAmount = parseFloat(amountStr) || 0;
   const currentBalance = Number(selectedAccount?.balance || 0);
   const projectedBalance = entryType === 'income' ? currentBalance + numericAmount : currentBalance - numericAmount;
@@ -135,7 +166,24 @@ export function KeypadTab({
 
   const destinationAccount =
     entryType === 'transfer' ? accounts.find((a) => a.id === destinationAccountId) || null : null;
-  const projectedDestinationBalance = Number(destinationAccount?.balance || 0) + numericAmount;
+  const destCurrency = destinationAccount
+    ? normalizeCurrencyCode(destinationAccount.currency || baseHome, activeCurrency)
+    : activeCurrency;
+  const destCurrencyMeta = getCurrencyMeta(destCurrency);
+  const isCrossCurrencyTransfer =
+    entryType === 'transfer' && Boolean(destinationAccount) && activeCurrency !== destCurrency;
+  const effectiveRates = fxRates || DEFAULT_RATES_USD;
+  const convertedEstimate =
+    isCrossCurrencyTransfer && numericAmount > 0
+      ? convertCurrencyAmount(numericAmount, activeCurrency, destCurrency, effectiveRates)
+      : numericAmount;
+  const parsedManualReceive = parseFloat(transferReceiveAmount);
+  const effectiveReceiveAmount = isCrossCurrencyTransfer
+    ? Number.isFinite(parsedManualReceive) && parsedManualReceive > 0
+      ? parsedManualReceive
+      : convertedEstimate
+    : numericAmount;
+  const projectedDestinationBalance = Number(destinationAccount?.balance || 0) + effectiveReceiveAmount;
 
   const [integerDisplay, decimalDisplay] = String(formattedDisplayAmount).split('.');
   const isCustomDate = Boolean(entryDate && entryDate !== todayDateStr);
@@ -209,7 +257,12 @@ export function KeypadTab({
         <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-1.5 pr-0.5">
           {recentTransactions.slice(0, maxItems).map((tx, index) => {
             const sourceAccount = accountById.get(tx.wallet_id);
-            const destinationAccount = accountById.get(tx.to_wallet_id);
+            const destAccount = accountById.get(tx.to_wallet_id);
+            const txCurrency = normalizeCurrencyCode(tx.currency || sourceAccount?.currency || baseHome, baseHome);
+            const txMeta = getCurrencyMeta(txCurrency);
+            const txDestCurr = normalizeCurrencyCode(destAccount?.currency || txCurrency, txCurrency);
+            const isCrossTransfer = tx.type === 'transfer' && Boolean(destAccount) && txCurrency !== txDestCurr;
+            const txReceive = isCrossTransfer ? getTransferReceiveAmount(tx) : Number(tx.amount || 0);
             const resolved = resolveTxCategory ? resolveTxCategory(tx) : { category: null, cleanNote: tx.note || '' };
             const isSettlement = isSettlementTx(tx);
             const badgeColor =
@@ -242,7 +295,7 @@ export function KeypadTab({
                   <div className="min-w-0">
                     <p className={`text-xs font-display font-bold truncate ${theme.textPrimary}`}>
                       {tx.type === 'transfer'
-                        ? `${sourceAccount?.name || 'Account'} → ${destinationAccount?.name || 'Account'}`
+                        ? `${sourceAccount?.name || 'Account'} → ${destAccount?.name || 'Account'}`
                         : resolved.cleanNote ||
                           (isSettlement ? 'Split Payback' : resolved.category?.name) ||
                           (tx.type === 'income' ? 'Income' : 'Expense')}
@@ -263,10 +316,13 @@ export function KeypadTab({
                   }`}
                 >
                   {privacyMode
-                    ? `${currencySymbol}•••`
-                    : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${currencySymbol}${Number(
-                        tx.amount || 0
-                      ).toLocaleString('en-IN')}`}
+                    ? `${txMeta.symbol}•••`
+                    : isCrossTransfer
+                    ? `-${formatCurrencyAmount(tx.amount || 0, txCurrency)} → +${formatCurrencyAmount(txReceive, txDestCurr)}`
+                    : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${formatCurrencyAmount(
+                        tx.amount || 0,
+                        txCurrency
+                      )}`}
                 </span>
               </button>
             );
@@ -390,7 +446,7 @@ export function KeypadTab({
           >
             <span className={`text-2xl mr-1 font-display ${theme.textMuted}`}>
               {entryType === 'income' ? '+' : entryType === 'expense' && amountStr !== '0' ? '-' : ''}
-              {currencySymbol}
+              {activeSymbol}
             </span>
             <span className={amountStr === '0' ? 'opacity-45' : ''}>{integerDisplay}</span>
             {decimalDisplay !== undefined && <span className="text-[0.68em] opacity-85">.{decimalDisplay}</span>}
@@ -414,33 +470,39 @@ export function KeypadTab({
 
           {amountStr === '0' && recurringPresets.length > 0 ? (
             <div className={`relative z-10 w-full flex items-center gap-1.5 ${isSplitActive ? 'mt-1.5 md:mt-2' : 'mt-2'} overflow-x-auto touch-pan-x no-scrollbar justify-start sm:justify-center md:flex-wrap md:overflow-visible px-0.5 pb-1 md:px-0`}>
-              {recurringPresets.map((preset) => (
-                <button
-                  key={preset.key}
-                  type="button"
-                  title={`Apply ${preset.label}`}
-                  onClick={() => onApplyPreset(preset)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.chipSoft}`}
-                >
-                  <span className={`text-[10px] opacity-70 ${theme.textMuted}`} aria-hidden="true">↻</span>
-                  <span>{preset.icon}</span>
-                  <span className="max-w-[74px] truncate">{preset.label}</span>
-                  <span className={`tabular-nums ${theme.textMuted}`}>
-                    {currencySymbol}{preset.amount.toLocaleString('en-IN')}
-                  </span>
-                </button>
-              ))}
+              {recurringPresets.map((preset) => {
+                const presetCurrency = normalizeCurrencyCode(
+                  preset.currency || accountById.get(preset.walletId)?.currency || activeCurrency,
+                  activeCurrency
+                );
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    title={`Apply ${preset.label}`}
+                    onClick={() => onApplyPreset(preset)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.chipSoft}`}
+                  >
+                    <span className={`text-[10px] opacity-70 ${theme.textMuted}`} aria-hidden="true">↻</span>
+                    <span>{preset.icon}</span>
+                    <span className="max-w-[74px] truncate">{preset.label}</span>
+                    <span className={`tabular-nums ${theme.textMuted}`}>
+                      {formatCurrencyAmount(preset.amount, presetCurrency)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           ) : (
             <div className={`relative z-10 flex items-center gap-1.5 ${isSplitActive ? 'mt-1.5 md:mt-2' : 'mt-2'} pb-0.5`}>
-              {QUICK_ADD_AMOUNTS.map((increment) => (
+              {quickAddAmounts.map((increment) => (
                 <button
                   key={increment}
                   type="button"
                   onClick={() => onQuickAddAmount(increment)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-display font-bold tabular-nums tactile-press ${theme.pillIdle}`}
                 >
-                  +{currencySymbol}{increment >= 1000 ? '1k' : increment}
+                  +{activeSymbol}{increment >= 1000 ? `${increment / 1000}k` : increment}
                 </button>
               ))}
             </div>
@@ -451,7 +513,7 @@ export function KeypadTab({
               <SplitSharePicker
                 theme={theme}
                 totalAmount={numericAmount}
-                currencySymbol={currencySymbol}
+                currencySymbol={activeSymbol}
                 splitState={splitConfig}
                 onChange={setSplitConfig}
                 compact
@@ -474,7 +536,7 @@ export function KeypadTab({
             </span>
             <span>·</span>
             <span className="tabular-nums">
-              {privacyMode ? `${currencySymbol}••••` : `${currencySymbol}${currentBalance.toLocaleString('en-IN')}`}
+              {privacyMode ? `${activeSymbol}••••` : formatCurrencyAmount(currentBalance, activeCurrency)}
             </span>
             {numericAmount > 0 && !privacyMode && (
               <>
@@ -485,8 +547,7 @@ export function KeypadTab({
                   }`}
                 >
                   {projectedBalance < 0 ? '-' : ''}
-                  {currencySymbol}
-                  {Math.abs(projectedBalance).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                  {formatCurrencyAmount(Math.abs(projectedBalance), activeCurrency, { maximumFractionDigits: 2 })}
                 </span>
                 {willOverdraw && (
                   <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-display font-bold ${theme.expenseSoft}`}>
@@ -497,12 +558,10 @@ export function KeypadTab({
                   <>
                     <span className="opacity-45">·</span>
                     <span className={theme.textSecondary}>
-                      Mine {currencySymbol}
-                      {splitPreview.myShare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                      Mine {formatCurrencyAmount(splitPreview.myShare, activeCurrency, { maximumFractionDigits: 2 })}
                     </span>
                     <span className={`font-display font-bold tabular-nums ${theme.transferText}`}>
-                      Owed {currencySymbol}
-                      {splitPreview.owed.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                      Owed {formatCurrencyAmount(splitPreview.owed, activeCurrency, { maximumFractionDigits: 2 })}
                     </span>
                   </>
                 )}
@@ -513,8 +572,7 @@ export function KeypadTab({
                       {destinationAccount.icon} {destinationAccount.name}
                     </span>
                     <span className={`font-display font-bold tabular-nums ${theme.incomeText}`}>
-                      → {currencySymbol}
-                      {projectedDestinationBalance.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                      → {formatCurrencyAmount(projectedDestinationBalance, destCurrency, { maximumFractionDigits: 2 })}
                     </span>
                   </>
                 )}
@@ -550,6 +608,8 @@ export function KeypadTab({
             ) : (
               accounts.map((account, index) => {
                 const active = selectedAccountId === account.id;
+                const acctCurr = normalizeCurrencyCode(account.currency || baseHome, baseHome);
+                const acctSym = getCurrencyMeta(acctCurr).symbol;
                 return (
                   <SelectionChip
                     key={account.id}
@@ -565,8 +625,8 @@ export function KeypadTab({
                     <span>{account.name}</span>
                     <span className={`text-[11px] tabular-nums ${active ? 'opacity-90 font-extrabold' : 'opacity-75'}`}>
                       {privacyMode
-                        ? `${currencySymbol}•••`
-                        : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN')}`}
+                        ? `${acctSym}•••`
+                        : formatCurrencyAmount(account.balance || 0, acctCurr)}
                     </span>
                   </SelectionChip>
                 );
@@ -575,32 +635,77 @@ export function KeypadTab({
           </div>
 
           {entryType === 'transfer' && accounts.length > 1 && (
-            <div className="w-full flex gap-2 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:px-0 md:pb-1">
-              {accounts
-                .filter((account) => account.id !== selectedAccountId)
-                .map((account, index) => {
-                  const active = destinationAccountId === account.id;
-                  return (
-                    <SelectionChip
-                      key={account.id}
-                      theme={theme}
-                      active={active}
-                      accentColor={account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length]}
-                      onClick={() => {
-                        playQuickChip();
-                        setDestinationAccountId(account.id);
-                      }}
-                    >
-                      <span>→ {account.icon}</span>
-                      <span>{account.name}</span>
-                      <span className={`text-[11px] tabular-nums ${active ? 'opacity-90 font-extrabold' : 'opacity-75'}`}>
-                        {privacyMode
-                          ? `${currencySymbol}•••`
-                          : `${currencySymbol}${Number(account.balance || 0).toLocaleString('en-IN')}`}
-                      </span>
-                    </SelectionChip>
-                  );
-                })}
+            <div className="space-y-1.5">
+              <div className="w-full flex gap-2 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar px-0.5 pt-0.5 pb-2 md:flex-wrap md:overflow-visible md:px-0 md:pb-1">
+                {accounts
+                  .filter((account) => account.id !== selectedAccountId)
+                  .map((account, index) => {
+                    const active = destinationAccountId === account.id;
+                    const acctCurr = normalizeCurrencyCode(account.currency || baseHome, baseHome);
+                    const acctSym = getCurrencyMeta(acctCurr).symbol;
+                    return (
+                      <SelectionChip
+                        key={account.id}
+                        theme={theme}
+                        active={active}
+                        accentColor={account.color || ACCOUNT_COLORS[index % ACCOUNT_COLORS.length]}
+                        onClick={() => {
+                          playQuickChip();
+                          setDestinationAccountId(account.id);
+                        }}
+                      >
+                        <span>→ {account.icon}</span>
+                        <span>{account.name}</span>
+                        <span className={`text-[11px] tabular-nums ${active ? 'opacity-90 font-extrabold' : 'opacity-75'}`}>
+                          {privacyMode
+                            ? `${acctSym}•••`
+                            : formatCurrencyAmount(account.balance || 0, acctCurr)}
+                        </span>
+                      </SelectionChip>
+                    );
+                  })}
+              </div>
+
+              {isCrossCurrencyTransfer && setTransferReceiveAmount && (
+                <div className={`px-3 py-2 rounded-2xl flex items-center justify-between gap-2 ${theme.cardSubtle}`}>
+                  <div className="min-w-0">
+                    <p className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>
+                      Receive in {destinationAccount.name} ({destCurrencyMeta.code})
+                    </p>
+                    <p className={`text-[10.5px] font-medium ${theme.textMuted}`}>
+                      {hasMultipleCurrencies ? `1 ${activeCurrencyMeta.code} ≈ ${destCurrencyMeta.symbol}${convertCurrencyAmount(1, activeCurrency, destCurrency, effectiveRates)}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {transferReceiveAmount !== '' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playQuickChip();
+                          setTransferReceiveAmount('');
+                        }}
+                        title="Reset to live FX rate"
+                        className={`px-2 py-1 rounded-full text-[10px] font-display font-bold tactile-press ${theme.pillIdle}`}
+                      >
+                        Auto
+                      </button>
+                    )}
+                    <div className={`flex items-center gap-1 rounded-xl px-2.5 py-1 ${theme.input}`}>
+                      <span className={`text-xs font-display font-bold ${theme.textMuted}`}>{destCurrencyMeta.symbol}</span>
+                      <input
+                        type="number"
+                        step={destCurrencyMeta.decimals === 0 ? '1' : '0.01'}
+                        min="0"
+                        aria-label={`Receive amount in ${destCurrencyMeta.code}`}
+                        placeholder={numericAmount > 0 ? String(convertedEstimate) : '0'}
+                        value={transferReceiveAmount}
+                        onChange={(e) => setTransferReceiveAmount(e.target.value)}
+                        className="w-[88px] bg-transparent text-[16px] md:text-xs font-display font-bold tabular-nums text-right focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -709,7 +814,7 @@ export function KeypadTab({
         >
           {isSplitActive
             ? numericAmount > 0 && !splitPreview.invalid && !privacyMode
-              ? `Save Split · Mine ${currencySymbol}${splitPreview.myShare.toLocaleString('en-IN', {
+              ? `Save Split · Mine ${formatCurrencyAmount(splitPreview.myShare, activeCurrency, {
                   maximumFractionDigits: 2
                 })}`
               : 'Save Split 🤝'
@@ -729,64 +834,77 @@ export function KeypadTab({
 
       {/* Desktop Right Activity & Period Pulse Column */}
       <div className="hidden xl:flex xl:flex-col xl:col-span-3 xl:min-h-0 xl:gap-3">
-        {analyticsData && (
-          <div className={`p-3.5 rounded-3xl space-y-2.5 shrink-0 ${theme.card}`}>
-            <div className="flex items-center justify-between gap-2">
-              <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
-                {analyticsData.windowLabel || 'Period'} Pulse
-              </span>
-              {onSelectTab && (
+        {analyticsData && (() => {
+          const pulseCurrency = analyticsData.activeCurrency || baseHome;
+          const pulseSym = getCurrencyMeta(pulseCurrency).symbol;
+          return (
+            <div className={`p-3.5 rounded-3xl space-y-2.5 shrink-0 ${theme.card}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[11px] font-display uppercase tracking-wider font-bold ${theme.textMuted}`}>
+                  {analyticsData.windowLabel || 'Period'} Pulse
+                  {hasMultipleCurrencies ? ` · ${pulseCurrency}` : ''}
+                </span>
+                {onSelectTab && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playQuickChip();
+                      onSelectTab('analytics');
+                    }}
+                    className={`text-[10.5px] font-display font-bold tactile-press ${theme.textAccent}`}
+                  >
+                    Insights →
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className={`p-2.5 rounded-2xl ${theme.well}`}>
+                  <p className={`text-[10px] font-display font-bold uppercase ${theme.textMuted}`}>Spent</p>
+                  <p className={`text-sm font-display font-bold tabular-nums truncate mt-0.5 ${theme.textPrimary}`}>
+                    {privacyMode
+                      ? `${pulseSym}••••`
+                      : formatCurrencyAmount(Math.round(analyticsData.totalExpense || 0), pulseCurrency, {
+                          maximumFractionDigits: 0
+                        })}
+                  </p>
+                </div>
+                <div className={`p-2.5 rounded-2xl ${theme.well}`}>
+                  <p className={`text-[10px] font-display font-bold uppercase ${theme.textMuted}`}>Daily Avg</p>
+                  <p className={`text-sm font-display font-bold tabular-nums truncate mt-0.5 ${theme.textAccent}`}>
+                    {privacyMode
+                      ? `${pulseSym}•••`
+                      : `${formatCurrencyAmount(Math.round(analyticsData.dailyAvgExpense || 0), pulseCurrency, {
+                          maximumFractionDigits: 0
+                        })}/d`}
+                  </p>
+                </div>
+              </div>
+
+              {splitSummary?.totalPendingOwed > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     playQuickChip();
-                    onSelectTab('analytics');
+                    onSelectTab?.('wallets');
                   }}
-                  className={`text-[10.5px] font-display font-bold tactile-press ${theme.textAccent}`}
+                  className={`w-full px-3 py-2 rounded-2xl flex items-center justify-between text-[11px] font-display font-bold tactile-press ${theme.transferSoft}`}
                 >
-                  Insights →
+                  <span>🤝 Owed to you</span>
+                  <span className="tabular-nums truncate max-w-[140px]">
+                    {(splitSummary.pendingByCurrency?.length ? splitSummary.pendingByCurrency : [{ currency: baseHome, amount: splitSummary.totalPendingOwed }])
+                      .map((entry) =>
+                        privacyMode
+                          ? `${getCurrencyMeta(entry.currency).symbol}•••`
+                          : formatCurrencyAmount(entry.amount, entry.currency)
+                      )
+                      .join(' + ')}
+                  </span>
                 </button>
               )}
             </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className={`p-2.5 rounded-2xl ${theme.well}`}>
-                <p className={`text-[10px] font-display font-bold uppercase ${theme.textMuted}`}>Spent</p>
-                <p className={`text-sm font-display font-bold tabular-nums truncate mt-0.5 ${theme.textPrimary}`}>
-                  {privacyMode
-                    ? `${currencySymbol}••••`
-                    : `${currencySymbol}${Math.round(analyticsData.totalExpense || 0).toLocaleString('en-IN')}`}
-                </p>
-              </div>
-              <div className={`p-2.5 rounded-2xl ${theme.well}`}>
-                <p className={`text-[10px] font-display font-bold uppercase ${theme.textMuted}`}>Daily Avg</p>
-                <p className={`text-sm font-display font-bold tabular-nums truncate mt-0.5 ${theme.textAccent}`}>
-                  {privacyMode
-                    ? `${currencySymbol}•••`
-                    : `${currencySymbol}${Math.round(analyticsData.dailyAvgExpense || 0).toLocaleString('en-IN')}/d`}
-                </p>
-              </div>
-            </div>
-
-            {splitSummary?.totalPendingOwed > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  playQuickChip();
-                  onSelectTab?.('wallets');
-                }}
-                className={`w-full px-3 py-2 rounded-2xl flex items-center justify-between text-[11px] font-display font-bold tactile-press ${theme.transferSoft}`}
-              >
-                <span>🤝 Owed to you</span>
-                <span className="tabular-nums">
-                  {privacyMode
-                    ? `${currencySymbol}••••`
-                    : `${currencySymbol}${splitSummary.totalPendingOwed.toLocaleString('en-IN')}`}
-                </span>
-              </button>
-            )}
-          </div>
-        )}
+          );
+        })()}
 
         {renderRecentEntriesCard('flex flex-1 min-h-0', 12)}
       </div>

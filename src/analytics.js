@@ -1,4 +1,5 @@
 import { WALLET_COLORS, CHART_COLORS } from './constants.js';
+import { formatCurrencyAmount, getCurrencyMeta, normalizeCurrencyCode } from './currencies.js';
 
 const MS_PER_DAY = 86400000;
 const LEGACY_CATEGORY_HEXES = new Set([
@@ -88,7 +89,12 @@ export function computeSplitShareFromPreset(amount, splitState) {
   };
 }
 
-export function computeSplitSummary(transactions = []) {
+export function computeSplitSummary(transactions = [], wallets = [], homeCurrency = 'INR') {
+  const baseCurrency = normalizeCurrencyCode(homeCurrency, 'INR');
+  const walletCurrencyById = new Map(
+    (Array.isArray(wallets) ? wallets : []).map((w) => [w.id, normalizeCurrencyCode(w?.currency, baseCurrency)])
+  );
+
   const settlementsByParentId = new Map();
   for (const tx of transactions) {
     if (!isSettlementTx(tx)) continue;
@@ -108,11 +114,13 @@ export function computeSplitSummary(transactions = []) {
   const knownPeopleOrder = [];
   const knownPeopleSeen = new Set();
   const parentPersonByTxId = new Map();
+  const pendingTotalByCurrencyMap = new Map();
   let totalPendingOwed = 0;
   let pendingSplitCount = 0;
 
   for (const tx of transactions) {
     if (!isSplitExpense(tx)) continue;
+    const txCurrency = normalizeCurrencyCode(tx.currency || walletCurrencyById.get(tx.wallet_id), baseCurrency);
     const totalPaid = roundMoney(Number(tx.amount) || 0);
     const myShare = getPersonalExpenseAmount(tx);
     const originalOwed = roundMoney(Math.max(0, totalPaid - myShare));
@@ -134,31 +142,51 @@ export function computeSplitSummary(transactions = []) {
         pBucket = {
           key: personKey,
           name: splitWith,
+          currency: txCurrency,
           totalOwed: 0,
           settledAmount: 0,
           pendingOwed: 0,
           pendingCount: 0,
           totalCount: 0,
-          pendingTxIds: []
+          pendingTxIds: [],
+          pendingTxIdsByCurrency: {},
+          _currencyMap: new Map()
         };
         personBuckets.set(personKey, pBucket);
       }
       pBucket.totalOwed = roundMoney(pBucket.totalOwed + originalOwed);
       pBucket.settledAmount = roundMoney(pBucket.settledAmount + Math.min(originalOwed, settledAmount));
       pBucket.totalCount += 1;
+      let cEntry = pBucket._currencyMap.get(txCurrency);
+      if (!cEntry) {
+        cEntry = { currency: txCurrency, totalOwed: 0, settledAmount: 0, pendingOwed: 0, pendingTxIds: [] };
+        pBucket._currencyMap.set(txCurrency, cEntry);
+      }
+      cEntry.totalOwed = roundMoney(cEntry.totalOwed + originalOwed);
+      cEntry.settledAmount = roundMoney(cEntry.settledAmount + Math.min(originalOwed, settledAmount));
+
       if (pendingOwed > 0) {
         pBucket.pendingOwed = roundMoney(pBucket.pendingOwed + pendingOwed);
         pBucket.pendingCount += 1;
         pBucket.pendingTxIds.push(tx.id);
+        cEntry.pendingOwed = roundMoney(cEntry.pendingOwed + pendingOwed);
+        cEntry.pendingTxIds.push(tx.id);
+        if (!pBucket.pendingTxIdsByCurrency[txCurrency]) pBucket.pendingTxIdsByCurrency[txCurrency] = [];
+        pBucket.pendingTxIdsByCurrency[txCurrency].push(tx.id);
       }
     }
 
     if (pendingOwed > 0) {
       totalPendingOwed = roundMoney(totalPendingOwed + pendingOwed);
       pendingSplitCount += 1;
+      pendingTotalByCurrencyMap.set(
+        txCurrency,
+        roundMoney((pendingTotalByCurrencyMap.get(txCurrency) || 0) + pendingOwed)
+      );
     }
 
     splitInfoById.set(tx.id, {
+      currency: txCurrency,
       totalPaid,
       myShare,
       originalOwed,
@@ -170,9 +198,24 @@ export function computeSplitSummary(transactions = []) {
     });
   }
 
-  const personBalances = Array.from(personBuckets.values()).sort(
-    (a, b) => b.pendingOwed - a.pendingOwed || b.totalOwed - a.totalOwed || a.name.localeCompare(b.name)
-  );
+  const personBalances = Array.from(personBuckets.values())
+    .map(({ _currencyMap, ...rest }) => {
+      const byCurrency = Array.from(_currencyMap.values());
+      const pendingByCurrency = byCurrency.filter((c) => c.pendingOwed > 0);
+      const primaryCurrency = pendingByCurrency[0]?.currency || byCurrency[0]?.currency || rest.currency;
+      return {
+        ...rest,
+        currency: primaryCurrency,
+        byCurrency,
+        pendingByCurrency
+      };
+    })
+    .sort((a, b) => b.pendingOwed - a.pendingOwed || b.totalOwed - a.totalOwed || a.name.localeCompare(b.name));
+
+  const pendingByCurrency = Array.from(pendingTotalByCurrencyMap.entries()).map(([currency, amount]) => ({
+    currency,
+    amount
+  }));
 
   return {
     settlementsByParentId,
@@ -181,6 +224,7 @@ export function computeSplitSummary(transactions = []) {
     knownSplitPeople: knownPeopleOrder.slice(0, 12),
     parentPersonByTxId,
     totalPendingOwed,
+    pendingByCurrency,
     pendingSplitCount
   };
 }
@@ -253,10 +297,41 @@ export function parseSplitWithTag(rawNote) {
   };
 }
 
+export function parseTransferReceiveTag(rawNote) {
+  const text = String(rawNote || '');
+  if (!text || text.indexOf('[') === -1 || !text.toLowerCase().includes('[recv:')) {
+    return { cleanNote: text, receiveAmount: null };
+  }
+  const match = text.match(/\[recv:([0-9]+(?:\.[0-9]+)?)\]/i);
+  if (!match) return { cleanNote: text, receiveAmount: null };
+  const parsed = Number(match[1]);
+  return {
+    cleanNote: text.replace(/\[recv:[^\]]+\]/gi, '').replace(/\s+/g, ' ').trim(),
+    receiveAmount: Number.isFinite(parsed) && parsed > 0 ? roundMoney(parsed) : null
+  };
+}
+
+export function getTransferReceiveAmount(tx) {
+  const direct = Number(tx?.to_amount);
+  if (Number.isFinite(direct) && direct > 0) return roundMoney(direct);
+  const tagVal = parseTransferReceiveTag(tx?.note).receiveAmount;
+  if (Number.isFinite(tagVal) && tagVal > 0) return tagVal;
+  return roundMoney(Number(tx?.amount) || 0);
+}
+
+export function formatTransferNote(rawNote, receiveAmount) {
+  const cleanNote = parseTransferReceiveTag(rawNote).cleanNote.trim();
+  const numeric = Number(receiveAmount);
+  if (!Number.isFinite(numeric) || numeric <= 0) return cleanNote;
+  const tag = `[recv:${roundMoney(numeric)}]`;
+  return cleanNote ? `${cleanNote} ${tag}` : tag;
+}
+
 export function parseNoteTags(rawNote) {
   const { cleanNote: withoutCat, tagCategoryName } = parseShortcutCategoryTag(rawNote);
-  const { cleanNote, splitWith } = parseSplitWithTag(withoutCat);
-  return { cleanNote, tagCategoryName, splitWith };
+  const { cleanNote: withoutSplit, splitWith } = parseSplitWithTag(withoutCat);
+  const { cleanNote, receiveAmount } = parseTransferReceiveTag(withoutSplit);
+  return { cleanNote, tagCategoryName, splitWith, receiveAmount };
 }
 
 export function formatNoteWithSplitTag(rawNote, splitWith) {
@@ -307,10 +382,11 @@ export function getCategoryAccentColor(category, index = 0) {
   return matchedRule ? matchedRule[1] : CHART_COLORS[index % CHART_COLORS.length];
 }
 
-export function formatDisplayAmount(rawAmount) {
+export function formatDisplayAmount(rawAmount, currencyCode = 'INR') {
   if (!rawAmount || rawAmount === '0') return '0';
+  const locale = getCurrencyMeta(currencyCode).locale;
   const [integerDigits, decimalDigits] = String(rawAmount).split('.');
-  const formattedInt = Number(integerDigits || 0).toLocaleString('en-IN');
+  const formattedInt = Number(integerDigits || 0).toLocaleString(locale);
   return decimalDigits !== undefined ? `${formattedInt}.${decimalDigits}` : formattedInt;
 }
 
@@ -647,7 +723,9 @@ export function computeAnalytics({
   analyticsRange,
   customStartDate,
   customEndDate,
-  resolveTxCategory
+  resolveTxCategory,
+  currencyFilter = null,
+  homeCurrency = 'INR'
 }) {
   const now = new Date();
   const currentMonth = now.getMonth();
@@ -665,11 +743,81 @@ export function computeAnalytics({
   const prevEndMs = previousWindow ? previousWindow.end.getTime() : null;
   const prevStartDayIdx = previousWindow ? utcDayIndex(previousWindow.start) : null;
 
+  const baseHomeCurrency = normalizeCurrencyCode(homeCurrency, 'INR');
   const categoryById = new Map(categories.map((item) => [item.id, item]));
   const walletById = new Map(wallets.map((item) => [item.id, item]));
+  const walletCurrencyById = new Map(
+    wallets.map((item) => [item.id, normalizeCurrencyCode(item?.currency, baseHomeCurrency)])
+  );
+  const getWalletCurrency = (wallet) => normalizeCurrencyCode(wallet?.currency, baseHomeCurrency);
+  const getTxCurrency = (tx) => normalizeCurrencyCode(tx?.currency || walletCurrencyById.get(tx?.wallet_id), baseHomeCurrency);
+
+  // Discover all currencies present across wallets and period activity without converting/mixing values.
+  const currencyTotalsMap = new Map();
+  const ensureCurrencyEntry = (code) => {
+    const norm = normalizeCurrencyCode(code, baseHomeCurrency);
+    let entry = currencyTotalsMap.get(norm);
+    if (!entry) {
+      const meta = getCurrencyMeta(norm);
+      entry = {
+        code: norm,
+        symbol: meta.symbol,
+        flag: meta.flag,
+        name: meta.name,
+        balance: 0,
+        spend: 0,
+        income: 0
+      };
+      currencyTotalsMap.set(norm, entry);
+    }
+    return entry;
+  };
+
+  for (const w of wallets) {
+    const entry = ensureCurrencyEntry(getWalletCurrency(w));
+    entry.balance = roundMoney(entry.balance + (Number(w?.balance) || 0));
+  }
+
+  for (let i = 0; i < transactions.length; i++) {
+    const tx = transactions[i];
+    if (!tx?.created_at) continue;
+    const ts = Date.parse(tx.created_at);
+    if (isNaN(ts)) continue;
+    if (windowStartMs !== null && (ts < windowStartMs || ts > windowEndMs)) continue;
+    const code = getTxCurrency(tx);
+    const entry = ensureCurrencyEntry(code);
+    if (tx.type === 'expense') {
+      entry.spend = roundMoney(entry.spend + getPersonalExpenseAmount(tx));
+    } else if (tx.type === 'income' && !isSettlementTx(tx)) {
+      entry.income = roundMoney(entry.income + (Number(tx.amount) || 0));
+    }
+  }
+
+  if (currencyTotalsMap.size === 0) {
+    ensureCurrencyEntry(baseHomeCurrency);
+  }
+
+  const availableCurrencies = Array.from(currencyTotalsMap.values()).sort((a, b) => {
+    if (a.code === baseHomeCurrency && b.code !== baseHomeCurrency) return -1;
+    if (b.code === baseHomeCurrency && a.code !== baseHomeCurrency) return 1;
+    return (b.spend + b.income + Math.abs(b.balance)) - (a.spend + a.income + Math.abs(a.balance)) || a.code.localeCompare(b.code);
+  });
+
+  const normalizedFilter = currencyFilter ? normalizeCurrencyCode(currencyFilter, baseHomeCurrency) : null;
+  const activeCurrency =
+    normalizedFilter && currencyTotalsMap.has(normalizedFilter)
+      ? normalizedFilter
+      : availableCurrencies.find((c) => c.code === baseHomeCurrency && (c.spend > 0 || c.income > 0 || wallets.some((w) => getWalletCurrency(w) === c.code)))?.code ||
+        availableCurrencies.find((c) => c.spend > 0 || c.income > 0)?.code ||
+        availableCurrencies[0]?.code ||
+        baseHomeCurrency;
+
+  const activeCurrencyMeta = getCurrencyMeta(activeCurrency);
+  const currencyFilteredWallets = wallets.filter((w) => getWalletCurrency(w) === activeCurrency);
 
   const filteredTx = [];
   const currentMonthCatTotals = {};
+  const homeMonthCatTotals = {};
   const expenseEntries = [];
   const prevCategoryTotals = {};
   const prevDailyAmtByDayIdx = new Map();
@@ -717,7 +865,7 @@ export function computeAnalytics({
     return walletFlows[walletId];
   };
 
-  for (const w of wallets) {
+  for (const w of currencyFilteredWallets) {
     ensureWalletFlow(w.id);
   }
 
@@ -728,10 +876,14 @@ export function computeAnalytics({
     night: { id: 'night', label: 'Late Night', sub: '10pm–6am', icon: '🌙', amount: 0, count: 0, color: '#A78BFA' }
   };
 
+  const microCut = activeCurrencyMeta.decimals === 0 ? 1000 : activeCurrency === 'INR' ? 100 : 15;
+  const midCut = activeCurrencyMeta.decimals === 0 ? 5000 : activeCurrency === 'INR' ? 500 : 75;
+  const microLabel = formatCurrencyAmount(microCut, activeCurrency, { maximumFractionDigits: 0 });
+  const midLabel = formatCurrencyAmount(midCut, activeCurrency, { maximumFractionDigits: 0 });
   const ticketBuckets = {
-    micro: { label: 'Micro (< ₹100)', count: 0, amount: 0, color: '#22D38A' },
-    medium: { label: 'Mid (₹100–₹500)', count: 0, amount: 0, color: '#FFB800' },
-    large: { label: 'Big (> ₹500)', count: 0, amount: 0, color: '#FF5470' }
+    micro: { label: `Micro (< ${microLabel})`, count: 0, amount: 0, color: '#22D38A' },
+    medium: { label: `Mid (${microLabel}–${midLabel})`, count: 0, amount: 0, color: '#FFB800' },
+    large: { label: `Big (> ${midLabel})`, count: 0, amount: 0, color: '#FF5470' }
   };
 
   for (let i = 0; i < transactions.length; i++) {
@@ -741,13 +893,34 @@ export function computeAnalytics({
     const ts = txDate.getTime();
     if (isNaN(ts)) continue;
 
+    const txCurrency = getTxCurrency(tx);
+    const destCurrency = tx.type === 'transfer' && tx.to_wallet_id
+      ? normalizeCurrencyCode(walletCurrencyById.get(tx.to_wallet_id), baseHomeCurrency)
+      : txCurrency;
+    const isTransferInCurrency = tx.type === 'transfer' && (txCurrency === activeCurrency || destCurrency === activeCurrency);
+
     const isExpense = tx.type === 'expense';
     const personalAmount = isExpense ? getPersonalExpenseAmount(tx) : 0;
     const rawAmount = Number(tx.amount) || 0;
     const dayIdx = utcDayIndex(txDate);
 
-    // Track 35-day heatmap across entire transaction dataset (independent of selected range)
-    if (isExpense && personalAmount > 0) {
+    let resolvedResult = null;
+    const getResolved = () => {
+      if (!resolvedResult) resolvedResult = resolveTxCategory(tx);
+      return resolvedResult;
+    };
+
+    // Keep Settings monthly budget totals updated for Home Currency regardless of selected Insights currency.
+    if (isExpense && personalAmount > 0 && txCurrency === baseHomeCurrency && txDate.getMonth() === currentMonth && txDate.getFullYear() === currentYear) {
+      const cat = getResolved().category;
+      const key = cat?.id || tx.category_id;
+      if (key) homeMonthCatTotals[key] = roundMoney((homeMonthCatTotals[key] || 0) + personalAmount);
+    }
+
+    if (txCurrency !== activeCurrency && !isTransferInCurrency) continue;
+
+    // Track 35-day heatmap across entire transaction dataset (for active currency)
+    if (isExpense && personalAmount > 0 && txCurrency === activeCurrency) {
       let allBucket = allDailyByDayIdx.get(dayIdx);
       if (!allBucket) {
         allBucket = { amount: 0, count: 0 };
@@ -757,14 +930,8 @@ export function computeAnalytics({
       allBucket.count += 1;
     }
 
-    let resolvedResult = null;
-    const getResolved = () => {
-      if (!resolvedResult) resolvedResult = resolveTxCategory(tx);
-      return resolvedResult;
-    };
-
     // Previous period aggregation (totals + per-category + cumulative pace)
-    if (previousWindow && ts >= prevStartMs && ts <= prevEndMs) {
+    if (previousWindow && ts >= prevStartMs && ts <= prevEndMs && txCurrency === activeCurrency) {
       if (isExpense) {
         prevPeriodExpense += personalAmount;
         if (personalAmount > 0) {
@@ -779,7 +946,7 @@ export function computeAnalytics({
     }
 
     // Track current-month category totals independently of range selection for budget guardrails.
-    if (isExpense && personalAmount > 0 && txDate.getMonth() === currentMonth && txDate.getFullYear() === currentYear) {
+    if (isExpense && personalAmount > 0 && txCurrency === activeCurrency && txDate.getMonth() === currentMonth && txDate.getFullYear() === currentYear) {
       currentMonthTotalExpense += personalAmount;
       const cat = getResolved().category;
       const key = cat?.id || tx.category_id;
@@ -798,9 +965,15 @@ export function computeAnalytics({
 
     if (tx.type === 'transfer') {
       transferCount++;
-      transferVolume += rawAmount;
-      if (tx.wallet_id) ensureWalletFlow(tx.wallet_id).transferOut += rawAmount;
-      if (tx.to_wallet_id) ensureWalletFlow(tx.to_wallet_id).transferIn += rawAmount;
+      const receiveAmt = getTransferReceiveAmount(tx);
+      if (txCurrency === activeCurrency) {
+        transferVolume += rawAmount;
+        if (tx.wallet_id) ensureWalletFlow(tx.wallet_id).transferOut += rawAmount;
+      }
+      if (destCurrency === activeCurrency) {
+        if (txCurrency !== activeCurrency) transferVolume += receiveAmt;
+        if (tx.to_wallet_id) ensureWalletFlow(tx.to_wallet_id).transferIn += receiveAmt;
+      }
       continue;
     }
 
@@ -867,7 +1040,7 @@ export function computeAnalytics({
     timeOfDayMap[slotKey].amount += personalAmount;
     timeOfDayMap[slotKey].count++;
 
-    const tierKey = personalAmount < 100 ? 'micro' : personalAmount <= 500 ? 'medium' : 'large';
+    const tierKey = personalAmount < microCut ? 'micro' : personalAmount <= midCut ? 'medium' : 'large';
     ticketBuckets[tierKey].count++;
     ticketBuckets[tierKey].amount += personalAmount;
 
@@ -944,7 +1117,9 @@ export function computeAnalytics({
   const projectedMonthSpend = Math.round(dailyAvgExpense * daysInCurrentMonth);
   const savingsRate = totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 100) : null;
 
-  const totalLiquidBalance = roundMoney(wallets.reduce((sum, w) => sum + (Number(w?.balance) || 0), 0));
+  const totalLiquidBalance = roundMoney(
+    currencyFilteredWallets.reduce((sum, w) => sum + (Number(w?.balance) || 0), 0)
+  );
   const cashRunwayDays = dailyAvgExpense > 0 && totalLiquidBalance > 0 ? Math.round(totalLiquidBalance / dailyAvgExpense) : null;
 
   const sortedAmounts = [...expenseAmounts].sort((a, b) => a - b);
@@ -1206,25 +1381,28 @@ export function computeAnalytics({
     smartInsights.push({
       icon: categoryBreakdown[0].icon,
       title: `Top Category: ${categoryBreakdown[0].name}`,
-      detail: `${categoryBreakdown[0].pct}% of expenditure across ${categoryBreakdown[0].count} entries${deltaNote}.`
+      detail: `${categoryBreakdown[0].pct}% of expenditure in this period${deltaNote}.`
     });
   }
   if (paretoTop20PctShare >= 55 && expenseCount >= 5) {
     smartInsights.push({
       icon: '⚖️',
       title: `Concentrated Spend (${paretoTop20PctShare}%)`,
-      detail: `Your top 20% largest transactions drive ${paretoTop20PctShare}% of total spend.`
+      detail: `Your largest purchases drive ${paretoTop20PctShare}% of total spend.`
     });
   }
   if (peakTimeSlot && peakTimeSlot.amount > 0) {
     smartInsights.push({
       icon: peakTimeSlot.icon,
       title: `Peak Window: ${peakTimeSlot.label}`,
-      detail: `${peakTimeSlot.pct}% of expenses occurred during ${peakTimeSlot.sub}.`
+      detail: `${peakTimeSlot.pct}% of expenditure occurred during ${peakTimeSlot.sub}.`
     });
   }
 
   return {
+    activeCurrency,
+    availableCurrencies,
+    homeCurrency: baseHomeCurrency,
     windowLabel: activeWindow.label,
     effectiveDays,
     daysInCurrentMonth,
@@ -1285,6 +1463,7 @@ export function computeAnalytics({
     incomeBreakdown,
     topMerchants,
     currentMonthCatTotals,
+    homeMonthCatTotals,
     budgetedCategories,
     totalBudgetLimit,
     totalBudgetSpent,

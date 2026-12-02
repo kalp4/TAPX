@@ -1,4 +1,4 @@
-import { roundMoney } from './analytics.js';
+import { getTransferReceiveAmount, roundMoney } from './analytics.js';
 
 const MAX_CAS_RETRIES = 4;
 
@@ -29,8 +29,9 @@ export function walletChanges(transaction) {
     byAccount.set(transaction.wallet_id, firstDelta);
   }
   if (transaction.type === 'transfer' && transaction.to_wallet_id) {
+    const receiveAmount = getTransferReceiveAmount(transaction);
     const prev = byAccount.get(transaction.to_wallet_id) || 0;
-    const next = roundMoney(prev + amount);
+    const next = roundMoney(prev + receiveAmount);
     if (next === 0) byAccount.delete(transaction.to_wallet_id);
     else byAccount.set(transaction.to_wallet_id, next);
   }

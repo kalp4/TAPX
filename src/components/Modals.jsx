@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
 import { ACCOUNT_COLORS, ACCOUNT_TYPES, CHART_COLORS, getContrastInkColor } from '../constants';
 import {
+  CURRENCIES,
+  convertCurrencyAmount,
+  DEFAULT_RATES_USD,
+  formatCurrencyAmount,
+  getCurrencyMeta,
+  normalizeCurrencyCode
+} from '../currencies';
+import {
   computeSplitShareFromPreset,
   findMatchingCategoryObj,
   formatDayGroupLabel,
   getCategoryAccentColor,
+  getTransferReceiveAmount,
   isSettlementTx,
   isSplitExpense,
   parseNoteTags,
@@ -31,11 +40,12 @@ function formatLocalDateInput(isoTimestamp) {
   ].join('-');
 }
 
-export function AccountModal({ theme, account, pendingDeleteId, busy, onSave, onDelete, onClose }) {
+export function AccountModal({ theme, account, homeCurrency = 'INR', pendingDeleteId, busy, onSave, onDelete, onClose }) {
   const isEditing = Boolean(account?.id);
   const initialBalance = Number(account?.balance || 0);
   const [name, setName] = useState(account?.name || '');
   const [accountType, setAccountType] = useState(account?.type || 'UPI / Wallet');
+  const [currency, setCurrency] = useState(() => normalizeCurrencyCode(account?.currency || homeCurrency, 'INR'));
   const [balanceInput, setBalanceInput] = useState(isEditing ? String(account.balance ?? 0) : '');
   const [color, setColor] = useState(account?.color || ACCOUNT_COLORS[0]);
   const [icon, setIcon] = useState(account?.icon || '💳');
@@ -43,13 +53,14 @@ export function AccountModal({ theme, account, pendingDeleteId, busy, onSave, on
   const typeOptions = ACCOUNT_TYPES.includes(accountType)
     ? ACCOUNT_TYPES
     : [accountType, ...ACCOUNT_TYPES].filter(Boolean);
+  const activeCurrencyMeta = getCurrencyMeta(currency);
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!name.trim()) return;
-    const fields = { name: name.trim(), type: accountType, color, icon: icon || '💳' };
+    const fields = { name: name.trim(), type: accountType, currency, color, icon: icon || '💳' };
     const parsedBalance = roundMoney(parseFloat(balanceInput) || 0);
-    // Preserve concurrent balance mutations when only metadata (name/color/icon) changes.
+    // Preserve concurrent balance mutations when only metadata (name/color/icon/currency) changes.
     if (!isEditing || parsedBalance !== initialBalance) fields.balance = parsedBalance;
     onSave(fields, account?.id || null);
   };
@@ -82,16 +93,39 @@ export function AccountModal({ theme, account, pendingDeleteId, busy, onSave, on
         </div>
         <div className="space-y-1">
           <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
-            Balance
+            Balance ({activeCurrencyMeta.symbol})
           </label>
           <input
             type="number"
-            step="0.01"
-            placeholder="0.00"
+            step={activeCurrencyMeta.decimals === 0 ? '1' : '0.01'}
+            placeholder={activeCurrencyMeta.decimals === 0 ? '0' : '0.00'}
             value={balanceInput}
             onChange={(e) => setBalanceInput(e.target.value)}
             className={`w-full rounded-2xl px-3.5 py-2.5 text-[16px] leading-snug font-semibold tabular-nums focus:outline-none ${theme.input}`}
           />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+          Currency
+        </label>
+        <div className="flex gap-1.5 overflow-x-auto touch-pan-x no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
+          {CURRENCIES.map((item) => (
+            <SelectionChip
+              key={item.code}
+              theme={theme}
+              active={currency === item.code}
+              onClick={() => {
+                playQuickChip();
+                setCurrency(item.code);
+              }}
+            >
+              <span>{item.flag}</span>
+              <span>{item.code}</span>
+              <span className="opacity-75">{item.symbol}</span>
+            </SelectionChip>
+          ))}
         </div>
       </div>
 
@@ -284,6 +318,8 @@ function deriveInitialSplitState(transaction) {
 export function TransactionModal({
   theme,
   transaction,
+  homeCurrency = 'INR',
+  fxRates = null,
   currencySymbol,
   wallets,
   categories,
@@ -318,6 +354,10 @@ export function TransactionModal({
   const [toWalletId, setToWalletId] = useState(
     transaction.to_wallet_id || wallets.find((w) => w.id !== (transaction.wallet_id || wallets[0]?.id))?.id || ''
   );
+  const [receiveInput, setReceiveInput] = useState(() =>
+    transaction.type === 'transfer' ? String(getTransferReceiveAmount(transaction) || '') : ''
+  );
+  const [receiveTouched, setReceiveTouched] = useState(() => transaction.type === 'transfer');
   const [categoryId, setCategoryId] = useState(resolvedCategory?.id || transaction.category_id || '');
   const [splitState, setSplitState] = useState(() => deriveInitialSplitState(transaction));
   const [showSettleBox, setShowSettleBox] = useState(false);
@@ -326,6 +366,20 @@ export function TransactionModal({
     existingSplitInfo?.pendingOwed > 0 ? String(existingSplitInfo.pendingOwed) : ''
   );
   const [settleDate, setSettleDate] = useState(() => formatLocalDateInput(null));
+
+  const sourceWallet = wallets.find((w) => w.id === walletId) || null;
+  const destWallet = wallets.find((w) => w.id === toWalletId) || null;
+  const sourceCurrency = normalizeCurrencyCode(
+    sourceWallet?.currency || transaction.currency || homeCurrency,
+    normalizeCurrencyCode(homeCurrency, 'INR')
+  );
+  const destCurrency = normalizeCurrencyCode(destWallet?.currency || homeCurrency, sourceCurrency);
+  const sourceMeta = getCurrencyMeta(sourceCurrency);
+  const destMeta = getCurrencyMeta(destCurrency);
+  const activeSymbol = sourceMeta.symbol || currencySymbol || '₹';
+  const isCrossCurrencyTransfer =
+    transaction.type === 'transfer' && Boolean(destWallet) && sourceCurrency !== destCurrency;
+  const effectiveRates = fxRates || DEFAULT_RATES_USD;
 
   const matchingCategories = categories.filter((c) => c.type === transaction.type);
   const selectedCategoryIdx = matchingCategories.findIndex((c) => c.id === categoryId);
@@ -347,10 +401,27 @@ export function TransactionModal({
   const modalTitle = isSettlement ? 'Edit Payback' : `Edit ${transaction.type}`;
   const parsedAmount = roundMoney(parseFloat(amountInput) || 0);
 
+  const recalcReceiveIfNeeded = (nextAmountStr, nextFromCode, nextToCode) => {
+    const num = parseFloat(nextAmountStr) || 0;
+    if (nextFromCode !== nextToCode && !receiveTouched && num > 0) {
+      setReceiveInput(String(convertCurrencyAmount(num, nextFromCode, nextToCode, effectiveRates)));
+    }
+  };
+
   const selectSourceAccount = (nextId) => {
     playQuickChip();
-    if (transaction.type === 'transfer' && nextId === toWalletId) setToWalletId(walletId);
+    let nextDestId = toWalletId;
+    if (transaction.type === 'transfer' && nextId === toWalletId) {
+      nextDestId = walletId;
+      setToWalletId(walletId);
+    }
     setWalletId(nextId);
+    const nextSrcCurr = normalizeCurrencyCode(wallets.find((w) => w.id === nextId)?.currency || homeCurrency, 'INR');
+    const nextDestCurr = normalizeCurrencyCode(wallets.find((w) => w.id === nextDestId)?.currency || homeCurrency, nextSrcCurr);
+    if (nextSrcCurr !== nextDestCurr && parsedAmount > 0) {
+      setReceiveTouched(false);
+      setReceiveInput(String(convertCurrencyAmount(parsedAmount, nextSrcCurr, nextDestCurr, effectiveRates)));
+    }
   };
 
   const swapTransferAccounts = () => {
@@ -359,6 +430,12 @@ export function TransactionModal({
     const prevSource = walletId;
     setWalletId(toWalletId);
     setToWalletId(prevSource);
+    const nextSrcCurr = normalizeCurrencyCode(wallets.find((w) => w.id === toWalletId)?.currency || homeCurrency, 'INR');
+    const nextDestCurr = normalizeCurrencyCode(wallets.find((w) => w.id === prevSource)?.currency || homeCurrency, nextSrcCurr);
+    if (nextSrcCurr !== nextDestCurr && parsedAmount > 0) {
+      setReceiveTouched(false);
+      setReceiveInput(String(convertCurrencyAmount(parsedAmount, nextSrcCurr, nextDestCurr, effectiveRates)));
+    }
   };
 
   const handleSubmit = (event) => {
@@ -375,6 +452,7 @@ export function TransactionModal({
       note: noteInput,
       walletId,
       toWalletId,
+      receiveAmount: isCrossCurrencyTransfer ? receiveInput : null,
       categoryId,
       myShare: nextMyShare,
       splitWith: transaction.type === 'expense' && splitState.enabled ? splitState.splitWith || '' : ''
@@ -391,6 +469,14 @@ export function TransactionModal({
     if (saved) setShowSettleBox(false);
   };
 
+  const settleWallet = wallets.find((w) => w.id === settleWalletId) || sourceWallet;
+  const settleCurrency = normalizeCurrencyCode(settleWallet?.currency || sourceCurrency, sourceCurrency);
+  const matchingSettleWallets = wallets.filter(
+    (w) => normalizeCurrencyCode(w.currency || homeCurrency, sourceCurrency) === sourceCurrency
+  );
+  const settleWalletChoices = matchingSettleWallets.length > 0 ? matchingSettleWallets : wallets;
+  const showWalletCurrencies = new Set(wallets.map((w) => normalizeCurrencyCode(w.currency || homeCurrency, 'INR'))).size > 1;
+
   return (
     <BottomSheet
       theme={theme}
@@ -405,13 +491,18 @@ export function TransactionModal({
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1">
           <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
-            Amount ({currencySymbol})
+            Amount ({activeSymbol}{showWalletCurrencies ? ` ${sourceMeta.code}` : ''})
           </label>
           <input
             type="number"
-            step="0.01"
+            step={sourceMeta.decimals === 0 ? '1' : '0.01'}
             value={amountInput}
-            onChange={(e) => setAmountInput(e.target.value)}
+            onChange={(e) => {
+              setAmountInput(e.target.value);
+              if (transaction.type === 'transfer') {
+                recalcReceiveIfNeeded(e.target.value, sourceCurrency, destCurrency);
+              }
+            }}
             className={`w-full rounded-2xl px-3.5 py-2.5 text-[16px] leading-snug font-display font-bold tabular-nums focus:outline-none ${theme.input}`}
             required
           />
@@ -456,6 +547,9 @@ export function TransactionModal({
             >
               <span>{w.icon}</span>
               <span>{w.name}</span>
+              {showWalletCurrencies && (
+                <span className="text-[10px] opacity-75">{normalizeCurrencyCode(w.currency || homeCurrency, 'INR')}</span>
+              )}
             </SelectionChip>
           ))}
         </div>
@@ -467,9 +561,13 @@ export function TransactionModal({
             <p className={`text-[10.5px] font-display font-bold uppercase ${theme.textMuted}`}>Linked Split Expense</p>
             <p className={`font-display font-bold truncate ${theme.textPrimary}`}>
               {parentSplitTx
-                ? `${parseNoteTags(parentSplitTx.note).cleanNote || 'Split expense'} · ${currencySymbol}${Number(
-                    parentSplitTx.amount || 0
-                  ).toLocaleString('en-IN')}`
+                ? `${parseNoteTags(parentSplitTx.note).cleanNote || 'Split expense'} · ${formatCurrencyAmount(
+                    parentSplitTx.amount || 0,
+                    normalizeCurrencyCode(
+                      wallets.find((w) => w.id === parentSplitTx.wallet_id)?.currency || homeCurrency,
+                      sourceCurrency
+                    )
+                  )}`
                 : 'Original split removed'}
             </p>
           </div>
@@ -487,28 +585,71 @@ export function TransactionModal({
           )}
         </div>
       ) : transaction.type === 'transfer' ? (
-        <div className="space-y-1.5">
-          <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
-            To Account
-          </label>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
-            {wallets
-              .filter((w) => w.id !== walletId)
-              .map((w) => (
-                <SelectionChip
-                  key={w.id}
-                  theme={theme}
-                  active={toWalletId === w.id}
+        <div className="space-y-2">
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+              To Account
+            </label>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
+              {wallets
+                .filter((w) => w.id !== walletId)
+                .map((w) => {
+                  const wCurr = normalizeCurrencyCode(w.currency || homeCurrency, sourceCurrency);
+                  return (
+                    <SelectionChip
+                      key={w.id}
+                      theme={theme}
+                      active={toWalletId === w.id}
+                      onClick={() => {
+                        playQuickChip();
+                        setToWalletId(w.id);
+                        if (wCurr !== sourceCurrency && parsedAmount > 0) {
+                          setReceiveTouched(false);
+                          setReceiveInput(String(convertCurrencyAmount(parsedAmount, sourceCurrency, wCurr, effectiveRates)));
+                        }
+                      }}
+                    >
+                      <span>→ {w.icon}</span>
+                      <span>{w.name}</span>
+                      {showWalletCurrencies && <span className="text-[10px] opacity-75">{wCurr}</span>}
+                    </SelectionChip>
+                  );
+                })}
+            </div>
+          </div>
+
+          {isCrossCurrencyTransfer && (
+            <div className={`p-3 rounded-2xl space-y-1.5 ${theme.cardSubtle}`}>
+              <div className="flex items-center justify-between gap-2">
+                <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+                  Receive Amount ({destMeta.symbol} {destMeta.code})
+                </label>
+                <button
+                  type="button"
                   onClick={() => {
                     playQuickChip();
-                    setToWalletId(w.id);
+                    setReceiveTouched(false);
+                    setReceiveInput(String(convertCurrencyAmount(parsedAmount, sourceCurrency, destCurrency, effectiveRates)));
                   }}
+                  className={`text-[10.5px] font-display font-bold tactile-press ${theme.textAccent}`}
                 >
-                  <span>→ {w.icon}</span>
-                  <span>{w.name}</span>
-                </SelectionChip>
-              ))}
-          </div>
+                  ↻ Use live rate
+                </button>
+              </div>
+              <input
+                type="number"
+                step={destMeta.decimals === 0 ? '1' : '0.01'}
+                min="0.01"
+                value={receiveInput}
+                onChange={(e) => {
+                  setReceiveTouched(true);
+                  setReceiveInput(e.target.value);
+                }}
+                className={`w-full rounded-2xl px-3.5 py-2 text-[16px] leading-snug font-display font-bold tabular-nums focus:outline-none ${theme.input}`}
+                required
+              />
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-1.5">
@@ -571,7 +712,7 @@ export function TransactionModal({
             <SplitSharePicker
               theme={theme}
               totalAmount={parsedAmount}
-              currencySymbol={currencySymbol}
+              currencySymbol={activeSymbol}
               splitState={splitState}
               onChange={setSplitState}
               settledFloor={existingSettledAmount}
@@ -583,13 +724,12 @@ export function TransactionModal({
             <div className={`pt-2 border-t border-dashed space-y-2 ${theme.divider}`}>
               <div className="flex items-center justify-between text-[11px] font-display font-bold">
                 <span className={theme.textSecondary}>
-                  Settled {currencySymbol}
-                  {existingSplitInfo.settledAmount.toLocaleString('en-IN')} / {currencySymbol}
-                  {existingSplitInfo.originalOwed.toLocaleString('en-IN')}
+                  Settled {formatCurrencyAmount(existingSplitInfo.settledAmount, sourceCurrency)} /{' '}
+                  {formatCurrencyAmount(existingSplitInfo.originalOwed, sourceCurrency)}
                 </span>
                 <span className={existingSplitInfo.pendingOwed > 0 ? theme.transferText : theme.incomeText}>
                   {existingSplitInfo.pendingOwed > 0
-                    ? `${currencySymbol}${existingSplitInfo.pendingOwed.toLocaleString('en-IN')} pending`
+                    ? `${formatCurrencyAmount(existingSplitInfo.pendingOwed, sourceCurrency)} pending`
                     : '✓ Settled'}
                 </span>
               </div>
@@ -609,6 +749,7 @@ export function TransactionModal({
                 <div className="space-y-1">
                   {existingSplitInfo.settlements.map((item) => {
                     const acct = wallets.find((w) => w.id === item.wallet_id);
+                    const acctCurr = normalizeCurrencyCode(acct?.currency || sourceCurrency, sourceCurrency);
                     return (
                       <button
                         key={item.id}
@@ -620,8 +761,7 @@ export function TransactionModal({
                           {formatDayGroupLabel(item.created_at)} · {acct?.icon} {acct?.name || 'Account'}
                         </span>
                         <span className={`font-display font-bold tabular-nums shrink-0 ${theme.incomeText}`}>
-                          +{currencySymbol}
-                          {Number(item.amount || 0).toLocaleString('en-IN')} ›
+                          +{formatCurrencyAmount(item.amount || 0, acctCurr)} ›
                         </span>
                       </button>
                     );
@@ -640,14 +780,13 @@ export function TransactionModal({
                     onClick={() => {
                       playQuickChip();
                       setSettleAmount(String(existingSplitInfo.pendingOwed));
-                      setSettleWalletId(transaction.wallet_id || wallets[0]?.id || '');
+                      setSettleWalletId(transaction.wallet_id || settleWalletChoices[0]?.id || wallets[0]?.id || '');
                       setSettleDate(formatLocalDateInput(null));
                       setShowSettleBox(true);
                     }}
                     className={`w-full py-2 rounded-full text-xs font-display font-bold tactile-press ${theme.primaryBtnIncome}`}
                   >
-                    🤝 Settle {currencySymbol}
-                    {existingSplitInfo.pendingOwed.toLocaleString('en-IN')}
+                    🤝 Settle {formatCurrencyAmount(existingSplitInfo.pendingOwed, sourceCurrency)}
                   </button>
                 ) : (
                   <div className={`p-2.5 rounded-2xl space-y-2 ${theme.card}`}>
@@ -665,7 +804,7 @@ export function TransactionModal({
                     </div>
 
                     <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1.5 pt-0.5">
-                      {wallets.map((w, index) => (
+                      {settleWalletChoices.map((w, index) => (
                         <SelectionChip
                           key={w.id}
                           theme={theme}
@@ -685,7 +824,7 @@ export function TransactionModal({
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="number"
-                        step="0.01"
+                        step={sourceMeta.decimals === 0 ? '1' : '0.01'}
                         min="0.01"
                         max={existingSplitInfo.pendingOwed}
                         aria-label="Payback amount"
@@ -719,8 +858,7 @@ export function TransactionModal({
                       onClick={handleConfirmSettle}
                       className={`w-full py-2 rounded-full text-xs font-display font-bold tactile-press ${theme.primaryBtnIncome}`}
                     >
-                      Confirm +{currencySymbol}
-                      {(roundMoney(parseFloat(settleAmount) || 0)).toLocaleString('en-IN')}
+                      Confirm +{formatCurrencyAmount(roundMoney(parseFloat(settleAmount) || 0), settleCurrency)}
                     </button>
                   </div>
                 ))}

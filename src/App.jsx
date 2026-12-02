@@ -39,6 +39,21 @@ import {
   synthesizeFullPalette
 } from './themes';
 import {
+  CURRENCY_PREFS_KEY,
+  DEFAULT_RATES_USD,
+  buildCloudCurrencyPayload,
+  convertCurrencyAmount,
+  enrichAccountsWithCurrency,
+  fetchLatestFxRates,
+  formatCurrencyAmount,
+  getCurrencyMeta,
+  loadCachedFxRates,
+  loadCurrencyPrefs,
+  mergeCloudCurrencyPayload,
+  normalizeCurrencyCode,
+  saveCurrencyPrefs
+} from './currencies';
+import {
   cleanCategoryString,
   computeAnalytics,
   computeSplitShareFromPreset,
@@ -49,8 +64,10 @@ import {
   formatDayGroupLabel,
   formatDisplayAmount,
   formatNoteWithSplitTag,
+  formatTransferNote,
   getInitialSyncSession,
   getPersonalExpenseAmount,
+  getTransferReceiveAmount,
   hasOAuthParamsInUrl,
   isSettlementTx,
   parseNoteTags,
@@ -475,8 +492,19 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const navStartXRef = useRef(0);
   const navScrubbingRef = useRef(false);
 
-  // Domain Data
+  // Domain & Multi-Currency Data
   const [settings, setSettings] = useState(cachedWorkspace?.settings || { currency: '₹', shortcut_token: '' });
+  const [initialCurrencyPrefs] = useState(() =>
+    loadCurrencyPrefs(normalizeCurrencyCode(cachedWorkspace?.settings?.currency || 'INR'))
+  );
+  const [homeCurrency, setHomeCurrency] = useState(initialCurrencyPrefs.homeCurrency);
+  const [walletCurrencies, setWalletCurrencies] = useState(initialCurrencyPrefs.walletCurrencies);
+  const currencyUpdatedAtRef = useRef(initialCurrencyPrefs.updatedAt || '');
+  const cloudCurrencySyncTimerRef = useRef(null);
+  const walletsHasCurrencyColumnRef = useRef(false);
+  const txHasToAmountColumnRef = useRef(false);
+  const [fxRatesState, setFxRatesState] = useState(() => loadCachedFxRates());
+
   const [initialLedger] = useState(() => {
     const cachedTransactions = cachedWorkspace?.transactions || [];
     const cachedIds = new Set(cachedTransactions.map((tx) => tx.id));
@@ -486,13 +514,93 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       offlineQueue.filter((item) => !cachedIds.has(item.tempId))
     );
   });
-  const [accounts, setAccounts] = useState(initialLedger.wallets);
+  const [rawAccounts, setAccounts] = useState(initialLedger.wallets);
+  const accounts = useMemo(
+    () => enrichAccountsWithCurrency(rawAccounts, walletCurrencies, homeCurrency),
+    [rawAccounts, walletCurrencies, homeCurrency]
+  );
   const [categories, setCategories] = useState(cachedWorkspace?.categories || []);
   const [transactions, setTransactions] = useState(initialLedger.transactions);
+
+  const currencySnapshotRef = useRef({
+    homeCurrency,
+    walletCurrencies,
+    updatedAt: currencyUpdatedAtRef.current
+  });
+  currencySnapshotRef.current = {
+    homeCurrency,
+    walletCurrencies,
+    updatedAt: currencyUpdatedAtRef.current
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!fxRatesState.isFresh && (typeof navigator === 'undefined' || navigator.onLine)) {
+      fetchLatestFxRates().then((next) => {
+        if (!cancelled && mountedRef.current && next?.rates) setFxRatesState(next);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [fxRatesState.isFresh]);
+
+  const pushCurrencyPrefsNow = useCallback(
+    async (overrideSnapshot = null) => {
+      if (!userId || (typeof navigator !== 'undefined' && !navigator.onLine)) return false;
+      const snap = overrideSnapshot || currencySnapshotRef.current;
+      const payload = buildCloudCurrencyPayload(snap);
+      try {
+        const tasks = [supabase.auth.updateUser({ data: { velo_currency_prefs: payload } })];
+        if (snap.homeCurrency) {
+          tasks.push(
+            supabase.from('user_settings').update({ currency: snap.homeCurrency }).eq('user_id', userId)
+          );
+        }
+        const [authRes] = await Promise.all(tasks);
+        return !authRes?.error;
+      } catch {
+        return false;
+      }
+    },
+    [userId]
+  );
+
+  const scheduleCloudCurrencyPush = useCallback(
+    (partialOverride = {}) => {
+      const nowIso = partialOverride.updatedAt || new Date().toISOString();
+      currencyUpdatedAtRef.current = nowIso;
+      const nextSnapshot = {
+        ...currencySnapshotRef.current,
+        ...partialOverride,
+        updatedAt: nowIso
+      };
+      currencySnapshotRef.current = nextSnapshot;
+      saveCurrencyPrefs(nextSnapshot);
+      if (!userId || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+      clearTimeout(cloudCurrencySyncTimerRef.current);
+      cloudCurrencySyncTimerRef.current = setTimeout(() => {
+        pushCurrencyPrefsNow(nextSnapshot);
+      }, 650);
+    },
+    [userId, pushCurrencyPrefsNow]
+  );
+
+  const handleChangeHomeCurrency = useCallback(
+    (nextCode) => {
+      const normalized = normalizeCurrencyCode(nextCode, homeCurrency);
+      if (normalized === homeCurrency) return;
+      setHomeCurrency(normalized);
+      setSettings((prev) => ({ ...prev, currency: normalized }));
+      scheduleCloudCurrencyPush({ homeCurrency: normalized });
+    },
+    [homeCurrency, scheduleCloudCurrencyPush]
+  );
 
   // Keypad State
   const [entryType, setEntryType] = useState('expense');
   const [amountStr, setAmountStr] = useState('0');
+  const [transferReceiveAmount, setTransferReceiveAmount] = useState('');
   const [entryDate, setEntryDate] = useState(() => getTodayDateString());
   const [selectedAccountId, setSelectedAccountId] = useState(cachedWorkspace?.wallets?.[0]?.id || '');
   const [destinationAccountId, setDestinationAccountId] = useState(cachedWorkspace?.wallets?.[1]?.id || '');
@@ -514,6 +622,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [activityLimit, setActivityLimit] = useState(ACTIVITY_PAGE_STEP);
   const [settingsSection, setSettingsSection] = useState('shortcut');
   const [analyticsRange, setAnalyticsRange] = useState('week');
+  const [analyticsCurrency, setAnalyticsCurrency] = useState(null);
   const [customStartDate, setCustomStartDate] = useState(() => {
     const first = new Date();
     first.setDate(1);
@@ -571,6 +680,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         setCustomThemes(loadCustomThemes());
         return;
       }
+      if (event.key === CURRENCY_PREFS_KEY) {
+        const nextPrefs = loadCurrencyPrefs();
+        setHomeCurrency(nextPrefs.homeCurrency);
+        setWalletCurrencies(nextPrefs.walletCurrencies);
+        currencyUpdatedAtRef.current = nextPrefs.updatedAt || '';
+        return;
+      }
       if (event.key !== OFFLINE_QUEUE_KEY) return;
       try {
         queueRef.current = readOfflineQueue().filter((item) => item?.payload?.user_id === userId);
@@ -587,6 +703,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       clearTimeout(deleteTimerRef.current);
       clearTimeout(copiedTimerRef.current);
       clearTimeout(cloudThemeSyncTimerRef.current);
+      clearTimeout(cloudCurrencySyncTimerRef.current);
     };
   }, [readOfflineQueue, userId]);
 
@@ -882,6 +999,51 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           setSettings({ currency: userSettings.currency || '₹', shortcut_token: userSettings.shortcut_token || '' });
           userSettingsHasThemePrefsRef.current = Object.prototype.hasOwnProperty.call(userSettings, 'theme_prefs');
         }
+        walletsHasCurrencyColumnRef.current = fetchedAccounts.some((w) =>
+          Object.prototype.hasOwnProperty.call(w, 'currency')
+        );
+        txHasToAmountColumnRef.current = fetchedTx.some((tx) =>
+          Object.prototype.hasOwnProperty.call(tx, 'to_amount')
+        );
+
+        const authRemoteCurrency = authUserRes?.data?.user?.user_metadata?.velo_currency_prefs;
+        const dbWalletCurrMap = {};
+        fetchedAccounts.forEach((w) => {
+          if (w?.id && w?.currency) dbWalletCurrMap[w.id] = normalizeCurrencyCode(w.currency, 'INR');
+        });
+        const mergedRemoteCurrency =
+          authRemoteCurrency && typeof authRemoteCurrency === 'object'
+            ? {
+                ...authRemoteCurrency,
+                homeCurrency: normalizeCurrencyCode(
+                  authRemoteCurrency.homeCurrency || userSettings?.currency || 'INR',
+                  'INR'
+                ),
+                walletCurrencies: {
+                  ...(authRemoteCurrency.walletCurrencies || {}),
+                  ...dbWalletCurrMap
+                }
+              }
+            : userSettings?.currency || Object.keys(dbWalletCurrMap).length > 0
+            ? {
+                homeCurrency: normalizeCurrencyCode(userSettings?.currency || 'INR', 'INR'),
+                walletCurrencies: dbWalletCurrMap,
+                updatedAt: currencySnapshotRef.current.updatedAt || ''
+              }
+            : null;
+
+        if (mergedRemoteCurrency) {
+          const mergedCurrPrefs = mergeCloudCurrencyPayload(currencySnapshotRef.current, mergedRemoteCurrency);
+          if (mergedCurrPrefs.changed) {
+            setHomeCurrency(mergedCurrPrefs.homeCurrency);
+            setWalletCurrencies(mergedCurrPrefs.walletCurrencies);
+            currencyUpdatedAtRef.current = mergedCurrPrefs.updatedAt || '';
+            saveCurrencyPrefs(mergedCurrPrefs);
+          }
+          if (mergedCurrPrefs.needsPush) {
+            pushCurrencyPrefsNow(mergedCurrPrefs);
+          }
+        }
 
         const authRemotePrefs = authUserRes?.data?.user?.user_metadata?.velo_theme_prefs;
         const dbRemotePrefs = userSettings?.theme_prefs;
@@ -952,7 +1114,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         setIsSyncing(false);
       }
     },
-    [flushOfflineQueue, pushThemePrefsNow]
+    [flushOfflineQueue, pushThemePrefsNow, pushCurrencyPrefsNow]
   );
 
   useEffect(() => {
@@ -1235,11 +1397,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     const prevSource = selectedAccountId;
     setSelectedAccountId(effectiveDestinationAccountId);
     setDestinationAccountId(prevSource);
+    setTransferReceiveAmount('');
   };
 
   const handleEntryTypeChange = useCallback((nextType) => {
     setEntryType(nextType);
     if (nextType !== 'expense') setSplitConfig(DEFAULT_SPLIT_CONFIG);
+    if (nextType !== 'transfer') setTransferReceiveAmount('');
   }, []);
 
   const submitTransaction = async () => {
@@ -1263,12 +1427,34 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
+    const sourceAccountObj = accountById.get(selectedAccountId);
+    const destAccountObj = accountById.get(effectiveDestinationAccountId);
+    const txCurrency = normalizeCurrencyCode(sourceAccountObj?.currency || homeCurrency, homeCurrency);
+    const destCurrency = destAccountObj
+      ? normalizeCurrencyCode(destAccountObj.currency || homeCurrency, txCurrency)
+      : txCurrency;
+    const isCrossCurrencyTransfer =
+      entryType === 'transfer' && Boolean(destAccountObj) && txCurrency !== destCurrency;
+
+    let receiveAmt = numericAmount;
+    if (isCrossCurrencyTransfer) {
+      const manualVal = parseFloat(transferReceiveAmount);
+      receiveAmt = Number.isFinite(manualVal) && manualVal > 0
+        ? roundMoney(manualVal)
+        : convertCurrencyAmount(numericAmount, txCurrency, destCurrency, fxRatesState?.rates || DEFAULT_RATES_USD);
+      if (!receiveAmt || receiveAmt <= 0) {
+        playError();
+        showToast('Enter a valid receive amount.');
+        return;
+      }
+    }
+
     let splitCheck = { isSplit: false, myShare: numericAmount, owed: 0, invalid: false };
     if (entryType === 'expense' && splitConfig.enabled) {
       splitCheck = computeSplitShareFromPreset(numericAmount, splitConfig);
       if (splitCheck.invalid) {
         playError();
-        showToast(`Enter your share (< ${settings?.currency || '₹'}${numericAmount.toLocaleString('en-IN')}).`);
+        showToast(`Enter your share (< ${formatCurrencyAmount(numericAmount, txCurrency)}).`);
         return;
       }
     }
@@ -1277,9 +1463,12 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     const id = newEntryId();
     const tempId = `temp-${id}`;
     const trimmedNote = note.trim();
-    const formattedNote = splitCheck.isSplit
-      ? formatNoteWithSplitTag(trimmedNote, splitConfig.splitWith)
+    const baseNote = isCrossCurrencyTransfer
+      ? formatTransferNote(trimmedNote, receiveAmt)
       : trimmedNote;
+    const formattedNote = splitCheck.isSplit
+      ? formatNoteWithSplitTag(baseNote, splitConfig.splitWith)
+      : baseNote;
     const insertPayload = {
       id,
       user_id: userId,
@@ -1288,6 +1477,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       category_id: entryType === 'transfer' ? null : effectiveSelectedCategoryId || null,
       type: entryType,
       amount: numericAmount,
+      ...(isCrossCurrencyTransfer && txHasToAmountColumnRef.current ? { to_amount: receiveAmt } : {}),
       ...(splitCheck.isSplit ? { my_share: splitCheck.myShare } : {}),
       note: formattedNote,
       source: 'app',
@@ -1308,6 +1498,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
     const backdated = entryDate && entryDate !== getTodayDateString();
     setAmountStr('0');
+    setTransferReceiveAmount('');
     setNote('');
     setEntryDate(getTodayDateString());
     setSplitConfig(DEFAULT_SPLIT_CONFIG);
@@ -1319,13 +1510,15 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
-    const currency = settings?.currency || '₹';
     const prefix = entryType === 'income' ? '+' : entryType === 'expense' ? '-' : '⇄ ';
     const dayTag = backdated ? ` (${formatDayGroupLabel(insertPayload.created_at)})` : '';
+    const amountBanner = isCrossCurrencyTransfer
+      ? `${prefix}${formatCurrencyAmount(numericAmount, txCurrency)} → ${formatCurrencyAmount(receiveAmt, destCurrency)}`
+      : `${prefix}${formatCurrencyAmount(numericAmount, txCurrency)}`;
     const splitTag = splitCheck.isSplit
-      ? ` · Mine ${currency}${splitCheck.myShare.toLocaleString('en-IN')}`
+      ? ` · Mine ${formatCurrencyAmount(splitCheck.myShare, txCurrency)}`
       : ' logged';
-    showToast(`${prefix}${currency}${numericAmount.toLocaleString('en-IN')}${splitTag}${dayTag}`);
+    showToast(`${amountBanner}${splitTag}${dayTag}`);
 
     try {
       await flushOfflineQueue();
@@ -1423,12 +1616,23 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     setEditingTransaction(tx);
   };
 
-  const splitSummary = useMemo(() => computeSplitSummary(transactions), [transactions]);
+  const splitSummary = useMemo(
+    () => computeSplitSummary(transactions, accounts, homeCurrency),
+    [transactions, accounts, homeCurrency]
+  );
 
   const recordSettlement = async (parentTx, draft) => {
     const settleAmount = roundMoney(parseFloat(draft.amount));
-    const pendingOwed = splitSummary.splitInfoById.get(parentTx.id)?.pendingOwed || 0;
-    const currency = settings?.currency || '₹';
+    const splitInfo = splitSummary.splitInfoById.get(parentTx.id);
+    const pendingOwed = splitInfo?.pendingOwed || 0;
+    const splitCurrency = splitInfo?.currency || normalizeCurrencyCode(
+      accountById.get(parentTx.wallet_id)?.currency || homeCurrency,
+      homeCurrency
+    );
+    const targetCurrency = normalizeCurrencyCode(
+      accountById.get(draft.walletId)?.currency || splitCurrency,
+      splitCurrency
+    );
 
     if (!settleAmount || settleAmount <= 0) {
       playError();
@@ -1437,7 +1641,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     }
     if (settleAmount > pendingOwed) {
       playError();
-      showToast(`Payback cannot exceed ${currency}${pendingOwed.toLocaleString('en-IN')} pending.`);
+      showToast(`Payback cannot exceed ${formatCurrencyAmount(pendingOwed, splitCurrency)} pending.`);
       return false;
     }
     if (!draft.walletId) {
@@ -1477,8 +1681,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     playSuccess('income');
     showToast(
       navigator.onLine
-        ? `+${currency}${settleAmount.toLocaleString('en-IN')} settled`
-        : `+${currency}${settleAmount.toLocaleString('en-IN')} settled offline`
+        ? `+${formatCurrencyAmount(settleAmount, targetCurrency)} settled`
+        : `+${formatCurrencyAmount(settleAmount, targetCurrency)} settled offline`
     );
 
     try {
@@ -1492,14 +1696,21 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   };
 
   const settlePersonSplits = async (personBalance, targetWalletId) => {
-    const currency = settings?.currency || '₹';
     const walletId = targetWalletId || accounts[0]?.id;
     if (!walletId) {
       playError();
       showToast('Select an account for payback.');
       return false;
     }
-    const pendingIdSet = new Set(personBalance?.pendingTxIds || []);
+    const targetWalletCurr = normalizeCurrencyCode(
+      accountById.get(walletId)?.currency || personBalance?.currency || homeCurrency,
+      homeCurrency
+    );
+    const scopedPendingIds =
+      personBalance?.pendingTxIdsByCurrency?.[targetWalletCurr]?.length
+        ? personBalance.pendingTxIdsByCurrency[targetWalletCurr]
+        : personBalance?.pendingTxIds || [];
+    const pendingIdSet = new Set(scopedPendingIds);
     if (pendingIdSet.size === 0) {
       playError();
       showToast('Nothing pending to settle.');
@@ -1567,8 +1778,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     playSuccess('income');
     showToast(
       navigator.onLine
-        ? `+${currency}${totalSettled.toLocaleString('en-IN')} settled from ${personBalance.name}`
-        : `+${currency}${totalSettled.toLocaleString('en-IN')} settled offline`
+        ? `+${formatCurrencyAmount(totalSettled, targetWalletCurr)} settled from ${personBalance.name}`
+        : `+${formatCurrencyAmount(totalSettled, targetWalletCurr)} settled offline`
     );
 
     try {
@@ -1597,6 +1808,20 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
+    const srcWallet = accountById.get(nextAccountId);
+    const destWallet = nextDestId ? accountById.get(nextDestId) : null;
+    const srcCurr = normalizeCurrencyCode(srcWallet?.currency || homeCurrency, homeCurrency);
+    const destCurr = destWallet ? normalizeCurrencyCode(destWallet.currency || homeCurrency, srcCurr) : srcCurr;
+    const isCrossTransfer = originalTx.type === 'transfer' && Boolean(destWallet) && srcCurr !== destCurr;
+
+    let nextReceiveAmt = null;
+    if (isCrossTransfer) {
+      const rawRecv = parseFloat(draft.receiveAmount);
+      nextReceiveAmt = Number.isFinite(rawRecv) && rawRecv > 0
+        ? roundMoney(rawRecv)
+        : convertCurrencyAmount(newAmount, srcCurr, destCurr, fxRatesState?.rates || DEFAULT_RATES_USD);
+    }
+
     const settledAmount = splitSummary.splitInfoById.get(originalTx.id)?.settledAmount || 0;
     const nextMyShare =
       originalTx.type === 'expense' && draft.myShare !== null && draft.myShare !== undefined
@@ -1607,13 +1832,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       if (draft.myShare !== null && draft.myShare !== undefined) {
         if (!Number.isFinite(draft.myShare) || nextMyShare < 0 || nextMyShare >= newAmount) {
           playError();
-          showToast(`Enter your share (< ${settings?.currency || '₹'}${newAmount.toLocaleString('en-IN')}).`);
+          showToast(`Enter your share (< ${formatCurrencyAmount(newAmount, srcCurr)}).`);
           return;
         }
         if (roundMoney(newAmount - nextMyShare) < settledAmount) {
           playError();
           showToast(
-            `Owed amount cannot be less than ${settings?.currency || '₹'}${settledAmount.toLocaleString('en-IN')} settled.`
+            `Owed amount cannot be less than ${formatCurrencyAmount(settledAmount, srcCurr)} settled.`
           );
           return;
         }
@@ -1635,17 +1860,27 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       originalTx.type === 'expense' && (nextMyShare !== null || (originalTx.my_share !== undefined && originalTx.my_share !== null));
     const nextSplitWith = originalTx.type === 'expense' && nextMyShare !== null ? draft.splitWith || '' : '';
 
+    const nextNote =
+      originalTx.type === 'transfer'
+        ? formatTransferNote(draft.note, isCrossTransfer ? nextReceiveAmt : null)
+        : formatNoteWithSplitTag(draft.note, nextSplitWith);
+
     const updatedFields = {
       amount: newAmount,
-      note: formatNoteWithSplitTag(draft.note, nextSplitWith),
+      note: nextNote,
       wallet_id: nextAccountId,
       to_wallet_id: nextDestId,
+      ...(txHasToAmountColumnRef.current ? { to_amount: isCrossTransfer ? nextReceiveAmt : null } : {}),
       category_id: originalTx.type === 'transfer' || isSettlementTx(originalTx) ? null : draft.categoryId || null,
       ...(shouldIncludeMyShare ? { my_share: nextMyShare } : {}),
       created_at: nextCreatedAt
     };
 
-    const nextTx = { ...originalTx, ...updatedFields };
+    const nextTx = {
+      ...originalTx,
+      ...updatedFields,
+      ...(isCrossTransfer ? { to_amount: nextReceiveAmt } : { to_amount: null })
+    };
     const balanceDeltas = new Map(walletChanges(originalTx).map(([id, amount]) => [id, -amount]));
     for (const [id, amount] of walletChanges(nextTx)) {
       balanceDeltas.set(id, roundMoney((balanceDeltas.get(id) || 0) + amount));
@@ -1679,20 +1914,32 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   // Account & Category Mutations
   const saveAccount = async (fields, accountId) => {
+    const { currency: rawCurrency, ...baseFields } = fields || {};
+    const nextCurrency = normalizeCurrencyCode(rawCurrency || homeCurrency, homeCurrency);
+    const dbFields = walletsHasCurrencyColumnRef.current ? { ...baseFields, currency: nextCurrency } : baseFields;
+
     const query = accountId
-      ? supabase.from('wallets').update(fields).eq('id', accountId)
-      : supabase.from('wallets').insert({ ...fields, user_id: userId });
+      ? supabase.from('wallets').update(dbFields).eq('id', accountId)
+      : supabase.from('wallets').insert({ ...dbFields, user_id: userId });
     const { data: saved, error } = await query.select().single();
     if (error) throw error;
+
+    const savedWithCurr = { ...saved, currency: nextCurrency };
+    const nextCurrenciesMap = {
+      ...(currencySnapshotRef.current.walletCurrencies || {}),
+      [saved.id]: nextCurrency
+    };
+    setWalletCurrencies(nextCurrenciesMap);
+    scheduleCloudCurrencyPush({ walletCurrencies: nextCurrenciesMap });
 
     setAccounts((prev) =>
       accountId
         ? prev.map((item) =>
             item.id === saved.id
-              ? { ...saved, balance: fields.balance !== undefined ? saved.balance : item.balance }
+              ? { ...savedWithCurr, balance: baseFields.balance !== undefined ? baseFields.balance : item.balance }
               : item
           )
-        : [...prev, saved]
+        : [...prev, savedWithCurr]
     );
     setSelectedAccountId((prev) => prev || saved.id);
     setAccountDraft(null);
@@ -1710,6 +1957,12 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
     const remaining = accounts.filter((a) => a.id !== id);
     setAccounts(remaining);
+    if (currencySnapshotRef.current.walletCurrencies?.[id]) {
+      const nextMap = { ...currencySnapshotRef.current.walletCurrencies };
+      delete nextMap[id];
+      setWalletCurrencies(nextMap);
+      scheduleCloudCurrencyPush({ walletCurrencies: nextMap });
+    }
     setTransactions((prev) =>
       prev.filter((tx) => tx.wallet_id !== id).map((tx) => (tx.to_wallet_id === id ? { ...tx, to_wallet_id: null } : tx))
     );
@@ -1797,10 +2050,26 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   };
 
   // Derived Ledger Projections
-  const totalBalance = useMemo(
-    () => roundMoney(accounts.reduce((sum, account) => sum + (Number(account?.balance) || 0), 0)),
-    [accounts]
-  );
+  const totalsByCurrency = useMemo(() => {
+    const map = new Map();
+    accounts.forEach((account) => {
+      const code = normalizeCurrencyCode(account?.currency || homeCurrency, homeCurrency);
+      map.set(code, roundMoney((map.get(code) || 0) + (Number(account?.balance) || 0)));
+    });
+    if (map.size === 0) map.set(homeCurrency, 0);
+    return Array.from(map.entries())
+      .map(([code, amount]) => ({ code, amount, ...getCurrencyMeta(code) }))
+      .sort((a, b) =>
+        a.code === homeCurrency ? -1 : b.code === homeCurrency ? 1 : Math.abs(b.amount) - Math.abs(a.amount)
+      );
+  }, [accounts, homeCurrency]);
+
+  const primaryBalanceEntry = totalsByCurrency[0] || {
+    code: homeCurrency,
+    amount: 0,
+    ...getCurrencyMeta(homeCurrency)
+  };
+  const secondaryBalanceEntries = totalsByCurrency.slice(1);
   const selectedAccount = useMemo(
     () => accountById.get(selectedAccountId) || accounts[0] || null,
     [accountById, accounts, selectedAccountId]
@@ -1829,11 +2098,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       if (tx.type !== entryType || isSettlementTx(tx)) return;
       const amount = Number(tx.amount) || 0;
       if (amount <= 0) return;
+      const sourceAcct = accountById.get(tx.wallet_id);
+      const currency = normalizeCurrencyCode(tx.currency || sourceAcct?.currency || homeCurrency, homeCurrency);
       const { category, cleanNote } = resolveTxCategory(tx);
       const label = cleanNote || category?.name || '';
       if (!label) return;
 
-      const key = `${category?.id || 'none'}|${label.toLowerCase()}|${amount}`;
+      const key = `${category?.id || 'none'}|${currency}|${label.toLowerCase()}|${amount}`;
       const recencyWeight = Math.max(0, 1 - index / 120);
       const existing = frequencyMap.get(key);
       if (existing) {
@@ -1844,6 +2115,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           label,
           note: cleanNote || '',
           amount,
+          currency,
           icon: category?.icon || (entryType === 'income' ? '💰' : '💸'),
           categoryId: category?.id || tx.category_id || '',
           walletId: tx.wallet_id || '',
@@ -1852,7 +2124,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       }
     });
     return Array.from(frequencyMap.values()).sort((a, b) => b.score - a.score).slice(0, 4);
-  }, [transactions, entryType, resolveTxCategory]);
+  }, [transactions, entryType, accountById, homeCurrency, resolveTxCategory]);
 
   const deferredSearch = useDeferredValue(activitySearch);
 
@@ -1909,20 +2181,45 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   ]);
 
   const matchingSummary = useMemo(() => {
-    let inflow = 0;
-    let outflow = 0;
+    const byCurr = new Map();
+    const ensureCurr = (code) => {
+      if (!byCurr.has(code)) byCurr.set(code, { currency: code, inflow: 0, outflow: 0, net: 0 });
+      return byCurr.get(code);
+    };
     matchingTransactions.forEach((tx) => {
+      const srcAcct = accountById.get(tx.wallet_id);
+      const code = normalizeCurrencyCode(tx.currency || srcAcct?.currency || homeCurrency, homeCurrency);
       const amt = Number(tx.amount) || 0;
-      if (tx.type === 'income' && !isSettlementTx(tx)) inflow += amt;
-      else if (tx.type === 'expense') outflow += getPersonalExpenseAmount(tx);
+      if (tx.type === 'income' && !isSettlementTx(tx)) {
+        const entry = ensureCurr(code);
+        entry.inflow = roundMoney(entry.inflow + amt);
+      } else if (tx.type === 'expense') {
+        const entry = ensureCurr(code);
+        entry.outflow = roundMoney(entry.outflow + getPersonalExpenseAmount(tx));
+      }
     });
+    const byCurrency = Array.from(byCurr.values()).map((c) => ({
+      ...c,
+      net: roundMoney(c.inflow - c.outflow)
+    }));
+    const first = byCurrency[0] || {
+      currency:
+        activityAccountFilter !== 'all'
+          ? normalizeCurrencyCode(accountById.get(activityAccountFilter)?.currency || homeCurrency, homeCurrency)
+          : homeCurrency,
+      inflow: 0,
+      outflow: 0,
+      net: 0
+    };
     return {
-      inflow: roundMoney(inflow),
-      outflow: roundMoney(outflow),
-      net: roundMoney(inflow - outflow),
+      inflow: first.inflow,
+      outflow: first.outflow,
+      net: first.net,
+      currency: first.currency,
+      byCurrency,
       count: matchingTransactions.length
     };
-  }, [matchingTransactions]);
+  }, [matchingTransactions, accountById, activityAccountFilter, homeCurrency]);
 
   const groupedTransactions = useMemo(() => {
     const formatDayLabel = createDayGroupFormatter();
@@ -1931,22 +2228,53 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     matchingTransactions.slice(0, activityLimit).forEach((tx) => {
       const label = formatDayLabel(tx.created_at);
       if (!byLabel.has(label)) {
-        const entry = { label, items: [], netSpend: 0 };
+        const entry = { label, items: [], netSpend: 0, _netMap: new Map() };
         byLabel.set(label, entry);
         groups.push(entry);
       }
       const target = byLabel.get(label);
       target.items.push(tx);
+      const srcAcct = accountById.get(tx.wallet_id);
+      const code = normalizeCurrencyCode(tx.currency || srcAcct?.currency || homeCurrency, homeCurrency);
       const amt = Number(tx.amount) || 0;
-      if (tx.type === 'expense') target.netSpend = roundMoney(target.netSpend - amt);
-      else if (tx.type === 'income') target.netSpend = roundMoney(target.netSpend + amt);
+      if (tx.type === 'expense') {
+        target.netSpend = roundMoney(target.netSpend - amt);
+        target._netMap.set(code, roundMoney((target._netMap.get(code) || 0) - amt));
+      } else if (tx.type === 'income') {
+        target.netSpend = roundMoney(target.netSpend + amt);
+        target._netMap.set(code, roundMoney((target._netMap.get(code) || 0) + amt));
+      }
     });
-    return groups;
-  }, [matchingTransactions, activityLimit]);
+    return groups.map(({ _netMap, ...rest }) => ({
+      ...rest,
+      netByCurrency: Array.from(_netMap.entries()).map(([currency, net]) => ({ currency, net }))
+    }));
+  }, [matchingTransactions, activityLimit, accountById, homeCurrency]);
 
   const analyticsData = useMemo(
-    () => computeAnalytics({ transactions, categories, wallets: accounts, analyticsRange, customStartDate, customEndDate, resolveTxCategory }),
-    [transactions, categories, accounts, analyticsRange, customStartDate, customEndDate, resolveTxCategory]
+    () =>
+      computeAnalytics({
+        transactions,
+        categories,
+        wallets: accounts,
+        analyticsRange,
+        customStartDate,
+        customEndDate,
+        resolveTxCategory,
+        currencyFilter: analyticsCurrency,
+        homeCurrency
+      }),
+    [
+      transactions,
+      categories,
+      accounts,
+      analyticsRange,
+      customStartDate,
+      customEndDate,
+      resolveTxCategory,
+      analyticsCurrency,
+      homeCurrency
+    ]
   );
 
   const exportCsv = useCallback(() => {
@@ -1957,13 +2285,31 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       return;
     }
 
-    const headers = ['Date', 'Time', 'Type', 'Category', 'Account', 'To Account', 'Amount', 'My Share', 'Split With', 'Currency', 'Note', 'Source'];
+    const headers = [
+      'Date',
+      'Time',
+      'Type',
+      'Category',
+      'Account',
+      'To Account',
+      'Amount',
+      'My Share',
+      'Split With',
+      'Currency',
+      'Receive Amount',
+      'Receive Currency',
+      'Note',
+      'Source'
+    ];
     const lines = [headers.map(escapeCsvCell).join(',')];
 
     rows.forEach((tx) => {
       const d = tx.created_at ? new Date(tx.created_at) : new Date();
       const source = accountById.get(tx.wallet_id);
       const dest = accountById.get(tx.to_wallet_id);
+      const txCurrency = normalizeCurrencyCode(tx.currency || source?.currency || homeCurrency, homeCurrency);
+      const destCurrency = dest ? normalizeCurrencyCode(dest.currency || txCurrency, txCurrency) : '';
+      const isCross = tx.type === 'transfer' && Boolean(dest) && txCurrency !== destCurrency;
       const { category, cleanNote, splitWith } = resolveTxCategory(tx);
       const isSettlement = isSettlementTx(tx);
       lines.push(
@@ -1977,7 +2323,9 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           Number(tx.amount || 0).toFixed(2),
           tx.type === 'expense' ? getPersonalExpenseAmount(tx).toFixed(2) : '',
           splitWith || '',
-          settings?.currency || '₹',
+          txCurrency,
+          isCross ? getTransferReceiveAmount(tx).toFixed(2) : '',
+          isCross ? destCurrency : '',
           cleanNote || '',
           tx.source || 'app'
         ]
@@ -1998,10 +2346,14 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
     playCopy();
     showToast(`Exported ${rows.length} entries to CSV`);
-  }, [analyticsData.filteredTx, accountById, resolveTxCategory, settings?.currency, analyticsRange, showToast]);
+  }, [analyticsData.filteredTx, accountById, resolveTxCategory, homeCurrency, analyticsRange, showToast]);
 
-  const currencySymbol = settings?.currency || '₹';
-  const formattedDisplayAmount = useMemo(() => formatDisplayAmount(amountStr), [amountStr]);
+  const currencySymbol = getCurrencyMeta(homeCurrency).symbol;
+  const activeKeypadCurrency = normalizeCurrencyCode(selectedAccount?.currency || homeCurrency, homeCurrency);
+  const formattedDisplayAmount = useMemo(
+    () => formatDisplayAmount(amountStr, activeKeypadCurrency),
+    [amountStr, activeKeypadCurrency]
+  );
   const amountFontSizeClass = useMemo(() => {
     const length = formattedDisplayAmount.length;
     return length > 10 ? 'text-[28px]' : length > 7 ? 'text-[34px]' : 'text-[42px]';
@@ -2037,8 +2389,27 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const hasOpenModal = Boolean(accountDraft || categoryDraft || editingTransaction);
 
   const formattedTotalBalance = privacyMode
-    ? `${currencySymbol}•••••`
-    : `${currencySymbol}${Number(totalBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    ? `${primaryBalanceEntry.symbol}•••••`
+    : formatCurrencyAmount(primaryBalanceEntry.amount, primaryBalanceEntry.code, {
+        minimumFractionDigits: primaryBalanceEntry.decimals
+      });
+
+  const renderSecondaryCurrencyStrip = (extraClass = '') =>
+    secondaryBalanceEntries.length > 0 && (
+      <div className={`flex flex-wrap items-center gap-1 ${extraClass}`}>
+        {secondaryBalanceEntries.map((entry) => (
+          <span
+            key={entry.code}
+            className={`px-2 py-0.5 rounded-full text-[10px] font-display font-bold tabular-nums ${theme.well} ${theme.textSecondary}`}
+          >
+            {entry.flag}{' '}
+            {privacyMode
+              ? `${entry.symbol}••••`
+              : formatCurrencyAmount(entry.amount, entry.code, { minimumFractionDigits: entry.decimals })}
+          </span>
+        ))}
+      </div>
+    );
 
   const syncStatusNode = !isOnline ? (
     <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border flex items-center gap-1 ${theme.transferBadge} ${theme.badgeBorder}`}>
@@ -2153,6 +2524,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             </span>
             {renderPrivacyToggle()}
           </div>
+          {renderSecondaryCurrencyStrip()}
           <button
             type="button"
             onClick={() => {
@@ -2267,6 +2639,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
               </span>
               {renderPrivacyToggle()}
             </div>
+            {renderSecondaryCurrencyStrip('mt-0.5')}
           </div>
 
           <button
@@ -2326,6 +2699,10 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
               amountFontSizeClass={amountFontSizeClass}
               isAmountAnimating={isAmountAnimating}
               currencySymbol={currencySymbol}
+              homeCurrency={homeCurrency}
+              fxRates={fxRatesState.rates}
+              transferReceiveAmount={transferReceiveAmount}
+              setTransferReceiveAmount={setTransferReceiveAmount}
               note={note}
               setNote={setNote}
               noteInputRef={noteInputRef}
@@ -2380,6 +2757,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 privacyMode={privacyMode}
                 tabTransitionClass={tabTransitionClass}
                 accounts={accounts}
+                homeCurrency={homeCurrency}
                 currencySymbol={currencySymbol}
                 activityAccountFilter={activityAccountFilter}
                 setActivityAccountFilter={(next) => { setActivityLimit(ACTIVITY_PAGE_STEP); setActivityAccountFilter(next); }}
@@ -2437,7 +2815,9 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 setCustomEndDate={setCustomEndDate}
                 analyticsData={analyticsData}
                 splitSummary={splitSummary}
-                currencySymbol={currencySymbol}
+                homeCurrency={homeCurrency}
+                onSelectCurrency={setAnalyticsCurrency}
+                fxRates={fxRatesState.rates}
                 selectedDonutCatId={selectedDonutCatId}
                 setSelectedDonutCatId={setSelectedDonutCatId}
                 selectedBarIdx={selectedBarIdx}
@@ -2466,6 +2846,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 themeMode={themeMode}
                 setThemeMode={handleSetThemeMode}
                 onOpenThemesTab={openThemesTab}
+                homeCurrency={homeCurrency}
+                onChangeHomeCurrency={handleChangeHomeCurrency}
                 soundEnabled={soundEnabled}
                 onToggleSound={(enabled) => {
                   setSoundEnabled(enabled);
@@ -2481,7 +2863,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 settings={settings}
                 onRegenerateToken={() => runMutation(regenerateShortcutToken)}
                 categories={categories}
-                currentMonthSpendByCat={analyticsData.currentMonthCatTotals}
+                currentMonthSpendByCat={analyticsData.homeMonthCatTotals || analyticsData.currentMonthCatTotals}
                 currencySymbol={currencySymbol}
                 onOpenNewCategory={() => {
                   playModalOpen();
@@ -2563,6 +2945,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             key={accountDraft.account?.id || 'new-account'}
             theme={theme}
             account={accountDraft.account || null}
+            homeCurrency={homeCurrency}
             pendingDeleteId={pendingDeleteId}
             busy={isMutating}
             onSave={(fields, id) => runMutation(() => saveAccount(fields, id))}
@@ -2590,6 +2973,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             key={editingTransaction.id}
             theme={theme}
             transaction={editingTransaction}
+            homeCurrency={homeCurrency}
+            fxRates={fxRatesState.rates}
             currencySymbol={currencySymbol}
             wallets={accounts}
             categories={categories}

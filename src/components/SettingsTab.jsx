@@ -1,6 +1,8 @@
 import React from 'react';
+import { CURRENCIES, formatCurrencyAmount, getCurrencyMeta } from '../currencies';
 import { getCategoryAccentColor } from '../analytics';
-import { ProgressBar, SegmentedControl } from './Controls';
+import { playQuickChip } from '../sounds';
+import { ProgressBar, SegmentedControl, SelectionChip } from './Controls';
 
 const THEME_OPTIONS = [
   { id: 'system', label: 'Auto' },
@@ -25,6 +27,8 @@ export function SettingsTab({
   themeMode,
   setThemeMode,
   onOpenThemesTab,
+  homeCurrency = 'INR',
+  onChangeHomeCurrency = null,
   soundEnabled,
   onToggleSound,
   settingsSection,
@@ -143,6 +147,38 @@ export function SettingsTab({
             onChange={onToggleSound}
           />
         </div>
+
+        {onChangeHomeCurrency && (
+          <div className={`pt-2.5 border-t border-dashed space-y-2 ${theme.divider}`}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Home Currency</p>
+                <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>
+                  Used for Insights total pill &amp; new wallets
+                </p>
+              </div>
+              <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-display font-bold shrink-0 ${theme.well} ${theme.textAccent}`}>
+                {getCurrencyMeta(homeCurrency).flag} {getCurrencyMeta(homeCurrency).code} ({getCurrencyMeta(homeCurrency).symbol})
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x no-scrollbar -mx-0.5 px-0.5 py-0.5">
+              {CURRENCIES.map((curr) => (
+                <SelectionChip
+                  key={curr.code}
+                  theme={theme}
+                  active={getCurrencyMeta(homeCurrency).code === curr.code}
+                  onClick={() => {
+                    playQuickChip();
+                    onChangeHomeCurrency(curr.code);
+                  }}
+                >
+                  <span>{curr.flag}</span>
+                  <span>{curr.code}</span>
+                </SelectionChip>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="lg:hidden">
@@ -305,9 +341,8 @@ export function SettingsTab({
                     <div className="flex items-center gap-1.5 tabular-nums shrink-0">
                       {category.type === 'expense' && (
                         <span className={`text-xs font-display font-bold mr-1 ${theme.textAccent}`}>
-                          {currencySymbol}
-                          {spent.toLocaleString('en-IN')}
-                          {budget > 0 ? ` / ${currencySymbol}${budget.toLocaleString('en-IN')}` : ''}
+                          {formatCurrencyAmount(spent, homeCurrency)}
+                          {budget > 0 ? ` / ${formatCurrencyAmount(budget, homeCurrency)}` : ''}
                         </span>
                       )}
                       <button
