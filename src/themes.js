@@ -115,12 +115,12 @@ export function isColorDark(hex) {
 export function getContrastInkColor(hex, isDark = true) {
   const clean = String(hex || '').replace('#', '');
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#0E0F13' : '#111318';
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#0C0F14' : '#0F172A';
   const lum = getRelativeLuminance(`#${full}`);
-  return lum > 0.179 ? (isDark ? '#0E0F13' : '#111318') : '#F7F8FA';
+  return lum > 0.179 ? (isDark ? '#0C0F14' : '#0F172A') : '#F8FAFC';
 }
 
-export function pickBestContrastInk(bgHex, darkCandidate = '#0E0F13', lightCandidate = '#FFFFFF') {
+export function pickBestContrastInk(bgHex, darkCandidate = '#0C0F14', lightCandidate = '#FFFFFF') {
   const darkHex = normalizeHex(darkCandidate);
   const lightHex = normalizeHex(lightCandidate);
   const darkRatio = getContrastRatio(bgHex, darkHex);
@@ -132,7 +132,7 @@ export function pickBestContrastInk(bgHex, darkCandidate = '#0E0F13', lightCandi
   return pureBlackRatio >= pureWhiteRatio ? '#000000' : '#FFFFFF';
 }
 
-export function ensureAccessibleColor(fgHex, bgHex, minRatio = 4.5, darkTarget = '#111318', lightTarget = '#F7F8FA') {
+export function ensureAccessibleColor(fgHex, bgHex, minRatio = 4.5, darkTarget = '#0F172A', lightTarget = '#F8FAFC') {
   const fg = normalizeHex(fgHex);
   const bg = normalizeHex(bgHex);
   if (getContrastRatio(fg, bg) >= minRatio) return fg;
@@ -156,324 +156,447 @@ export function ensureAccessibleColor(fgHex, bgHex, minRatio = 4.5, darkTarget =
 }
 
 export const OBSIDIAN_PALETTE = {
-  canvas: '#0E0F13',
-  surface: '#171920',
-  elevated: '#20242F',
-  well: '#12141A',
-  accent: '#C8FF2E',
-  textPrimary: '#F7F8FA',
-  textSecondary: '#A8B0C2',
-  textMuted: '#8B93A7',
-  outline: '#07080B',
-  border: '#262A36',
-  borderStrong: '#32384A',
-  income: '#22D38A',
-  expense: '#FF453A',
-  transfer: '#FFB800',
+  canvas: '#0C0F14',
+  surface: '#151922',
+  elevated: '#1D2330',
+  well: '#10141C',
+  accent: '#2DD4BF',
+  textPrimary: '#F3F6FA',
+  textSecondary: '#A3AEBF',
+  textMuted: '#8692A6',
+  outline: '#06080B',
+  border: '#242B38',
+  borderStrong: '#333C4D',
+  income: '#34D399',
+  expense: '#FB7185',
+  transfer: '#FBBF24',
   info: '#38BDF8',
-  incomeText: '#22D38A',
-  expenseText: '#FF453A',
-  transferText: '#FFB800',
+  incomeText: '#34D399',
+  expenseText: '#FB7185',
+  transferText: '#FBBF24',
   infoText: '#38BDF8',
-  dockBg: '#1E212B',
-  activeSurface: '#C8FF2E',
-  activeInk: '#0E0F13',
-  textAccent: '#C8FF2E',
-  focus: '#C8FF2E',
+  dockBg: '#191E29',
+  activeSurface: '#2DD4BF',
+  activeInk: '#061514',
+  textAccent: '#2DD4BF',
+  focus: '#2DD4BF',
   isSignatureLight: false
 };
 
 export const PORCELAIN_PALETTE = {
-  canvas: '#F3F5F8',
+  canvas: '#F4F7F9',
   surface: '#FFFFFF',
   elevated: '#FFFFFF',
-  well: '#E8ECF2',
-  accent: '#C8FF2E',
-  textPrimary: '#111318',
-  textSecondary: '#4B5263',
-  textMuted: '#5B6375',
-  outline: '#111318',
-  border: '#DFE2E8',
-  borderStrong: '#AEB3BC',
-  income: '#10B981',
-  expense: '#EF4444',
-  transfer: '#F59E0B',
-  info: '#0EA5E9',
-  incomeText: '#059669',
-  expenseText: '#DC2626',
-  transferText: '#D97706',
-  infoText: '#0284C7',
+  well: '#E8EFF4',
+  accent: '#0F766E',
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#5B687A',
+  outline: '#1E293B',
+  border: '#DDE4EC',
+  borderStrong: '#BCC7D6',
+  income: '#059669',
+  expense: '#E11D48',
+  transfer: '#D97706',
+  info: '#0284C7',
+  incomeText: '#047857',
+  expenseText: '#BE123C',
+  transferText: '#B45309',
+  infoText: '#0369A1',
   dockBg: '#FFFFFF',
-  activeSurface: '#111318',
-  activeInk: '#C8FF2E',
-  textAccent: '#111318',
-  focus: '#111318',
-  isSignatureLight: true
+  activeSurface: '#0F766E',
+  activeInk: '#FFFFFF',
+  textAccent: '#0F766E',
+  focus: '#0F766E',
+  isSignatureLight: false
+};
+
+const LEGACY_PRESET_ALIASES = {
+  'preset:midnight-indigo': 'preset:tokyo-night',
+  'preset:amoled-oled': 'default',
+  'preset:cyber-cherry': 'preset:sakura-noir',
+  'preset:espresso-amber': 'preset:gruvbox',
+  'preset:nordic-pine': 'preset:everforest',
+  'preset:dracula-violet': 'preset:linear-violet',
+  'preset:warm-sand': 'preset:flexoki',
+  'preset:matcha-cream': 'preset:everforest',
+  'preset:lavender-cloud': 'preset:catppuccin',
+  'preset:ocean-breeze': 'preset:nord',
+  'preset:crimson-noir': 'preset:rose-pine'
 };
 
 export const BUILT_IN_THEME_FAMILIES = [
   {
     id: 'default',
     family: 'default',
-    name: 'Velo Lime',
-    tagline: 'Signature Obsidian & Porcelain',
+    name: 'Carbon Mint',
+    tagline: 'Modern graphite & serene teal',
     nativeMode: 'dark',
     isSignature: true,
     dark: OBSIDIAN_PALETTE,
     light: PORCELAIN_PALETTE
   },
   {
-    id: 'midnight-indigo',
-    family: 'preset:midnight-indigo',
-    name: 'Midnight Indigo',
-    tagline: 'Slate indigo & sky cobalt',
+    id: 'catppuccin',
+    family: 'preset:catppuccin',
+    name: 'Catppuccin',
+    tagline: 'Mocha & Latte soothing pastels',
     nativeMode: 'dark',
     dark: {
-      canvas: '#0B1020',
-      surface: '#131A31',
-      well: '#0E1427',
-      accent: '#60A5FA',
-      textPrimary: '#F1F5FF',
-      outline: '#050811'
+      canvas: '#1E1E2E',
+      surface: '#26273A',
+      well: '#181825',
+      accent: '#CBA6F7',
+      textPrimary: '#CDD6F4',
+      outline: '#11111B',
+      border: '#313244',
+      income: '#A6E3A1',
+      expense: '#F38BA8',
+      transfer: '#F9E2AF',
+      info: '#89B4FA'
     },
     light: {
-      canvas: '#EEF4FF',
+      canvas: '#EFF1F5',
+      surface: '#FAFBFD',
+      well: '#E6E9EF',
+      accent: '#8839EF',
+      textPrimary: '#4C4F69',
+      outline: '#4C4F69',
+      border: '#CCD0DA',
+      income: '#40A02B',
+      expense: '#D20F39',
+      transfer: '#DF8E1D',
+      info: '#1E66F5'
+    }
+  },
+  {
+    id: 'rose-pine',
+    family: 'preset:rose-pine',
+    name: 'Rosé Pine',
+    tagline: 'Editorial plum, rose & dawn linen',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#191724',
+      surface: '#232033',
+      well: '#1F1D2E',
+      accent: '#EBBCBA',
+      textPrimary: '#E0DEF4',
+      outline: '#100F18',
+      border: '#332E47',
+      income: '#9CCFD8',
+      expense: '#EB6F92',
+      transfer: '#F6C177',
+      info: '#C4A7E7'
+    },
+    light: {
+      canvas: '#FAF4ED',
+      surface: '#FFFAF3',
+      well: '#F2E9E1',
+      accent: '#B4637A',
+      textPrimary: '#575279',
+      outline: '#464164',
+      border: '#DFDAD9',
+      income: '#286983',
+      expense: '#B4637A',
+      transfer: '#EA9D34',
+      info: '#907AA9'
+    }
+  },
+  {
+    id: 'tokyo-night',
+    family: 'preset:tokyo-night',
+    name: 'Tokyo Night',
+    tagline: 'Midnight cobalt & crisp silver day',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#1A1B26',
+      surface: '#24283B',
+      well: '#16161E',
+      accent: '#7AA2F7',
+      textPrimary: '#C0CAF5',
+      outline: '#0F1017',
+      border: '#323854',
+      income: '#9ECE6A',
+      expense: '#F7768E',
+      transfer: '#E0AF68',
+      info: '#7DCFFF'
+    },
+    light: {
+      canvas: '#E6E7ED',
+      surface: '#F7F8FB',
+      well: '#D9DBE4',
+      accent: '#2E7DE9',
+      textPrimary: '#24293F',
+      outline: '#24293F',
+      border: '#C4C8DA',
+      income: '#387068',
+      expense: '#C64343',
+      transfer: '#8C6C3E',
+      info: '#007197'
+    }
+  },
+  {
+    id: 'nord',
+    family: 'preset:nord',
+    name: 'Nord Frost',
+    tagline: 'Arctic slate & snow storm calm',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#242933',
+      surface: '#2E3440',
+      well: '#1F242D',
+      accent: '#88C0D0',
+      textPrimary: '#ECEFF4',
+      outline: '#181C24',
+      border: '#3B4252',
+      income: '#A3BE8C',
+      expense: '#BF616A',
+      transfer: '#EBCB8B',
+      info: '#81A1C1'
+    },
+    light: {
+      canvas: '#ECEFF4',
+      surface: '#F9FAFC',
+      well: '#E5E9F0',
+      accent: '#4C7699',
+      textPrimary: '#2E3440',
+      outline: '#2E3440',
+      border: '#D8DEE9',
+      income: '#5E8150',
+      expense: '#B3434E',
+      transfer: '#B57D2E',
+      info: '#5E81AC'
+    }
+  },
+  {
+    id: 'everforest',
+    family: 'preset:everforest',
+    name: 'Everforest',
+    tagline: 'Warm botanical moss & parchment',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#232A2E',
+      surface: '#2D353B',
+      well: '#1E2428',
+      accent: '#A7C080',
+      textPrimary: '#D3C6AA',
+      outline: '#171C1F',
+      border: '#3D484D',
+      income: '#83C092',
+      expense: '#E67E80',
+      transfer: '#DBBC7F',
+      info: '#7FBBB3'
+    },
+    light: {
+      canvas: '#F3EAD3',
+      surface: '#FDF6E3',
+      well: '#EAE0C8',
+      accent: '#5B8042',
+      textPrimary: '#3A464C',
+      outline: '#3A464C',
+      border: '#D8CEB8',
+      income: '#35A77C',
+      expense: '#C94E52',
+      transfer: '#B88326',
+      info: '#3A94C5'
+    }
+  },
+  {
+    id: 'gruvbox',
+    family: 'preset:gruvbox',
+    name: 'Gruvbox',
+    tagline: 'Retro espresso & sunlit sand',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#1D2021',
+      surface: '#282828',
+      well: '#181A1B',
+      accent: '#FABD2F',
+      textPrimary: '#EBDBB2',
+      outline: '#111213',
+      border: '#3C3836',
+      income: '#B8BB26',
+      expense: '#FB4934',
+      transfer: '#FE8019',
+      info: '#83A598'
+    },
+    light: {
+      canvas: '#F2E5BC',
+      surface: '#FBF1C7',
+      well: '#EBDBB2',
+      accent: '#AF3A03',
+      textPrimary: '#3C3836',
+      outline: '#3C3836',
+      border: '#D5C4A1',
+      income: '#79740E',
+      expense: '#9D0006',
+      transfer: '#B57614',
+      info: '#076678'
+    }
+  },
+  {
+    id: 'linear-violet',
+    family: 'preset:linear-violet',
+    name: 'Electric Violet',
+    tagline: 'Obsidian studio & crisp indigo',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#0B0D14',
+      surface: '#141724',
+      well: '#0F111B',
+      accent: '#8B7BFF',
+      textPrimary: '#F4F5FA',
+      outline: '#06070B',
+      border: '#252A3E',
+      income: '#34D399',
+      expense: '#FB7185',
+      transfer: '#FBBF24',
+      info: '#38BDF8'
+    },
+    light: {
+      canvas: '#F5F6FB',
       surface: '#FFFFFF',
-      well: '#DCE7FE',
-      accent: '#2563EB',
-      textPrimary: '#0F172A',
-      outline: '#0F172A'
+      well: '#EAECEF',
+      accent: '#5B52E6',
+      textPrimary: '#131624',
+      outline: '#1B1F33',
+      border: '#DFE2EE',
+      income: '#059669',
+      expense: '#E11D48',
+      transfer: '#D97706',
+      info: '#0284C7'
     }
   },
   {
-    id: 'amoled-oled',
-    family: 'preset:amoled-oled',
-    name: 'Pitch Mint',
-    tagline: 'Pure contrast & neon mint',
+    id: 'kanagawa',
+    family: 'preset:kanagawa',
+    name: 'Kanagawa',
+    tagline: 'Sumi ink wave & lotus washi',
     nativeMode: 'dark',
     dark: {
-      canvas: '#000000',
-      surface: '#0C0E12',
-      well: '#07080B',
-      accent: '#00FFA3',
-      textPrimary: '#FFFFFF',
-      outline: '#000000',
-      border: '#1F242D'
+      canvas: '#16161D',
+      surface: '#1F1F28',
+      well: '#121218',
+      accent: '#E6C384',
+      textPrimary: '#DCD7BA',
+      outline: '#0B0B10',
+      border: '#2A2A37',
+      income: '#98BB6C',
+      expense: '#E46876',
+      transfer: '#FFA066',
+      info: '#7E9CD8'
     },
     light: {
-      canvas: '#F5FBF8',
-      surface: '#FFFFFF',
-      well: '#E3F5EC',
-      accent: '#047857',
-      textPrimary: '#051A13',
-      outline: '#051A13'
+      canvas: '#F2ECBC',
+      surface: '#FAF6E2',
+      well: '#E7DBA0',
+      accent: '#4D699B',
+      textPrimary: '#2A2736',
+      outline: '#2A2736',
+      border: '#D5CEA3',
+      income: '#5E8046',
+      expense: '#C84053',
+      transfer: '#B36624',
+      info: '#4D699B'
     }
   },
   {
-    id: 'cyber-cherry',
-    family: 'preset:cyber-cherry',
-    name: 'Tokyo Neon',
-    tagline: 'Plum twilight & sakura pink',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#110B14',
-      surface: '#1B1220',
-      well: '#140D18',
-      accent: '#FF4D8D',
-      textPrimary: '#FFF5FA',
-      outline: '#08040A'
-    },
-    light: {
-      canvas: '#FFF2F7',
-      surface: '#FFFFFF',
-      well: '#FCE0EC',
-      accent: '#D91660',
-      textPrimary: '#240B16',
-      outline: '#240B16'
-    }
-  },
-  {
-    id: 'espresso-amber',
-    family: 'preset:espresso-amber',
-    name: 'Warm Espresso',
-    tagline: 'Roasted cocoa & amber gold',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#14100E',
-      surface: '#1F1815',
-      well: '#17120F',
-      accent: '#F59E0B',
-      textPrimary: '#FAF3EB',
-      outline: '#0A0706'
-    },
-    light: {
-      canvas: '#FBF5EC',
-      surface: '#FFFDF9',
-      well: '#F2E6D5',
-      accent: '#B45309',
-      textPrimary: '#23170E',
-      outline: '#23170E'
-    }
-  },
-  {
-    id: 'nordic-pine',
-    family: 'preset:nordic-pine',
-    name: 'Pine Forest',
-    tagline: 'Nordic moss & emerald',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#0B1412',
-      surface: '#12201C',
-      well: '#0D1815',
-      accent: '#34D399',
-      textPrimary: '#ECFDF5',
-      outline: '#050A09'
-    },
-    light: {
-      canvas: '#ECF6F2',
-      surface: '#FCFDFC',
-      well: '#D7EBE2',
-      accent: '#047857',
-      textPrimary: '#0B241B',
-      outline: '#0B241B'
-    }
-  },
-  {
-    id: 'dracula-violet',
-    family: 'preset:dracula-violet',
-    name: 'Velvet Violet',
-    tagline: 'Twilight slate & amethyst',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#13111C',
-      surface: '#1D192B',
-      well: '#161321',
-      accent: '#A78BFA',
-      textPrimary: '#F5F3FF',
-      outline: '#090710'
-    },
-    light: {
-      canvas: '#F5F2FF',
-      surface: '#FFFFFF',
-      well: '#E8E2FC',
-      accent: '#6D28D9',
-      textPrimary: '#1A1230',
-      outline: '#1A1230'
-    }
-  },
-  {
-    id: 'warm-sand',
-    family: 'preset:warm-sand',
-    name: 'Desert Sand',
-    tagline: 'Tactile clay & terracotta',
+    id: 'flexoki',
+    family: 'preset:flexoki',
+    name: 'Flexoki Paper',
+    tagline: 'Inky charcoal & warm book paper',
     nativeMode: 'light',
     dark: {
-      canvas: '#17120E',
-      surface: '#231B15',
-      well: '#1B1410',
-      accent: '#FB923C',
-      textPrimary: '#FFF6ED',
-      outline: '#0B0806'
+      canvas: '#100F0F',
+      surface: '#1C1B1A',
+      well: '#161514',
+      accent: '#DA702C',
+      textPrimary: '#CECDC3',
+      outline: '#080707',
+      border: '#282726',
+      income: '#879A39',
+      expense: '#D14D41',
+      transfer: '#D0A215',
+      info: '#4385BE'
     },
     light: {
-      canvas: '#F5EFE6',
-      surface: '#FFFDF9',
-      well: '#EAE1D3',
-      accent: '#EA580C',
-      textPrimary: '#1F1812',
-      outline: '#1F1812'
+      canvas: '#F2F0E5',
+      surface: '#FFFCF0',
+      well: '#E6E4D9',
+      accent: '#BC5215',
+      textPrimary: '#100F0F',
+      outline: '#1C1B1A',
+      border: '#DAD8CE',
+      income: '#66800B',
+      expense: '#AF3029',
+      transfer: '#AD8301',
+      info: '#205EA6'
     }
   },
   {
-    id: 'matcha-cream',
-    family: 'preset:matcha-cream',
-    name: 'Matcha Studio',
-    tagline: 'Botanical sage & green tea',
+    id: 'cupertino',
+    family: 'preset:cupertino',
+    name: 'Cupertino Sky',
+    tagline: 'Minimal charcoal & pure cloud',
     nativeMode: 'light',
     dark: {
-      canvas: '#0E1510',
-      surface: '#162119',
-      well: '#111A14',
-      accent: '#4ADE80',
-      textPrimary: '#F0FDF4',
-      outline: '#060A07'
+      canvas: '#111214',
+      surface: '#1C1D21',
+      well: '#16171A',
+      accent: '#3B9EFF',
+      textPrimary: '#F5F5F7',
+      outline: '#070809',
+      border: '#2C2E34',
+      income: '#30D158',
+      expense: '#FF453A',
+      transfer: '#FF9F0A',
+      info: '#64D2FF'
     },
     light: {
-      canvas: '#EEF4EE',
-      surface: '#FCFDFC',
-      well: '#DFEBDF',
-      accent: '#15803D',
-      textPrimary: '#112216',
-      outline: '#112216'
-    }
-  },
-  {
-    id: 'lavender-cloud',
-    family: 'preset:lavender-cloud',
-    name: 'Soft Lavender',
-    tagline: 'Orchid mist & deep plum',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#161021',
-      surface: '#211832',
-      well: '#1A1327',
-      accent: '#C084FC',
-      textPrimary: '#FAF5FF',
-      outline: '#0A0611'
-    },
-    light: {
-      canvas: '#F3F0FA',
+      canvas: '#F2F2F7',
       surface: '#FFFFFF',
-      well: '#E6E0F4',
-      accent: '#7C3AED',
-      textPrimary: '#18122B',
-      outline: '#18122B'
+      well: '#E5E5EA',
+      accent: '#0066CC',
+      textPrimary: '#1D1D1F',
+      outline: '#1D1D1F',
+      border: '#D1D1D6',
+      income: '#1D8F44',
+      expense: '#D70015',
+      transfer: '#C96A00',
+      info: '#0071A4'
     }
   },
   {
-    id: 'ocean-breeze',
-    family: 'preset:ocean-breeze',
-    name: 'Coastal Mist',
-    tagline: 'Deep tide & sea glass',
+    id: 'sakura-noir',
+    family: 'preset:sakura-noir',
+    name: 'Cyber Rose',
+    tagline: 'Plum twilight & blush porcelain',
     nativeMode: 'light',
     dark: {
-      canvas: '#08161E',
-      surface: '#0F232F',
-      well: '#0B1A24',
-      accent: '#38BDF8',
-      textPrimary: '#F0F9FF',
-      outline: '#040B10'
+      canvas: '#120E14',
+      surface: '#1D1722',
+      well: '#16121A',
+      accent: '#FB7185',
+      textPrimary: '#FAF3F6',
+      outline: '#09060B',
+      border: '#2E2536',
+      income: '#34D399',
+      expense: '#FF5470',
+      transfer: '#FBBF24',
+      info: '#60A5FA'
     },
     light: {
-      canvas: '#EDF6FA',
+      canvas: '#FDF4F6',
       surface: '#FFFFFF',
-      well: '#DCECF3',
-      accent: '#0369A1',
-      textPrimary: '#0C1E2C',
-      outline: '#0C1E2C'
-    }
-  },
-  {
-    id: 'crimson-noir',
-    family: 'preset:crimson-noir',
-    name: 'Swiss Studio',
-    tagline: 'Bauhaus vermilion & ink',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#120D0E',
-      surface: '#1D1517',
-      well: '#150F11',
-      accent: '#FF4D5A',
-      textPrimary: '#FFF5F6',
-      outline: '#070405'
-    },
-    light: {
-      canvas: '#F7F5F4',
-      surface: '#FFFFFF',
-      well: '#ECE8E6',
-      accent: '#DC2626',
-      textPrimary: '#181112',
-      outline: '#181112'
+      well: '#F7E4E9',
+      accent: '#D6285A',
+      textPrimary: '#24131B',
+      outline: '#24131B',
+      border: '#EED2DA',
+      income: '#059669',
+      expense: '#BE123C',
+      transfer: '#C26D0A',
+      info: '#0284C7'
     }
   }
 ];
@@ -487,7 +610,7 @@ export function createStarterPalette(mode = 'dark') {
     canvas: base.canvas,
     surface: base.surface,
     well: base.well,
-    accent: mode === 'light' ? '#2563EB' : '#C8FF2E',
+    accent: mode === 'light' ? '#0F766E' : '#2DD4BF',
     textPrimary: base.textPrimary,
     outline: base.outline,
     textMuted: null,
@@ -502,7 +625,7 @@ export function createStarterPalette(mode = 'dark') {
 export function deriveOppositePalette(sourcePalette, targetMode = 'light') {
   const src = sourcePalette || OBSIDIAN_PALETTE;
   const accentHsl = hexToHsl(src.accent || '#38BDF8');
-  const canvasHsl = hexToHsl(src.canvas || '#0E0F13');
+  const canvasHsl = hexToHsl(src.canvas || '#0C0F14');
   const baseHue = canvasHsl.s > 8 ? canvasHsl.h : accentHsl.h;
 
   const preserveOptionals = {
@@ -630,13 +753,13 @@ function ensureLightLuminance(hex, minLum = 0.48) {
 }
 
 function ensureTextContrastOnPair(rawText, surface, canvas, minRatio = 5.2) {
-  let text = ensureAccessibleColor(rawText, surface, minRatio, '#111318', '#F7F8FA');
+  let text = ensureAccessibleColor(rawText, surface, minRatio, '#0F172A', '#F8FAFC');
   if (getContrastRatio(text, canvas) < minRatio) {
-    text = ensureAccessibleColor(text, canvas, minRatio, '#111318', '#F7F8FA');
+    text = ensureAccessibleColor(text, canvas, minRatio, '#0F172A', '#F8FAFC');
   }
   if (getContrastRatio(text, surface) < minRatio || getContrastRatio(text, canvas) < minRatio) {
-    const darkTry = '#0E0F13';
-    const lightTry = '#F7F8FA';
+    const darkTry = '#0C0F14';
+    const lightTry = '#F8FAFC';
     const darkMin = Math.min(getContrastRatio(darkTry, surface), getContrastRatio(darkTry, canvas));
     const lightMin = Math.min(getContrastRatio(lightTry, surface), getContrastRatio(lightTry, canvas));
     return lightMin >= darkMin ? lightTry : darkTry;
@@ -693,7 +816,7 @@ function buildRandomDarkPalette(baseHue, accentHue, style) {
   well = ensureDarkLuminance(well, 0.18);
 
   const rawAccent = hslToHex(accentHue, randomInt(60, 96), randomInt(56, 76));
-  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, '#111318', '#F7F8FA');
+  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, '#0F172A', '#F8FAFC');
   const rawText = hslToHex(randomUnit() < 0.5 ? baseHue : accentHue, randomInt(10, 52), randomInt(91, 98));
   const textPrimary = ensureTextContrastOnPair(rawText, surface, canvas, 5.2);
 
@@ -758,7 +881,7 @@ function buildRandomLightPalette(lightBaseHue, lightAccentHue, style, accentMood
     accent = hslToHex(lightAccentHue, randomInt(72, 98), randomInt(54, 72));
   } else if (accentMood === 'deepJewel') {
     const raw = hslToHex(lightAccentHue, randomInt(62, 94), randomInt(32, 46));
-    accent = ensureAccessibleColor(raw, surface, 4.5, '#111318', '#FFFFFF');
+    accent = ensureAccessibleColor(raw, surface, 4.5, '#0F172A', '#FFFFFF');
   } else {
     accent = hslToHex(lightAccentHue, randomInt(58, 92), randomInt(38, 56));
   }
@@ -862,7 +985,7 @@ function sanitizeSinglePalette(rawPalette, targetMode) {
     canvas: normalizeHex(p.canvas, fallback.canvas),
     surface: normalizeHex(p.surface, fallback.surface),
     well: normalizeHex(p.well, fallback.well),
-    accent: normalizeHex(p.accent, targetMode === 'light' ? '#2563EB' : '#C8FF2E'),
+    accent: normalizeHex(p.accent, targetMode === 'light' ? '#0F766E' : '#2DD4BF'),
     textPrimary: normalizeHex(p.textPrimary, fallback.textPrimary),
     outline: normalizeHex(p.outline, fallback.outline),
     textMuted: sanitizeOptional(p.textMuted),
@@ -909,7 +1032,6 @@ export function sanitizeCustomTheme(raw, fallbackIndex = 1) {
     updatedAt: raw.updatedAt || new Date().toISOString(),
     dark,
     light,
-    // Keep palette alias pointing to dark for any legacy consumer compatibility.
     palette: dark
   };
 }
@@ -1013,12 +1135,13 @@ export function mergeCloudThemePayload(localState, remotePayload) {
   const remoteTs = Date.parse(remotePayload.updatedAt || '') || 0;
   const preferRemote = remoteTs > localTs;
 
-  const chosenFamily = preferRemote
+  const rawFamily = preferRemote
     ? String(remotePayload.family || 'default')
     : String(local.family || 'default');
+  const chosenFamily = LEGACY_PRESET_ALIASES[rawFamily] || rawFamily;
   const familyExists =
     chosenFamily === 'default' ||
-    chosenFamily.startsWith('preset:') ||
+    BUILT_IN_THEME_FAMILIES.some((item) => item.family === chosenFamily) ||
     mergedCustom.some((c) => `custom:${c.id}` === chosenFamily);
 
   const finalFamily = familyExists ? chosenFamily : 'default';
@@ -1061,33 +1184,34 @@ export function loadInitialThemePreferences(customThemes = []) {
   try {
     const rawPref = localStorage.getItem(THEME_KEY);
     const rawMode = localStorage.getItem(THEME_MODE_KEY);
+    const mappedPref = rawPref && LEGACY_PRESET_ALIASES[rawPref] ? LEGACY_PRESET_ALIASES[rawPref] : rawPref;
 
     if (rawMode === 'system' || rawMode === 'dark' || rawMode === 'light') {
       const family =
-        !rawPref || rawPref === 'system' || rawPref === 'dark' || rawPref === 'light'
+        !mappedPref || mappedPref === 'system' || mappedPref === 'dark' || mappedPref === 'light'
           ? 'default'
-          : rawPref;
+          : mappedPref;
       return { family, mode: rawMode };
     }
 
-    if (rawPref === 'system' || rawPref === 'dark' || rawPref === 'light') {
-      return { family: 'default', mode: rawPref };
+    if (mappedPref === 'system' || mappedPref === 'dark' || mappedPref === 'light') {
+      return { family: 'default', mode: mappedPref };
     }
 
-    if (rawPref && rawPref.startsWith('preset:')) {
-      const preset = BUILT_IN_THEME_FAMILIES.find((item) => item.family === rawPref);
+    if (mappedPref && mappedPref.startsWith('preset:')) {
+      const preset = BUILT_IN_THEME_FAMILIES.find((item) => item.family === mappedPref);
       return {
         family: preset ? preset.family : 'default',
         mode: preset?.nativeMode || 'dark'
       };
     }
 
-    if (rawPref && rawPref.startsWith('custom:')) {
-      const customId = rawPref.slice('custom:'.length);
+    if (mappedPref && mappedPref.startsWith('custom:')) {
+      const customId = mappedPref.slice('custom:'.length);
       const custom = customThemes.find((item) => item.id === customId);
       if (custom) {
         return {
-          family: rawPref,
+          family: mappedPref,
           mode: isColorDark(custom.dark.canvas) ? 'dark' : 'light'
         };
       }
@@ -1111,11 +1235,11 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
   const outline = normalizeHex(rawPalette?.outline, isDark ? mixHex(canvas, '#000000', 0.65) : baseDefaults.outline);
 
   const rawTextPrimary = normalizeHex(rawPalette?.textPrimary, baseDefaults.textPrimary);
-  const primaryOnSurface = ensureAccessibleColor(rawTextPrimary, surface, 4.5, '#111318', '#F7F8FA');
+  const primaryOnSurface = ensureAccessibleColor(rawTextPrimary, surface, 4.5, '#0F172A', '#F8FAFC');
   const textPrimary =
     getContrastRatio(primaryOnSurface, canvas) >= 4.5
       ? primaryOnSurface
-      : ensureAccessibleColor(primaryOnSurface, canvas, 4.5, '#111318', '#F7F8FA');
+      : ensureAccessibleColor(primaryOnSurface, canvas, 4.5, '#0F172A', '#F8FAFC');
 
   const elevated = normalizeHex(
     rawPalette?.elevated,
@@ -1125,20 +1249,20 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
   const rawTextSecondary = rawPalette?.textSecondary
     ? normalizeHex(rawPalette.textSecondary)
     : mixHex(textPrimary, surface, isDark ? 0.31 : 0.28);
-  const secOnSurface = ensureAccessibleColor(rawTextSecondary, surface, 4.2, '#111318', '#F7F8FA');
+  const secOnSurface = ensureAccessibleColor(rawTextSecondary, surface, 4.2, '#0F172A', '#F8FAFC');
   const textSecondary =
     getContrastRatio(secOnSurface, well) >= 4.2
       ? secOnSurface
-      : ensureAccessibleColor(secOnSurface, well, 4.2, '#111318', '#F7F8FA');
+      : ensureAccessibleColor(secOnSurface, well, 4.2, '#0F172A', '#F8FAFC');
 
   const rawTextMuted = rawPalette?.textMuted
     ? normalizeHex(rawPalette.textMuted)
     : mixHex(textPrimary, surface, isDark ? 0.44 : 0.42);
-  const mutedOnSurface = ensureAccessibleColor(rawTextMuted, surface, 3.6, '#111318', '#F7F8FA');
+  const mutedOnSurface = ensureAccessibleColor(rawTextMuted, surface, 3.6, '#0F172A', '#F8FAFC');
   const textMuted =
     getContrastRatio(mutedOnSurface, well) >= 3.5
       ? mutedOnSurface
-      : ensureAccessibleColor(mutedOnSurface, well, 3.5, '#111318', '#F7F8FA');
+      : ensureAccessibleColor(mutedOnSurface, well, 3.5, '#0F172A', '#F8FAFC');
 
   const border = rawPalette?.border
     ? normalizeHex(rawPalette.border)
@@ -1164,11 +1288,11 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
 
   const activeSurface = accent;
   const activeInk = pickBestContrastInk(activeSurface, outline, '#FFFFFF');
-  const accentOnSurface = ensureAccessibleColor(accent, surface, 4.5, outline, '#F7F8FA');
+  const accentOnSurface = ensureAccessibleColor(accent, surface, 4.5, outline, '#F8FAFC');
   const textAccent =
     getContrastRatio(accentOnSurface, well) >= 4.5
       ? accentOnSurface
-      : ensureAccessibleColor(accentOnSurface, well, 4.5, outline, '#F7F8FA');
+      : ensureAccessibleColor(accentOnSurface, well, 4.5, outline, '#F8FAFC');
   const focus = getContrastRatio(accent, canvas) >= 2.2 ? accent : outline;
   const dockBg = isDark ? mixHex(surface, elevated, 0.65) : surface;
 
@@ -1203,7 +1327,8 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
 }
 
 export function findThemeFamily(themeFamily = 'default', customThemes = []) {
-  const key = String(themeFamily || 'default');
+  const rawKey = String(themeFamily || 'default');
+  const key = LEGACY_PRESET_ALIASES[rawKey] || rawKey;
 
   if (key === 'default' || key === 'dark' || key === 'light' || key === 'system') {
     return { ...BUILT_IN_THEME_FAMILIES[0], isCustom: false };
@@ -1239,7 +1364,6 @@ export function resolveThemeDefinition(
   systemPrefersDarkOrCustom = true,
   maybeCustomThemes = []
 ) {
-  // Support legacy 3-arg call signature: resolveThemeDefinition(pref, systemPrefersDark, customThemes)
   let familyInput = themeFamilyOrLegacy;
   let modeInput = themeModeOrSystemBool;
   let systemPrefersDark = true;
@@ -1463,7 +1587,7 @@ export function buildCssVarsForPalette(palette) {
     '--v-halo-info-alpha': isDark ? '0.05' : '0.09',
     '--v-handle-color': isDark ? `rgba(${hexToRgbTriplet(p.textMuted)}, 0.45)` : `rgba(${outlineRgb}, 0.25)`,
     '--v-nav-lens-border': p.outline,
-    '--v-badge-on-outline': ensureAccessibleColor(p.accent, p.outline, 4.5, '#111318', '#FFFFFF'),
+    '--v-badge-on-outline': ensureAccessibleColor(p.accent, p.outline, 4.5, '#0F172A', '#FFFFFF'),
     '--v-edit-idle-bg': isDark ? p.elevated : p.well,
     '--v-edit-idle-hover': p.isSignatureLight ? p.textPrimary : p.textAccent
   };

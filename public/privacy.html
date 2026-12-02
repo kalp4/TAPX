@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0E0F13" />
+    <meta name="theme-color" content="#0C0F14" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,20 +14,21 @@
     <title>Privacy Policy — Velo</title>
     <style>
       :root {
-        --bg: #0E0F13;
-        --surface: #171920;
-        --surface-elevated: #20242F;
-        --well: #12141A;
-        --border-subtle: #262A36;
-        --outline: #07080B;
-        --lime: #C8FF2E;
-        --cream: #F7F8FA;
-        --text-primary: #F7F8FA;
-        --text-secondary: #A8B0C2;
-        --text-muted: #8B93A7;
-        --coral: #FF5470;
-        --mint: #22D38A;
-        --gold: #FFB800;
+        --bg: #0C0F14;
+        --surface: #151922;
+        --surface-elevated: #1D2330;
+        --well: #10141C;
+        --border-subtle: #242B38;
+        --outline: #06080B;
+        --accent: #2DD4BF;
+        --accent-ink: #061514;
+        --cream: #F3F6FA;
+        --text-primary: #F3F6FA;
+        --text-secondary: #A3AEBF;
+        --text-muted: #8692A6;
+        --coral: #FB7185;
+        --mint: #34D399;
+        --gold: #FBBF24;
         --sky: #38BDF8;
       }
 
@@ -38,7 +39,7 @@
       }
 
       :focus-visible {
-        outline: 2px solid var(--lime);
+        outline: 2px solid var(--accent);
         outline-offset: 2px;
       }
 
@@ -105,11 +106,11 @@
       .back-link {
         font-size: 13px;
         font-weight: 700;
-        color: #0E0F13;
+        color: var(--accent-ink);
         text-decoration: none;
         padding: 9px 16px;
         border-radius: 9999px;
-        background: var(--lime);
+        background: var(--accent);
         border: 2px solid var(--outline);
         box-shadow: 0 3px 0 var(--outline);
         transition: transform 0.1s ease, box-shadow 0.1s ease;
@@ -136,7 +137,7 @@
         font-weight: 700;
         letter-spacing: 0.05em;
         text-transform: uppercase;
-        color: #0E0F13;
+        color: var(--outline);
         background: var(--gold);
         border: 2px solid var(--outline);
         box-shadow: 0 2px 0 var(--outline);
@@ -161,8 +162,8 @@
       }
 
       .summary-card {
-        background: var(--lime);
-        color: #0E0F13;
+        background: var(--accent);
+        color: var(--accent-ink);
         border: 2.5px solid var(--outline);
         box-shadow: 0 5px 0 var(--outline);
         border-radius: 24px;
@@ -173,16 +174,16 @@
       .summary-card p {
         font-size: 14px;
         font-weight: 600;
-        color: #171920;
+        color: var(--accent-ink);
       }
 
       .summary-card strong {
-        color: #07080B;
+        color: var(--outline);
         font-weight: 800;
       }
 
       .summary-card a {
-        color: #07080B;
+        color: var(--outline);
         text-decoration: underline;
         font-weight: 700;
       }
@@ -200,7 +201,7 @@
         font-size: 18px;
         font-weight: 700;
         letter-spacing: -0.01em;
-        color: var(--lime);
+        color: var(--accent);
         margin-bottom: 10px;
       }
 
@@ -243,14 +244,14 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-size: 12.5px;
         background: var(--well);
-        color: var(--lime);
+        color: var(--accent);
         padding: 2px 6px;
         border-radius: 6px;
         border: 1px solid var(--border-subtle);
       }
 
       a {
-        color: var(--lime);
+        color: var(--accent);
         font-weight: 600;
         text-decoration: none;
       }
