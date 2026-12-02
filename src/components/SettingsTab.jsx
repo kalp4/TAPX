@@ -13,16 +13,6 @@ const SOUND_OPTIONS = [
   { id: false, label: '🔇 Muted' }
 ];
 
-const SURFACE_STYLE_OPTIONS = [
-  { id: 'tactile', label: 'Tactile' },
-  { id: 'flat', label: 'Flat' }
-];
-
-const AUTO_PRIVACY_OPTIONS = [
-  { id: false, label: 'Manual' },
-  { id: true, label: 'Auto' }
-];
-
 const SETTINGS_SECTIONS = [
   { id: 'shortcut', label: 'Shortcut Setup' },
   { id: 'budgets', label: 'Categories' }
@@ -34,10 +24,6 @@ export function SettingsTab({
   themePref,
   themeMode,
   setThemeMode,
-  surfaceStyle,
-  onChangeSurfaceStyle,
-  autoPrivacy,
-  onToggleAutoPrivacy,
   onOpenThemesTab,
   soundEnabled,
   onToggleSound,
@@ -141,36 +127,6 @@ export function SettingsTab({
               <span aria-hidden="true">›</span>
             </button>
           </div>
-        </div>
-
-        <div className={`pt-2.5 border-t border-dashed flex items-center justify-between gap-2 ${theme.divider}`}>
-          <div className="min-w-0">
-            <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Surface Depth</p>
-            <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>3D tactile shadows or flat minimal</p>
-          </div>
-          <SegmentedControl
-            theme={theme}
-            variant="compact"
-            soundMode="chip"
-            options={SURFACE_STYLE_OPTIONS}
-            value={surfaceStyle}
-            onChange={onChangeSurfaceStyle}
-          />
-        </div>
-
-        <div className={`pt-2.5 border-t border-dashed flex items-center justify-between gap-2 ${theme.divider}`}>
-          <div className="min-w-0">
-            <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Balance Privacy</p>
-            <p className={`text-[11px] font-medium truncate ${theme.textMuted}`}>Auto-hide balances on app switch</p>
-          </div>
-          <SegmentedControl
-            theme={theme}
-            variant="compact"
-            soundMode="chip"
-            options={AUTO_PRIVACY_OPTIONS}
-            value={autoPrivacy}
-            onChange={onToggleAutoPrivacy}
-          />
         </div>
 
         <div className={`pt-2.5 border-t border-dashed flex items-center justify-between ${theme.divider}`}>

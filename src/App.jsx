@@ -11,7 +11,6 @@ import {
   writeTransactionChange
 } from './ledger';
 import {
-  AUTO_PRIVACY_KEY,
   CUSTOM_THEMES_KEY,
   DEFAULT_ACCOUNTS_TEMPLATE,
   DEFAULT_CATEGORIES_TEMPLATE,
@@ -267,9 +266,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [surfaceStyle, setSurfaceStyle] = useState(() => {
     try { return localStorage.getItem(SURFACE_STYLE_KEY) === 'flat' ? 'flat' : 'tactile'; } catch { return 'tactile'; }
   });
-  const [autoPrivacy, setAutoPrivacy] = useState(() => {
-    try { return localStorage.getItem(AUTO_PRIVACY_KEY) === 'on'; } catch { return false; }
-  });
   const [themeSyncStatus, setThemeSyncStatus] = useState(() =>
     typeof navigator !== 'undefined' && navigator.onLine ? 'local' : 'offline'
   );
@@ -280,9 +276,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const userSettingsHasThemePrefsRef = useRef(false);
   const activeTabRef = useRef('pad');
   const [previewState, setPreviewState] = useState(null);
-  const [privacyMode, setPrivacyMode] = useState(() => {
-    try { return localStorage.getItem(PRIVACY_KEY) !== 'off'; } catch { return true; }
-  });
+  const [privacyMode, setPrivacyMode] = useState(true);
   const [soundEnabled, setSoundEnabledState] = useState(() => {
     try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
   });
@@ -302,11 +296,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   }, [surfaceStyle]);
 
   useEffect(() => {
-    try { localStorage.setItem(AUTO_PRIVACY_KEY, autoPrivacy ? 'on' : 'off'); } catch {}
-  }, [autoPrivacy]);
-
-  useEffect(() => {
-    if (!autoPrivacy) return;
     const hideBalances = () => {
       setPrivacyMode(true);
       try { localStorage.setItem(PRIVACY_KEY, 'on'); } catch {}
@@ -326,13 +315,12 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       window.removeEventListener('pagehide', hideBalances);
       window.removeEventListener('blur', onWindowBlur);
     };
-  }, [autoPrivacy]);
+  }, []);
 
   const themeSnapshotRef = useRef({
     family: themePref,
     mode: themeMode,
     surfaceStyle,
-    autoPrivacy,
     customThemes,
     updatedAt: themeUpdatedAtRef.current
   });
@@ -340,7 +328,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     family: themePref,
     mode: themeMode,
     surfaceStyle,
-    autoPrivacy,
     customThemes,
     updatedAt: themeUpdatedAtRef.current
   };
@@ -430,15 +417,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       const normalized = nextStyle === 'flat' ? 'flat' : 'tactile';
       setSurfaceStyle(normalized);
       scheduleCloudThemePush({ surfaceStyle: normalized });
-    },
-    [scheduleCloudThemePush]
-  );
-
-  const handleToggleAutoPrivacy = useCallback(
-    (enabled) => {
-      const next = Boolean(enabled);
-      setAutoPrivacy(next);
-      scheduleCloudThemePush({ autoPrivacy: next });
     },
     [scheduleCloudThemePush]
   );
@@ -583,10 +561,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       }
       if (event.key === SURFACE_STYLE_KEY) {
         setSurfaceStyle(event.newValue === 'flat' ? 'flat' : 'tactile');
-        return;
-      }
-      if (event.key === AUTO_PRIVACY_KEY) {
-        setAutoPrivacy(event.newValue === 'on');
         return;
       }
       if (event.key === THEME_UPDATED_AT_KEY) {
@@ -928,7 +902,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             setThemePref(mergedPrefs.family);
             setThemeMode(mergedPrefs.mode);
             setSurfaceStyle(mergedPrefs.surfaceStyle);
-            setAutoPrivacy(mergedPrefs.autoPrivacy);
             if (mergedPrefs.updatedAt) {
               themeUpdatedAtRef.current = mergedPrefs.updatedAt;
               try { localStorage.setItem(THEME_UPDATED_AT_KEY, mergedPrefs.updatedAt); } catch {}
@@ -945,8 +918,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             snap.customThemes.length > 0 ||
             snap.family !== 'default' ||
             snap.mode !== 'dark' ||
-            snap.surfaceStyle === 'flat' ||
-            Boolean(snap.autoPrivacy);
+            snap.surfaceStyle === 'flat';
           if (hasLocalPrefs) {
             const nowIso = snap.updatedAt || new Date().toISOString();
             themeUpdatedAtRef.current = nowIso;
@@ -2493,10 +2465,6 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 themePref={themePref}
                 themeMode={themeMode}
                 setThemeMode={handleSetThemeMode}
-                surfaceStyle={surfaceStyle}
-                onChangeSurfaceStyle={handleChangeSurfaceStyle}
-                autoPrivacy={autoPrivacy}
-                onToggleAutoPrivacy={handleToggleAutoPrivacy}
                 onOpenThemesTab={openThemesTab}
                 soundEnabled={soundEnabled}
                 onToggleSound={(enabled) => {

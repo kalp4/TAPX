@@ -336,7 +336,7 @@ function ColorSlotInput({ theme, label, hint, value, autoValue, isOptional = fal
 }
 
 const SURFACE_DEPTH_OPTIONS = [
-  { id: 'tactile', label: '3D Tactile' },
+  { id: 'tactile', label: 'Tactile' },
   { id: 'flat', label: 'Flat' }
 ];
 
@@ -692,6 +692,26 @@ export function ThemesTab({
             />
           </div>
         </div>
+
+        {onChangeSurfaceStyle && (
+          <div className={`px-3 py-2 rounded-2xl flex items-center justify-between gap-2 shrink-0 ${theme.cardSubtle}`}>
+            <div className="min-w-0">
+              <p className={`text-xs font-display font-bold ${theme.textPrimary}`}>Button Style</p>
+              <p className={`text-[10.5px] font-medium truncate ${theme.textMuted}`}>
+                3D tactile shadows or flat minimal buttons &amp; cards
+              </p>
+            </div>
+            <SegmentedControl
+              theme={theme}
+              variant="compact"
+              soundMode="chip"
+              ariaLabel="Button style"
+              options={SURFACE_DEPTH_OPTIONS}
+              value={surfaceStyle}
+              onChange={onChangeSurfaceStyle}
+            />
+          </div>
+        )}
       </div>
 
       {/* GALLERY VIEW */}
@@ -700,7 +720,7 @@ export function ThemesTab({
           key="themes-gallery"
           className="flex-1 min-h-0 custom-scroll space-y-3.5 pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6 animate-tab"
         >
-          {/* Quick Filter, Surface Style & Dual-Mode Info Strip */}
+          {/* Quick Filter & Dual-Mode Info Strip */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar py-0.5">
               {GALLERY_FILTERS.map((filter) => (
@@ -719,22 +739,9 @@ export function ThemesTab({
               ))}
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              {onChangeSurfaceStyle && (
-                <SegmentedControl
-                  theme={theme}
-                  variant="compact"
-                  soundMode="chip"
-                  ariaLabel="Surface depth style"
-                  options={SURFACE_DEPTH_OPTIONS}
-                  value={surfaceStyle}
-                  onChange={onChangeSurfaceStyle}
-                />
-              )}
-              <span className={`text-[11px] font-semibold ${theme.textMuted}`}>
-                Dark &amp; Light pairs
-              </span>
-            </div>
+            <span className={`text-[11px] font-semibold ${theme.textMuted}`}>
+              Every theme includes both Dark &amp; Light modes
+            </span>
           </div>
 
           {/* Custom Themes Section */}

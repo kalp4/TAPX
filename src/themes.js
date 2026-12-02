@@ -3,7 +3,6 @@ export const THEME_MODE_KEY = 'tapx_theme_mode';
 export const CUSTOM_THEMES_KEY = 'tapx_custom_themes_v1';
 export const THEME_PAINT_CACHE_KEY = 'tapx_theme_paint_v1';
 export const SURFACE_STYLE_KEY = 'tapx_surface_style_v1';
-export const AUTO_PRIVACY_KEY = 'tapx_auto_privacy_v1';
 export const THEME_UPDATED_AT_KEY = 'tapx_theme_updated_at_v1';
 
 const HEX_RE = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -684,7 +683,6 @@ export function buildCloudThemePayload({
   family = 'default',
   mode = 'dark',
   surfaceStyle = 'tactile',
-  autoPrivacy = false,
   customThemes = [],
   updatedAt = new Date().toISOString()
 } = {}) {
@@ -693,7 +691,6 @@ export function buildCloudThemePayload({
     family: String(family || 'default'),
     mode: mode === 'system' || mode === 'light' || mode === 'dark' ? mode : 'dark',
     surfaceStyle: surfaceStyle === 'flat' ? 'flat' : 'tactile',
-    autoPrivacy: Boolean(autoPrivacy),
     updatedAt,
     customThemes: (Array.isArray(customThemes) ? customThemes : []).slice(0, 12).map((item) => ({
       id: item.id,
@@ -714,7 +711,6 @@ export function mergeCloudThemePayload(localState, remotePayload) {
       family: local.family || 'default',
       mode: local.mode || 'dark',
       surfaceStyle: local.surfaceStyle === 'flat' ? 'flat' : 'tactile',
-      autoPrivacy: Boolean(local.autoPrivacy),
       customThemes: localCustom,
       updatedAt: local.updatedAt || '',
       changed: false,
@@ -767,7 +763,6 @@ export function mergeCloudThemePayload(localState, remotePayload) {
     : local.surfaceStyle === 'flat'
     ? 'flat'
     : 'tactile';
-  const finalAutoPrivacy = preferRemote ? Boolean(remotePayload.autoPrivacy) : Boolean(local.autoPrivacy);
   const finalUpdatedAt = preferRemote ? remotePayload.updatedAt : local.updatedAt || remotePayload.updatedAt || '';
 
   const customChanged =
@@ -778,14 +773,12 @@ export function mergeCloudThemePayload(localState, remotePayload) {
     customChanged ||
     finalFamily !== local.family ||
     finalMode !== local.mode ||
-    finalSurface !== local.surfaceStyle ||
-    finalAutoPrivacy !== Boolean(local.autoPrivacy);
+    finalSurface !== local.surfaceStyle;
 
   return {
     family: finalFamily,
     mode: finalMode,
     surfaceStyle: finalSurface,
-    autoPrivacy: finalAutoPrivacy,
     customThemes: mergedCustom,
     updatedAt: finalUpdatedAt,
     changed,

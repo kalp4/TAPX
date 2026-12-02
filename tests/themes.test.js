@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AUTO_PRIVACY_KEY,
   BUILT_IN_THEME_FAMILIES,
   CURATED_THEMES,
   CUSTOM_THEMES_KEY,
@@ -317,15 +316,13 @@ test('cloud theme payload builder and merge logic reconcile cross-device prefere
     family: `custom:${customB.id}`,
     mode: 'light',
     surfaceStyle: 'flat',
-    autoPrivacy: true,
     customThemes: [customB],
     updatedAt: '2026-10-03T08:00:00.000Z'
   });
 
   assert.equal(remotePayload.v, 1);
   assert.equal(remotePayload.surfaceStyle, 'flat');
-  assert.equal(remotePayload.autoPrivacy, true);
-  assert.ok(SURFACE_STYLE_KEY && AUTO_PRIVACY_KEY && THEME_UPDATED_AT_KEY);
+  assert.ok(SURFACE_STYLE_KEY && THEME_UPDATED_AT_KEY);
 
   // Remote is newer -> remote prefs win while merging custom packs from both devices
   const mergedRemoteWins = mergeCloudThemePayload(
@@ -333,7 +330,6 @@ test('cloud theme payload builder and merge logic reconcile cross-device prefere
       family: 'default',
       mode: 'dark',
       surfaceStyle: 'tactile',
-      autoPrivacy: false,
       customThemes: [customA],
       updatedAt: '2026-10-02T08:00:00.000Z'
     },
@@ -345,7 +341,6 @@ test('cloud theme payload builder and merge logic reconcile cross-device prefere
   assert.equal(mergedRemoteWins.family, `custom:${customB.id}`);
   assert.equal(mergedRemoteWins.mode, 'light');
   assert.equal(mergedRemoteWins.surfaceStyle, 'flat');
-  assert.equal(mergedRemoteWins.autoPrivacy, true);
   assert.equal(mergedRemoteWins.customThemes.length, 2);
 
   // Local is newer -> local prefs win and needsPush is flagged
@@ -354,7 +349,6 @@ test('cloud theme payload builder and merge logic reconcile cross-device prefere
       family: 'preset:cyber-cherry',
       mode: 'system',
       surfaceStyle: 'tactile',
-      autoPrivacy: false,
       customThemes: [customA],
       updatedAt: '2026-10-05T09:00:00.000Z'
     },
@@ -373,7 +367,6 @@ test('cloud theme payload builder and merge logic reconcile cross-device prefere
       family: 'default',
       mode: 'dark',
       surfaceStyle: 'tactile',
-      autoPrivacy: false,
       customThemes: [],
       updatedAt: '2026-10-01T00:00:00.000Z'
     },
