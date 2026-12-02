@@ -487,10 +487,29 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   const [isDockExpanded, setIsDockExpanded] = useState(false);
   const [scrubProgress, setScrubProgress] = useState(null);
   const navBarRef = useRef(null);
+  const navInnerRef = useRef(null);
   const dockTimerRef = useRef(null);
   const navPointerDownRef = useRef(false);
   const navStartXRef = useRef(0);
   const navScrubbingRef = useRef(false);
+
+  // Snap iOS Safari visual/layout viewport back to (0, 0) after software keyboard dismissal so fixed bars stay aligned.
+  useEffect(() => {
+    const snapViewport = () => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (window.scrollX !== 0 || window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    const onFocusOut = () => setTimeout(snapViewport, 60);
+    window.addEventListener('focusout', onFocusOut);
+    window.visualViewport?.addEventListener('resize', snapViewport);
+    return () => {
+      window.removeEventListener('focusout', onFocusOut);
+      window.visualViewport?.removeEventListener('resize', snapViewport);
+    };
+  }, []);
 
   // Domain & Multi-Currency Data
   const [settings, setSettings] = useState(cachedWorkspace?.settings || { currency: '₹', shortcut_token: '' });
@@ -1261,10 +1280,11 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
   );
 
   const resolveDockSlotIndex = useCallback((clientX) => {
-    if (!navBarRef.current) return 0;
-    const rect = navBarRef.current.getBoundingClientRect();
-    const slotWidth = (rect.width - 12) / 4;
-    return Math.max(0, Math.min(3, (clientX - rect.left - 6 - slotWidth / 2) / slotWidth));
+    const trackEl = navInnerRef.current || navBarRef.current;
+    if (!trackEl) return 0;
+    const rect = trackEl.getBoundingClientRect();
+    const slotWidth = Math.max(1, rect.width / 4);
+    return Math.max(0, Math.min(3, (clientX - rect.left - slotWidth / 2) / slotWidth));
   }, []);
 
   const onDockPointerDown = (event) => {
@@ -2492,10 +2512,20 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
     <div
       className={`h-full w-full ${theme.bg} ${theme.appFrame} lg:border-x-0 lg:shadow-none app-safe-top flex flex-col max-w-md md:max-w-4xl md:px-3 lg:px-0 lg:max-w-none lg:flex-row mx-auto overflow-hidden overscroll-x-none relative select-none`}
     >
+      {/* Solid opaque top safe-area shield so the status/notification bar stays crisp without translucent blur */}
+      <div
+        aria-hidden="true"
+        className="lg:hidden fixed inset-x-0 top-0 z-50 pointer-events-none"
+        style={{
+          height: 'env(safe-area-inset-top, 0px)',
+          backgroundColor: 'var(--v-canvas)'
+        }}
+      />
+
       {/* Desktop & iPad Landscape Left Sidebar Rail */}
       <aside
         aria-label="Workspace sidebar"
-        className={`hidden lg:flex lg:flex-col lg:w-[244px] xl:w-[268px] shrink-0 border-r px-5 pt-1 gap-4 overflow-y-auto custom-scroll ${theme.divider} ${theme.bg}`}
+        className={`hidden lg:flex lg:flex-col lg:w-[244px] xl:w-[268px] shrink-0 border-r px-5 pt-4 gap-4 overflow-y-auto custom-scroll ${theme.divider} ${theme.bg}`}
         style={{
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)'
         }}
@@ -2614,7 +2644,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           <div
             role="status"
             aria-live="polite"
-            className={`fixed lg:absolute left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+56px)] lg:top-2 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
+            className={`fixed lg:absolute left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+48px)] lg:top-3 z-[60] px-4 py-2 rounded-full text-xs font-display font-bold flex items-center gap-3 animate-tab ${theme.toastBg}`}
           >
             <span>{toast.message}</span>
             {toast.onUndo && (
@@ -2639,7 +2669,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         )}
 
         {/* Mobile & iPad Portrait Header */}
-        <header className="relative z-10 px-5 pt-0.5 pb-1.5 flex items-center justify-between gap-2 shrink-0 lg:hidden">
+        <header className={`relative z-20 px-5 pt-1 pb-1.5 flex items-center justify-between gap-2 shrink-0 lg:hidden ${theme.bg}`}>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className={`text-[11px] font-display font-bold uppercase tracking-wider ${theme.textSecondary}`}>
@@ -2672,7 +2702,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         </header>
 
         {/* Desktop & iPad Landscape Compact Workspace Header */}
-        <header className="hidden lg:flex items-center justify-between gap-3 px-7 xl:px-9 pt-1 pb-3 shrink-0">
+        <header className="hidden lg:flex items-center justify-between gap-3 px-7 xl:px-9 pt-3.5 pb-3 shrink-0">
           <div className="min-w-0">
             <h1 className={`text-xl font-display font-bold tracking-tight leading-none ${theme.textPrimary}`}>
               {desktopTabMeta.title}
@@ -3018,7 +3048,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
       <div
         aria-hidden="true"
         className={`lg:hidden pointer-events-none absolute inset-x-0 bottom-0 z-30 ${theme.dockScrim}`}
-        style={{ height: 'calc(88px + max(10px, env(safe-area-inset-bottom)))' }}
+        style={{ height: 'calc(80px + var(--v-dock-bottom, 10px))' }}
       />
 
       {/* Prevent clicks/taps on scrolled items obscured behind or beneath the navigation dock */}
@@ -3026,13 +3056,13 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
         aria-hidden="true"
         onClick={(e) => e.stopPropagation()}
         className="lg:hidden pointer-events-auto absolute inset-x-0 bottom-0 z-[35]"
-        style={{ height: 'calc(66px + max(10px, env(safe-area-inset-bottom)))' }}
+        style={{ height: 'calc(64px + var(--v-dock-bottom, 10px))' }}
       />
 
       {/* Floating Bottom Navigation Dock */}
       <div
         className="lg:hidden absolute inset-x-0 z-40 flex justify-center pointer-events-none px-4"
-        style={{ bottom: 'max(10px, env(safe-area-inset-bottom))' }}
+        style={{ bottom: 'var(--v-dock-bottom, 10px)' }}
       >
         <nav
           ref={navBarRef}
@@ -3042,61 +3072,61 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           onPointerMove={onDockPointerMove}
           onPointerUp={onDockPointerEnd}
           onPointerCancel={onDockPointerEnd}
-          className={`pointer-events-auto relative grid grid-cols-4 items-center w-full max-w-[388px] h-[60px] p-[5px] rounded-full touch-none transition-transform duration-300 spring-ease ${
+          className={`pointer-events-auto relative flex items-stretch w-full max-w-[388px] h-[60px] p-[5px] rounded-full touch-none transition-transform duration-300 spring-ease ${
             isDockExpanded ? 'scale-[1.02]' : 'scale-100'
           } ${theme.dockBar}`}
         >
-          <div
-            aria-hidden="true"
-            className={`absolute top-[5px] bottom-[5px] left-[5px] w-[calc(25%-2.5px)] rounded-full pointer-events-none z-20 ${theme.dockLens}`}
-            style={{
-              transition:
-                scrubProgress !== null
-                  ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
-                  : 'transform 360ms cubic-bezier(0.34, 1.45, 0.64, 1)',
-              transform: `translate3d(${visualLensIndex * 100}%, 0, 0) scale3d(${
-                scrubProgress !== null ? 1.06 : isDockExpanded ? 1.03 : 1.0
-              }, ${scrubProgress !== null ? 1.08 : isDockExpanded ? 1.04 : 1.0}, 1)`
-            }}
-          />
+          <div ref={navInnerRef} className="relative grid grid-cols-4 items-center w-full h-full">
+            <div
+              aria-hidden="true"
+              className={`absolute top-0 bottom-[2px] left-0 w-1/4 rounded-full pointer-events-none z-20 ${theme.dockLens}`}
+              style={{
+                transition:
+                  scrubProgress !== null
+                    ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
+                    : 'transform 360ms cubic-bezier(0.34, 1.45, 0.64, 1)',
+                transform: `translate3d(${visualLensIndex * 100}%, 0, 0) scale3d(${
+                  scrubProgress !== null ? 1.04 : isDockExpanded ? 1.02 : 1.0
+                }, ${scrubProgress !== null ? 1.06 : isDockExpanded ? 1.03 : 1.0}, 1)`
+              }}
+            />
 
-          {NAV_TABS.map((tab, index) => {
-            const active = navActiveTab === tab.id;
-            const proximity = Math.max(0, 1 - Math.abs(visualLensIndex - index));
-            const scale = 0.94 + proximity * 0.08 + (active && isDockExpanded ? 0.04 : 0);
+            {NAV_TABS.map((tab, index) => {
+              const active = navActiveTab === tab.id;
+              const proximity = Math.max(0, 1 - Math.abs(visualLensIndex - index));
+              const scale = 0.94 + proximity * 0.07 + (active && isDockExpanded ? 0.03 : 0);
 
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={tab.label}
-                onClick={() => selectTab(tab.id)}
-                className={`relative z-30 h-full flex flex-col items-center justify-center gap-[2px] rounded-full transition-colors duration-200 ${
-                  active ? theme.dockTextActive : theme.dockTextIdle
-                }`}
-              >
-                <div
-                  className="flex flex-col items-center justify-center gap-[2px]"
-                  style={{
-                    transition:
-                      scrubProgress !== null
-                        ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
-                        : 'transform 340ms cubic-bezier(0.34, 1.45, 0.64, 1)',
-                    transform: `scale3d(${scale.toFixed(3)}, ${scale.toFixed(3)}, 1) translate3d(0, ${
-                      active ? '-1px' : '0px'
-                    }, 0)`
-                  }}
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={tab.label}
+                  onClick={() => selectTab(tab.id)}
+                  className={`relative z-30 h-full pb-[2px] flex flex-col items-center justify-center rounded-full transition-colors duration-200 ${
+                    active ? theme.dockTextActive : theme.dockTextIdle
+                  }`}
                 >
-                  <NavIcon id={tab.id} active={active} isDark={isDark} lensColor={active ? theme.lensBgHex : ''} />
-                  <span className={`text-[10.5px] font-display leading-none tracking-tight ${active ? 'font-extrabold' : 'font-medium'}`}>
-                    {tab.label}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+                  <div
+                    className="flex flex-col items-center justify-center gap-[2px]"
+                    style={{
+                      transition:
+                        scrubProgress !== null
+                          ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
+                          : 'transform 340ms cubic-bezier(0.34, 1.45, 0.64, 1)',
+                      transform: `scale3d(${scale.toFixed(3)}, ${scale.toFixed(3)}, 1)`
+                    }}
+                  >
+                    <NavIcon id={tab.id} active={active} isDark={isDark} lensColor={active ? theme.lensBgHex : ''} />
+                    <span className={`text-[10.5px] font-display leading-none tracking-tight ${active ? 'font-extrabold' : 'font-medium'}`}>
+                      {tab.label}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </nav>
       </div>
     </div>

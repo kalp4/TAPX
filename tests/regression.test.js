@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   computeAnalytics,
   hasOAuthParamsInUrl,
@@ -247,4 +248,25 @@ test('computeAnalytics computes runway, streaks, category deltas, merchants, wal
   assert.equal(res.incomeBreakdown[0].name, 'Salary');
   assert.equal(res.p90Ticket, 1000);
   assert.ok(res.paretoTop20PctShare >= 60);
+});
+
+test('viewport safe-area, top shield, and dock lens invariants stay intact across builds', () => {
+  const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const indexCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const appJsx = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+
+  // Avoid fixed height: 100% competing with inset: 0 on body/#root (which causes bottom gaps on mobile Safari)
+  for (const source of [indexHtml, indexCss]) {
+    assert.ok(source.includes('100dvh'), 'Expected dynamic viewport height (100dvh) on root');
+    const bodyBlock = source.match(/body,\s*#root\s*\{[^}]*\}/);
+    assert.ok(bodyBlock, 'Expected body, #root rule');
+    assert.equal(bodyBlock[0].includes('height: 100%'), false, 'body, #root must use height: auto with inset: 0');
+    assert.ok(bodyBlock[0].includes('height: auto'), 'body, #root must set height: auto');
+  }
+
+  assert.ok(indexCss.includes('--v-dock-bottom:'), 'Expected shared --v-dock-bottom token');
+  assert.ok(/@layer utilities\s*\{[\s\S]*?\.app-safe-top\s*\{/.test(indexCss), '.app-safe-top must live inside @layer utilities');
+  assert.ok(appJsx.includes("height: 'env(safe-area-inset-top, 0px)'"), 'Expected opaque top safe-area shield');
+  assert.ok(appJsx.includes('--v-dock-bottom'), 'Expected dock positioning bound to --v-dock-bottom');
+  assert.ok(appJsx.includes('w-1/4 rounded-full pointer-events-none'), 'Expected inner 4-column lens track');
 });

@@ -916,7 +916,7 @@ export function KeypadTab({
 
       <div
         aria-hidden="true"
-        className="h-[calc(82px+max(10px,env(safe-area-inset-bottom)))] md:h-[calc(74px+max(10px,env(safe-area-inset-bottom)))] md:col-span-12 shrink-0 lg:hidden"
+        className="h-[calc(76px+var(--v-dock-bottom,10px))] md:h-[calc(70px+var(--v-dock-bottom,10px))] md:col-span-12 shrink-0 lg:hidden"
       />
     </div>
   );

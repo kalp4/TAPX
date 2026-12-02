@@ -493,7 +493,7 @@ export function AccountsTab({
         )}
 
         {/* Transaction Feed */}
-        <div className="flex-1 min-h-0 custom-scroll space-y-3 pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6">
+        <div className="flex-1 min-h-0 custom-scroll space-y-3 pb-[calc(86px+var(--v-dock-bottom,10px))] lg:pb-6">
         {groupedTransactions.length === 0 ? (
           <EmptyState
             theme={theme}

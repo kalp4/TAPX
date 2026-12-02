@@ -334,7 +334,7 @@ export function InsightsTab({
       : 100;
 
   const hasActivity = analyticsData.filteredTx.length > 0;
-  const scrollPaddingClass = 'pb-[calc(94px+max(10px,env(safe-area-inset-bottom)))] lg:pb-6';
+  const scrollPaddingClass = 'pb-[calc(86px+var(--v-dock-bottom,10px))] lg:pb-6';
   const subtleWellClass = theme.well;
 
   const getHeatmapClass = (cell) => {
