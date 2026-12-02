@@ -374,6 +374,7 @@ export function IconPicker({ selectedIcon, onSelectIcon, theme, defaultGroup = '
                 theme={theme}
                 active={active}
                 onClick={() => {
+                  playQuickChip();
                   setSearchQuery('');
                   setActiveGroup(group);
                 }}
@@ -399,7 +400,10 @@ export function IconPicker({ selectedIcon, onSelectIcon, theme, defaultGroup = '
                 type="button"
                 aria-label={`Select ${item.icon} icon`}
                 aria-pressed={selected}
-                onClick={() => onSelectIcon(item.icon)}
+                onClick={() => {
+                  playQuickChip();
+                  onSelectIcon(item.icon);
+                }}
                 className={`h-10 rounded-2xl flex items-center justify-center text-lg transition-colors tactile-press ${
                   selected ? theme.pillActive : 'hover:bg-current/10'
                 }`}

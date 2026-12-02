@@ -12,7 +12,7 @@ import {
   sanitizeCustomTheme,
   synthesizeFullPalette
 } from '../themes';
-import { playCopy, playError, playQuickChip, playSuccess } from '../sounds';
+import { playCopy, playError, playQuickChip, playSuccess, playSurprise } from '../sounds';
 import { SegmentedControl, SelectionChip } from './Controls';
 
 const STUDIO_VIEWS = [
@@ -314,7 +314,10 @@ function ColorSlotInput({ theme, label, hint, value, autoValue, isOptional = fal
         {isOptional && value && onReset && (
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => {
+              playQuickChip();
+              onReset();
+            }}
             title={`Reset ${label} to auto`}
             className={`px-2 py-1 rounded-full text-[10px] font-display font-bold tactile-press ${theme.pillIdle}`}
           >
@@ -1115,7 +1118,7 @@ export function ThemesTab({
                   <button
                     type="button"
                     onClick={() => {
-                      playQuickChip();
+                      playSurprise();
                       const pair = generateHarmoniousPalettePair();
                       setDraft((prev) => ({ ...prev, dark: pair.dark, light: pair.light }));
                     }}

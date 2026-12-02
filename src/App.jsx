@@ -93,7 +93,8 @@ import {
   playSuccess,
   playTabSwitch,
   playUndo,
-  setSoundEnabled
+  setSoundEnabled,
+  unlockAudio
 } from './sounds';
 import { BrandLogo, NavIcon } from './components/Controls';
 import { AuthScreen } from './components/AuthScreen';
@@ -303,6 +304,14 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   useEffect(() => {
     setSoundEnabled(soundEnabled);
+    if (!soundEnabled || typeof window === 'undefined') return undefined;
+    const warmUp = () => unlockAudio();
+    window.addEventListener('pointerdown', warmUp, { passive: true, once: true });
+    window.addEventListener('keydown', warmUp, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', warmUp);
+      window.removeEventListener('keydown', warmUp);
+    };
   }, [soundEnabled]);
 
   useEffect(() => {

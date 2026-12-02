@@ -1,4 +1,4 @@
-import { SOUND_KEY } from './constants';
+import { SOUND_KEY } from './constants.js';
 
 const HAPTIC_PATTERNS = {
   tick: 7,
@@ -18,8 +18,8 @@ const DIGIT_FREQUENCIES = {
   '7': 587.33,
   '8': 659.25,
   '9': 783.99,
-  '0': 440.0,
-  '.': 987.77
+  '0': 523.25,
+  '.': 1174.66
 };
 
 let audioContext = null;
@@ -157,8 +157,9 @@ function scheduleTone(
   gain.gain.linearRampToValueAtTime(volume, start + Math.min(attack, duration * 0.3));
   gain.gain.exponentialRampToValueAtTime(0.0001, end);
 
+  let filter = null;
   if (lowpassFreq) {
-    const filter = ctx.createBiquadFilter();
+    filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(lowpassFreq, start);
     osc.connect(filter);
@@ -168,6 +169,13 @@ function scheduleTone(
   }
 
   gain.connect(out);
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      if (filter) filter.disconnect();
+      gain.disconnect();
+    } catch {}
+  };
   osc.start(start);
   osc.stop(end + 0.02);
 }
@@ -198,6 +206,13 @@ function scheduleNoiseTransient(
   source.connect(filter);
   filter.connect(gain);
   gain.connect(out);
+  source.onended = () => {
+    try {
+      source.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+    } catch {}
+  };
   source.start(start);
   source.stop(end + 0.015);
 }
@@ -216,31 +231,130 @@ function withAudio(hapticStyle, synthesize) {
 
 export function playKeyTap(digit = '0') {
   withAudio(null, (engine) => {
-    const pitch = humanizeFrequency(DIGIT_FREQUENCIES[String(digit)] || 523.25);
-    scheduleNoiseTransient(engine, { duration: 0.006, volume: 0.09, freqStart: humanizeFrequency(2600, 0.06), q: 1.8 });
-    scheduleTone(engine, { freqStart: humanizeFrequency(195, 0.04), freqEnd: 78, duration: 0.036, volume: 0.22, attack: 0.002 });
-    scheduleTone(engine, { freqStart: pitch, freqEnd: pitch * 0.985, duration: 0.055, volume: 0.055, type: 'triangle', attack: 0.002, lowpassFreq: 2200 });
+    const key = String(digit);
+    const isDecimal = key === '.';
+    const pitch = humanizeFrequency(DIGIT_FREQUENCIES[key] || 523.25, 0.014);
+
+    // Crisp micro-switch click transient for snappy tactile bite
+    scheduleNoiseTransient(engine, {
+      duration: 0.0045,
+      volume: isDecimal ? 0.06 : 0.065,
+      freqStart: humanizeFrequency(isDecimal ? 3900 : 3400, 0.07),
+      q: 1.9
+    });
+
+    // Bouncy melodic marimba/pop voice (star of the tap)
+    scheduleTone(engine, {
+      freqStart: pitch * 1.045,
+      freqEnd: pitch * 0.992,
+      duration: isDecimal ? 0.044 : 0.052,
+      volume: isDecimal ? 0.115 : 0.128,
+      type: 'sine',
+      attack: 0.0015
+    });
+
+    // Subtle glassy harmonic shimmer so keys feel lively and fun
+    scheduleTone(engine, {
+      freqStart: pitch * 2,
+      freqEnd: pitch * 1.97,
+      duration: 0.024,
+      volume: isDecimal ? 0.032 : 0.025,
+      type: 'sine',
+      attack: 0.001
+    });
+
+    // Light warm grounding body (kept subtle to balance crisp highs without heavy bass)
+    if (!isDecimal) {
+      scheduleTone(engine, {
+        freqStart: humanizeFrequency(245, 0.04),
+        freqEnd: 145,
+        duration: 0.022,
+        volume: 0.055,
+        attack: 0.0015
+      });
+    }
   });
 }
 
 export function playKeyDelete() {
   withAudio(null, (engine) => {
-    scheduleNoiseTransient(engine, { duration: 0.009, volume: 0.08, freqStart: 1200, freqEnd: 700, q: 1.4 });
-    scheduleTone(engine, { freqStart: 180, freqEnd: 65, duration: 0.055, volume: 0.24, attack: 0.002 });
+    scheduleNoiseTransient(engine, { duration: 0.006, volume: 0.05, freqStart: 2200, freqEnd: 1200, q: 1.5 });
+    scheduleTone(engine, {
+      freqStart: humanizeFrequency(520, 0.03),
+      freqEnd: 295,
+      duration: 0.044,
+      volume: 0.11,
+      type: 'sine',
+      attack: 0.002
+    });
+    scheduleTone(engine, { freqStart: 230, freqEnd: 145, duration: 0.028, volume: 0.045, attack: 0.002 });
   });
 }
 
 export function playQuickChip() {
   withAudio(null, (engine) => {
-    scheduleNoiseTransient(engine, { duration: 0.004, volume: 0.055, filterType: 'highpass', freqStart: 3000, q: 1.0 });
-    scheduleTone(engine, { freqStart: humanizeFrequency(390, 0.03), freqEnd: humanizeFrequency(820, 0.03), duration: 0.046, volume: 0.14, attack: 0.003 });
+    scheduleNoiseTransient(engine, { duration: 0.0035, volume: 0.042, filterType: 'highpass', freqStart: 3600, q: 0.9 });
+    scheduleTone(engine, {
+      freqStart: humanizeFrequency(510, 0.045),
+      freqEnd: humanizeFrequency(960, 0.045),
+      duration: 0.042,
+      volume: 0.12,
+      type: 'sine',
+      attack: 0.0025
+    });
+    scheduleTone(engine, {
+      freqStart: humanizeFrequency(1360, 0.04),
+      freqEnd: 1520,
+      duration: 0.026,
+      delay: 0.008,
+      volume: 0.024,
+      type: 'sine',
+      attack: 0.002
+    });
+    scheduleTone(engine, { freqStart: 280, freqEnd: 210, duration: 0.018, volume: 0.032, attack: 0.0015 });
   });
 }
 
 export function playTabSwitch() {
   withAudio('tick', (engine) => {
-    scheduleNoiseTransient(engine, { duration: 0.004, volume: 0.085, freqStart: 2200, q: 2.2 });
-    scheduleTone(engine, { freqStart: 270, freqEnd: 460, duration: 0.038, volume: 0.14, type: 'triangle', attack: 0.002, lowpassFreq: 1600 });
+    scheduleNoiseTransient(engine, { duration: 0.004, volume: 0.06, freqStart: humanizeFrequency(2900, 0.05), q: 2.0 });
+    scheduleTone(engine, {
+      freqStart: humanizeFrequency(450, 0.025),
+      freqEnd: humanizeFrequency(740, 0.025),
+      duration: 0.036,
+      volume: 0.105,
+      type: 'triangle',
+      attack: 0.002,
+      lowpassFreq: 3200
+    });
+    scheduleTone(engine, { freqStart: 250, freqEnd: 175, duration: 0.022, volume: 0.04, attack: 0.002 });
+  });
+}
+
+export function playSurprise() {
+  withAudio('tick', (engine) => {
+    const notes = [587.33, 783.99, 1046.5];
+    notes.forEach((baseFreq, idx) => {
+      const freq = humanizeFrequency(baseFreq, 0.018);
+      const delay = idx * 0.028;
+      scheduleTone(engine, {
+        freqStart: freq * 0.96,
+        freqEnd: freq * 1.01,
+        duration: 0.065 + idx * 0.02,
+        delay,
+        volume: 0.095,
+        type: 'sine',
+        attack: 0.002
+      });
+      scheduleTone(engine, {
+        freqStart: freq * 2,
+        duration: 0.04,
+        delay,
+        volume: 0.024,
+        type: 'sine',
+        attack: 0.0015
+      });
+    });
   });
 }
 
@@ -248,69 +362,73 @@ export function playSuccess(kind = 'expense') {
   withAudio('success', (engine) => {
     if (kind === 'income') {
       [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((freq, idx) => {
-        const delay = idx * 0.042;
-        scheduleTone(engine, { freqStart: freq, duration: 0.24 + idx * 0.03, delay, volume: 0.11, type: 'triangle', lowpassFreq: 3800 });
-        scheduleTone(engine, { freqStart: freq * 2, duration: 0.14, delay, volume: 0.035, attack: 0.003 });
+        const delay = idx * 0.038;
+        scheduleTone(engine, { freqStart: freq, duration: 0.22 + idx * 0.025, delay, volume: 0.1, type: 'triangle', lowpassFreq: 4200 });
+        scheduleTone(engine, { freqStart: freq * 2, duration: 0.13, delay, volume: 0.028, attack: 0.003 });
       });
-      scheduleTone(engine, { freqStart: 130.81, duration: 0.22, volume: 0.14, attack: 0.01 });
+      scheduleTone(engine, { freqStart: 261.63, duration: 0.18, volume: 0.055, attack: 0.008 });
       return;
     }
 
     if (kind === 'transfer') {
-      scheduleNoiseTransient(engine, { duration: 0.11, volume: 0.075, freqStart: 450, freqEnd: 1900, q: 1.5 });
-      scheduleTone(engine, { freqStart: 392, freqEnd: 587.33, duration: 0.09, delay: 0.02, volume: 0.13, attack: 0.005 });
-      scheduleTone(engine, { freqStart: 783.99, duration: 0.18, delay: 0.085, volume: 0.12, type: 'triangle', attack: 0.003, lowpassFreq: 3200 });
-      scheduleTone(engine, { freqStart: 1567.98, duration: 0.12, delay: 0.085, volume: 0.035 });
+      scheduleNoiseTransient(engine, { duration: 0.095, volume: 0.055, freqStart: 750, freqEnd: 2400, q: 1.5 });
+      scheduleTone(engine, { freqStart: 493.88, freqEnd: 739.99, duration: 0.08, delay: 0.018, volume: 0.1, attack: 0.004 });
+      scheduleTone(engine, { freqStart: 987.77, duration: 0.17, delay: 0.075, volume: 0.11, type: 'triangle', attack: 0.003, lowpassFreq: 3600 });
+      scheduleTone(engine, { freqStart: 1975.53, duration: 0.11, delay: 0.075, volume: 0.03 });
       return;
     }
 
     if (kind === 'save') {
-      scheduleTone(engine, { freqStart: 739.99, duration: 0.13, volume: 0.11, attack: 0.003 });
-      scheduleTone(engine, { freqStart: 987.77, duration: 0.22, delay: 0.06, volume: 0.13, attack: 0.003 });
-      scheduleTone(engine, { freqStart: 1975.53, duration: 0.15, delay: 0.06, volume: 0.035, attack: 0.002 });
+      scheduleNoiseTransient(engine, { duration: 0.0035, volume: 0.045, filterType: 'highpass', freqStart: 3200 });
+      scheduleTone(engine, { freqStart: 739.99, duration: 0.11, volume: 0.1, attack: 0.0025 });
+      scheduleTone(engine, { freqStart: 987.77, duration: 0.19, delay: 0.052, volume: 0.115, attack: 0.0025 });
+      scheduleTone(engine, { freqStart: 1975.53, duration: 0.13, delay: 0.054, volume: 0.03, attack: 0.002 });
       return;
     }
 
-    scheduleNoiseTransient(engine, { duration: 0.006, volume: 0.08, freqStart: 2800, q: 2.0 });
-    scheduleTone(engine, { freqStart: 220, freqEnd: 95, duration: 0.04, volume: 0.16, attack: 0.002 });
-    scheduleTone(engine, { freqStart: 987.77, duration: 0.11, delay: 0.015, volume: 0.11, type: 'triangle', attack: 0.002, lowpassFreq: 4200 });
-    scheduleTone(engine, { freqStart: 1318.51, duration: 0.24, delay: 0.07, volume: 0.12, attack: 0.002 });
-    scheduleTone(engine, { freqStart: 2637.02, duration: 0.18, delay: 0.072, volume: 0.04, attack: 0.002 });
+    scheduleNoiseTransient(engine, { duration: 0.005, volume: 0.055, freqStart: 3200, q: 2.0 });
+    scheduleTone(engine, { freqStart: 280, freqEnd: 165, duration: 0.028, volume: 0.055, attack: 0.002 });
+    scheduleTone(engine, { freqStart: 987.77, duration: 0.095, delay: 0.012, volume: 0.105, type: 'triangle', attack: 0.002, lowpassFreq: 4200 });
+    scheduleTone(engine, { freqStart: 1318.51, duration: 0.21, delay: 0.062, volume: 0.115, attack: 0.002 });
+    scheduleTone(engine, { freqStart: 2637.02, duration: 0.15, delay: 0.064, volume: 0.032, attack: 0.002 });
   });
 }
 
 export function playDelete() {
   withAudio('soft', (engine) => {
-    scheduleNoiseTransient(engine, { duration: 0.025, volume: 0.07, freqStart: 1500, freqEnd: 500, q: 1.2 });
-    scheduleTone(engine, { freqStart: 380, freqEnd: 115, duration: 0.095, volume: 0.16, type: 'triangle', attack: 0.003, lowpassFreq: 1400 });
+    scheduleNoiseTransient(engine, { duration: 0.022, volume: 0.055, freqStart: 1850, freqEnd: 780, q: 1.3 });
+    scheduleTone(engine, { freqStart: 540, freqEnd: 240, duration: 0.078, volume: 0.11, type: 'triangle', attack: 0.003, lowpassFreq: 2400 });
+    scheduleTone(engine, { freqStart: 225, freqEnd: 140, duration: 0.045, volume: 0.045, attack: 0.003 });
   });
 }
 
 export function playUndo() {
   withAudio('light', (engine) => {
-    scheduleTone(engine, { freqStart: 220, freqEnd: 520, duration: 0.065, volume: 0.13, attack: 0.003 });
-    scheduleTone(engine, { freqStart: 520, freqEnd: 780, duration: 0.095, delay: 0.055, volume: 0.12, type: 'triangle', attack: 0.003, lowpassFreq: 2600 });
+    scheduleTone(engine, { freqStart: 392, freqEnd: 659.25, duration: 0.055, volume: 0.105, attack: 0.0025 });
+    scheduleTone(engine, { freqStart: 659.25, freqEnd: 987.77, duration: 0.085, delay: 0.048, volume: 0.105, type: 'triangle', attack: 0.0025, lowpassFreq: 3200 });
+    scheduleTone(engine, { freqStart: 1567.98, duration: 0.05, delay: 0.05, volume: 0.024, attack: 0.002 });
   });
 }
 
 export function playError() {
   withAudio('error', (engine) => {
-    scheduleTone(engine, { freqStart: 210, freqEnd: 135, duration: 0.065, volume: 0.16, type: 'triangle', attack: 0.002, lowpassFreq: 900 });
-    scheduleTone(engine, { freqStart: 165, freqEnd: 105, duration: 0.085, delay: 0.08, volume: 0.17, type: 'triangle', attack: 0.002, lowpassFreq: 800 });
+    scheduleNoiseTransient(engine, { duration: 0.005, volume: 0.035, freqStart: 1400, q: 1.4 });
+    scheduleTone(engine, { freqStart: 320, freqEnd: 230, duration: 0.055, volume: 0.105, type: 'triangle', attack: 0.002, lowpassFreq: 1650 });
+    scheduleTone(engine, { freqStart: 255, freqEnd: 175, duration: 0.075, delay: 0.072, volume: 0.11, type: 'triangle', attack: 0.002, lowpassFreq: 1500 });
   });
 }
 
 export function playModalOpen() {
   withAudio(null, (engine) => {
-    scheduleNoiseTransient(engine, { duration: 0.04, volume: 0.04, freqStart: 600, freqEnd: 1500, q: 1.0 });
-    scheduleTone(engine, { freqStart: 240, freqEnd: 410, duration: 0.06, volume: 0.08, attack: 0.005 });
+    scheduleNoiseTransient(engine, { duration: 0.035, volume: 0.035, freqStart: 900, freqEnd: 2200, q: 1.0 });
+    scheduleTone(engine, { freqStart: 440, freqEnd: 680, duration: 0.055, volume: 0.075, attack: 0.004 });
   });
 }
 
 export function playCopy() {
   withAudio('tick', (engine) => {
-    scheduleNoiseTransient(engine, { duration: 0.004, volume: 0.07, filterType: 'highpass', freqStart: 2600 });
-    scheduleTone(engine, { freqStart: 980, duration: 0.035, volume: 0.09, attack: 0.002 });
-    scheduleTone(engine, { freqStart: 1480, duration: 0.06, delay: 0.04, volume: 0.1, attack: 0.002 });
+    scheduleNoiseTransient(engine, { duration: 0.004, volume: 0.05, filterType: 'highpass', freqStart: 3000 });
+    scheduleTone(engine, { freqStart: 987.77, duration: 0.032, volume: 0.085, attack: 0.002 });
+    scheduleTone(engine, { freqStart: 1479.98, duration: 0.06, delay: 0.038, volume: 0.095, attack: 0.002 });
   });
 }

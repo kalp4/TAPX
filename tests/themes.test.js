@@ -225,8 +225,35 @@ test('deriveOppositePalette and generateHarmoniousPalettePair always produce acc
   assert.ok(getContrastRatio(synthLight.textPrimary, synthLight.surface) >= 4.5);
   assert.ok(getContrastRatio(synthLight.activeInk, synthLight.activeSurface) >= 4.5);
 
-  for (let i = 0; i < 20; i++) {
+  const darkCanvases = new Set();
+  const darkSurfaces = new Set();
+  const lightCanvases = new Set();
+  const lightSurfaces = new Set();
+  const lightOutlines = new Set();
+  let previousSerialized = '';
+
+  for (let i = 0; i < 40; i++) {
     const pair = generateHarmoniousPalettePair();
+    const serialized = JSON.stringify(pair);
+    assert.notEqual(serialized, previousSerialized, 'Consecutive Surprise Pair rolls must differ');
+    previousSerialized = serialized;
+
+    darkCanvases.add(pair.dark.canvas);
+    darkSurfaces.add(pair.dark.surface);
+    lightCanvases.add(pair.light.canvas);
+    lightSurfaces.add(pair.light.surface);
+    lightOutlines.add(pair.light.outline);
+
+    assert.equal(isColorDark(pair.dark.canvas), true);
+    assert.equal(isColorDark(pair.dark.surface), true);
+    assert.equal(isColorDark(pair.light.canvas), false);
+    assert.equal(isColorDark(pair.light.surface), false);
+
+    assert.ok(getContrastRatio(pair.dark.textPrimary, pair.dark.surface) >= 4.5);
+    assert.ok(getContrastRatio(pair.dark.textPrimary, pair.dark.canvas) >= 4.5);
+    assert.ok(getContrastRatio(pair.light.textPrimary, pair.light.surface) >= 4.5);
+    assert.ok(getContrastRatio(pair.light.textPrimary, pair.light.canvas) >= 4.5);
+
     const d = synthesizeFullPalette(pair.dark);
     const l = synthesizeFullPalette(pair.light);
     assert.equal(d.isDark, true);
@@ -236,6 +263,12 @@ test('deriveOppositePalette and generateHarmoniousPalettePair always produce acc
     assert.ok(getContrastRatio(d.activeInk, d.activeSurface) >= 4.5);
     assert.ok(getContrastRatio(l.activeInk, l.activeSurface) >= 4.5);
   }
+
+  assert.ok(darkCanvases.size >= 15, `Expected diverse dark canvases, got ${darkCanvases.size}`);
+  assert.ok(darkSurfaces.size >= 15, `Expected diverse dark surfaces, got ${darkSurfaces.size}`);
+  assert.ok(lightCanvases.size >= 15, `Expected diverse light canvases, got ${lightCanvases.size}`);
+  assert.ok(lightSurfaces.size >= 10, `Expected diverse light surfaces beyond #FFFFFF, got ${lightSurfaces.size}`);
+  assert.ok(lightOutlines.size >= 10, `Expected diverse light outlines, got ${lightOutlines.size}`);
 });
 
 test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars and token classes', () => {

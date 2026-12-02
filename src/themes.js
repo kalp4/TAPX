@@ -552,34 +552,305 @@ export function deriveOppositePalette(sourcePalette, targetMode = 'light') {
   };
 }
 
-export function generateHarmoniousPalettePair() {
-  const baseHue = Math.floor(Math.random() * 360);
-  const accentHue = (baseHue + [0, 35, 145, 210][Math.floor(Math.random() * 4)]) % 360;
+const HARMONY_MODES = ['monochrome', 'analogous', 'triadic', 'split', 'complement', 'duotone'];
+const DARK_SURPRISE_STYLES = ['amoled', 'jewel', 'slate', 'duotone', 'velvet'];
+const LIGHT_SURPRISE_STYLES = ['tintedPaper', 'pastelCards', 'crispStudio', 'editorialWarm', 'colorblock'];
+const LIGHT_ACCENT_MOODS = ['deepJewel', 'brightPop', 'balanced'];
+let lastSurpriseSignature = null;
 
-  const dark = {
-    canvas: hslToHex(baseHue, 26, 7),
-    surface: hslToHex(baseHue, 24, 12),
-    well: hslToHex(baseHue, 26, 9),
-    accent: hslToHex(accentHue, 88, 64),
-    textPrimary: hslToHex(baseHue, 20, 97),
-    outline: hslToHex(baseHue, 32, 3),
+function randomUnit() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] / 4294967296;
+    }
+  } catch {}
+  return Math.random();
+}
+
+function randomInt(min, max) {
+  const lo = Math.ceil(min);
+  const hi = Math.floor(max);
+  return Math.floor(randomUnit() * (hi - lo + 1)) + lo;
+}
+
+function pickRandom(items) {
+  return items[Math.floor(randomUnit() * items.length)];
+}
+
+function wrapHue(hue) {
+  return ((Math.round(hue) % 360) + 360) % 360;
+}
+
+function hueDistance(a, b) {
+  const diff = Math.abs(wrapHue(a) - wrapHue(b));
+  return diff > 180 ? 360 - diff : diff;
+}
+
+function pickHarmonizedHue(baseHue, mode) {
+  const dir = randomUnit() < 0.5 ? -1 : 1;
+  switch (mode) {
+    case 'monochrome':
+      return wrapHue(baseHue + randomInt(-14, 14));
+    case 'analogous':
+      return wrapHue(baseHue + dir * randomInt(25, 55));
+    case 'triadic':
+      return wrapHue(baseHue + dir * randomInt(108, 134));
+    case 'split':
+      return wrapHue(baseHue + dir * randomInt(140, 166));
+    case 'complement':
+      return wrapHue(baseHue + randomInt(168, 195));
+    case 'duotone':
+    default:
+      return wrapHue(baseHue + randomInt(55, 305));
+  }
+}
+
+function ensureDarkLuminance(hex, maxLum = 0.14) {
+  let candidate = normalizeHex(hex);
+  if (getRelativeLuminance(candidate) <= maxLum) return candidate;
+  const { h, s, l } = hexToHsl(candidate);
+  for (let nextL = Math.min(l, 22); nextL >= 0; nextL -= 2) {
+    candidate = hslToHex(h, s, nextL);
+    if (getRelativeLuminance(candidate) <= maxLum) return candidate;
+  }
+  return '#0A0B0F';
+}
+
+function ensureLightLuminance(hex, minLum = 0.48) {
+  let candidate = normalizeHex(hex);
+  if (getRelativeLuminance(candidate) >= minLum) return candidate;
+  const { h, s, l } = hexToHsl(candidate);
+  for (let nextL = Math.max(l, 78); nextL <= 100; nextL += 2) {
+    candidate = hslToHex(h, s, nextL);
+    if (getRelativeLuminance(candidate) >= minLum) return candidate;
+  }
+  return '#F8FAFC';
+}
+
+function ensureTextContrastOnPair(rawText, surface, canvas, minRatio = 5.2) {
+  let text = ensureAccessibleColor(rawText, surface, minRatio, '#111318', '#F7F8FA');
+  if (getContrastRatio(text, canvas) < minRatio) {
+    text = ensureAccessibleColor(text, canvas, minRatio, '#111318', '#F7F8FA');
+  }
+  if (getContrastRatio(text, surface) < minRatio || getContrastRatio(text, canvas) < minRatio) {
+    const darkTry = '#0E0F13';
+    const lightTry = '#F7F8FA';
+    const darkMin = Math.min(getContrastRatio(darkTry, surface), getContrastRatio(darkTry, canvas));
+    const lightMin = Math.min(getContrastRatio(lightTry, surface), getContrastRatio(lightTry, canvas));
+    return lightMin >= darkMin ? lightTry : darkTry;
+  }
+  return text;
+}
+
+function buildRandomDarkPalette(baseHue, accentHue, style) {
+  let canvas;
+  let surface;
+  let well;
+  let outline;
+  let border = null;
+
+  if (style === 'amoled') {
+    const canvasL = randomInt(0, 3);
+    canvas = hslToHex(baseHue, randomInt(0, 18), canvasL);
+    surface = hslToHex(baseHue, randomInt(10, 34), canvasL + randomInt(7, 10));
+    well = hslToHex(accentHue, randomInt(14, 34), canvasL + randomInt(4, 6));
+    outline = hslToHex(baseHue, randomInt(0, 20), randomInt(0, 2));
+    border = hslToHex(accentHue, randomInt(26, 62), randomInt(20, 29));
+  } else if (style === 'jewel') {
+    const canvasL = randomInt(6, 11);
+    canvas = hslToHex(baseHue, randomInt(42, 76), canvasL);
+    surface = hslToHex(baseHue, randomInt(36, 68), canvasL + randomInt(6, 9));
+    well = hslToHex(wrapHue(baseHue + randomInt(-22, 22)), randomInt(34, 62), canvasL + randomInt(2, 4));
+    outline = hslToHex(baseHue, randomInt(40, 72), randomInt(2, 5));
+    if (randomUnit() < 0.65) {
+      border = hslToHex(baseHue, randomInt(30, 56), randomInt(22, 30));
+    }
+  } else if (style === 'slate') {
+    const canvasL = randomInt(9, 13);
+    canvas = hslToHex(baseHue, randomInt(6, 22), canvasL);
+    surface = hslToHex(baseHue, randomInt(10, 28), canvasL + randomInt(6, 9));
+    well = hslToHex(baseHue, randomInt(10, 24), canvasL + randomInt(2, 4));
+    outline = hslToHex(baseHue, randomInt(12, 28), randomInt(3, 6));
+  } else if (style === 'duotone') {
+    const canvasL = randomInt(7, 12);
+    canvas = hslToHex(baseHue, randomInt(24, 54), canvasL);
+    surface = hslToHex(wrapHue(baseHue + randomInt(-20, 20)), randomInt(22, 48), canvasL + randomInt(6, 9));
+    well = hslToHex(accentHue, randomInt(26, 54), canvasL + randomInt(3, 6));
+    outline = hslToHex(baseHue, randomInt(28, 52), randomInt(2, 5));
+    border = hslToHex(accentHue, randomInt(26, 50), randomInt(22, 30));
+  } else {
+    const canvasL = randomInt(6, 11);
+    canvas = hslToHex(baseHue, randomInt(28, 56), canvasL);
+    surface = hslToHex(baseHue, randomInt(24, 48), canvasL + randomInt(6, 8));
+    well = hslToHex(baseHue, randomInt(28, 52), canvasL + randomInt(2, 4));
+    outline = hslToHex(accentHue, randomInt(22, 48), randomInt(3, 7));
+  }
+
+  canvas = ensureDarkLuminance(canvas, 0.14);
+  surface = ensureDarkLuminance(surface, 0.22);
+  well = ensureDarkLuminance(well, 0.18);
+
+  const rawAccent = hslToHex(accentHue, randomInt(60, 96), randomInt(56, 76));
+  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, '#111318', '#F7F8FA');
+  const rawText = hslToHex(randomUnit() < 0.5 ? baseHue : accentHue, randomInt(10, 52), randomInt(91, 98));
+  const textPrimary = ensureTextContrastOnPair(rawText, surface, canvas, 5.2);
+
+  return {
+    canvas,
+    surface,
+    well,
+    accent,
+    textPrimary,
+    outline,
     textMuted: null,
-    border: null,
+    border,
     income: null,
     expense: null,
     transfer: null,
     info: null
   };
+}
 
-  const light = deriveOppositePalette(dark, 'light');
-  return { dark, light };
+function buildRandomLightPalette(lightBaseHue, lightAccentHue, style, accentMood) {
+  let canvas;
+  let surface;
+  let well;
+  let border = null;
+
+  if (style === 'tintedPaper') {
+    const canvasL = randomInt(85, 91);
+    canvas = hslToHex(lightBaseHue, randomInt(26, 56), canvasL);
+    surface = hslToHex(lightBaseHue, randomInt(14, 38), Math.min(98, canvasL + randomInt(7, 10)));
+    well = hslToHex(lightAccentHue, randomInt(22, 48), Math.max(78, canvasL - randomInt(4, 7)));
+  } else if (style === 'pastelCards') {
+    const surfaceHue = randomUnit() < 0.55 ? lightBaseHue : lightAccentHue;
+    canvas = hslToHex(lightBaseHue, randomInt(12, 30), randomInt(94, 98));
+    surface = hslToHex(surfaceHue, randomInt(28, 56), randomInt(85, 90));
+    well = hslToHex(lightBaseHue, randomInt(24, 46), randomInt(78, 84));
+    border = hslToHex(surfaceHue, randomInt(26, 50), randomInt(70, 79));
+  } else if (style === 'crispStudio') {
+    canvas = hslToHex(lightBaseHue, randomInt(26, 62), randomInt(86, 93));
+    surface = '#FFFFFF';
+    well = hslToHex(lightAccentHue, randomInt(26, 56), randomInt(83, 90));
+  } else if (style === 'editorialWarm') {
+    const canvasL = randomInt(86, 91);
+    canvas = hslToHex(lightBaseHue, randomInt(18, 42), canvasL);
+    surface = hslToHex(lightBaseHue, randomInt(14, 38), Math.min(97, canvasL + randomInt(6, 9)));
+    well = hslToHex(lightBaseHue, randomInt(22, 46), Math.max(79, canvasL - randomInt(4, 7)));
+  } else {
+    const canvasL = randomInt(83, 89);
+    canvas = hslToHex(lightBaseHue, randomInt(34, 66), canvasL);
+    surface = hslToHex(wrapHue(lightBaseHue + randomInt(-28, 28)), randomInt(18, 44), Math.min(98, canvasL + randomInt(7, 11)));
+    well = hslToHex(lightAccentHue, randomInt(32, 60), Math.max(78, canvasL - randomInt(3, 6)));
+    if (randomUnit() < 0.65) {
+      border = hslToHex(lightAccentHue, randomInt(24, 52), randomInt(70, 80));
+    }
+  }
+
+  canvas = ensureLightLuminance(canvas, 0.48);
+  surface = ensureLightLuminance(surface, 0.48);
+  well = ensureLightLuminance(well, 0.42);
+
+  let accent;
+  if (accentMood === 'brightPop') {
+    accent = hslToHex(lightAccentHue, randomInt(72, 98), randomInt(54, 72));
+  } else if (accentMood === 'deepJewel') {
+    const raw = hslToHex(lightAccentHue, randomInt(62, 94), randomInt(32, 46));
+    accent = ensureAccessibleColor(raw, surface, 4.5, '#111318', '#FFFFFF');
+  } else {
+    accent = hslToHex(lightAccentHue, randomInt(58, 92), randomInt(38, 56));
+  }
+
+  const rawText = hslToHex(lightBaseHue, randomInt(16, 52), randomInt(8, 17));
+  const textPrimary = ensureTextContrastOnPair(rawText, surface, canvas, 5.2);
+  const outline =
+    randomUnit() < 0.5
+      ? textPrimary
+      : hslToHex(lightAccentHue, randomInt(35, 76), randomInt(10, 20));
+
+  return {
+    canvas,
+    surface,
+    well,
+    accent,
+    textPrimary,
+    outline,
+    textMuted: null,
+    border,
+    income: null,
+    expense: null,
+    transfer: null,
+    info: null
+  };
+}
+
+export function generateHarmoniousPalettePair() {
+  let chosen = null;
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const baseHue = randomInt(0, 359);
+    const darkHarmony = pickRandom(HARMONY_MODES);
+    const accentHue = pickHarmonizedHue(baseHue, darkHarmony);
+    const darkStyle = pickRandom(DARK_SURPRISE_STYLES);
+    const lightStyle = pickRandom(LIGHT_SURPRISE_STYLES);
+    const lightAccentMood = pickRandom(LIGHT_ACCENT_MOODS);
+
+    const lightHueRoll = randomUnit();
+    let lightBaseHue = baseHue;
+    let lightAccentHue = accentHue;
+    if (lightHueRoll < 0.3) {
+      lightBaseHue = accentHue;
+      lightAccentHue = baseHue;
+    } else if (lightHueRoll < 0.55) {
+      lightBaseHue = wrapHue(baseHue + randomInt(35, 325));
+      lightAccentHue = pickHarmonizedHue(lightBaseHue, pickRandom(HARMONY_MODES));
+    }
+
+    const repeatsPrevious =
+      lastSurpriseSignature &&
+      (hueDistance(baseHue, lastSurpriseSignature.darkHue) < 35 ||
+        hueDistance(lightBaseHue, lastSurpriseSignature.lightHue) < 35 ||
+        darkStyle === lastSurpriseSignature.darkStyle ||
+        lightStyle === lastSurpriseSignature.lightStyle);
+
+    chosen = {
+      baseHue,
+      accentHue,
+      lightBaseHue,
+      lightAccentHue,
+      darkStyle,
+      lightStyle,
+      lightAccentMood
+    };
+
+    if (!repeatsPrevious) break;
+  }
+
+  lastSurpriseSignature = {
+    darkHue: chosen.baseHue,
+    lightHue: chosen.lightBaseHue,
+    darkStyle: chosen.darkStyle,
+    lightStyle: chosen.lightStyle
+  };
+
+  return {
+    dark: buildRandomDarkPalette(chosen.baseHue, chosen.accentHue, chosen.darkStyle),
+    light: buildRandomLightPalette(
+      chosen.lightBaseHue,
+      chosen.lightAccentHue,
+      chosen.lightStyle,
+      chosen.lightAccentMood
+    )
+  };
 }
 
 export function generateHarmoniousPalette(mode = 'random') {
   const pair = generateHarmoniousPalettePair();
   if (mode === 'light') return pair.light;
   if (mode === 'dark') return pair.dark;
-  return Math.random() > 0.4 ? pair.dark : pair.light;
+  return randomUnit() > 0.4 ? pair.dark : pair.light;
 }
 
 function sanitizeSinglePalette(rawPalette, targetMode) {
