@@ -67,6 +67,7 @@ export function InsightsTab({
   homeCurrency = 'INR',
   onSelectCurrency = null,
   fxRates = null,
+  fxRatesUpdatedAt = '',
   selectedDonutCatId,
   setSelectedDonutCatId,
   selectedBarIdx,
@@ -375,6 +376,11 @@ export function InsightsTab({
                 <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
                   <span className={`font-display font-bold ${theme.textPrimary}`}>
                     Combined Portfolio in {homeCurrencyMeta.name} ({homeCurrencyMeta.code})
+                    {fxRatesUpdatedAt && !Number.isNaN(Date.parse(fxRatesUpdatedAt)) && (
+                      <span className={`ml-1.5 text-[10px] font-medium ${theme.textMuted}`}>
+                        · Rates {new Date(fxRatesUpdatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </span>
+                    )}
                   </span>
                   <div className="flex items-center gap-3 tabular-nums font-display font-bold">
                     <span className={theme.expenseText}>

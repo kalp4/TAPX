@@ -1,56 +1,28 @@
 export const CURRENCY_PREFS_KEY = 'tapx_currency_prefs_v1';
 export const FX_RATES_CACHE_KEY = 'tapx_fx_rates_v1';
 
-const NON_CIRCULATING_CODES = new Set([
-  'ANG',
-  'BOV',
-  'BYR',
-  'CHE',
-  'CHW',
-  'CLF',
-  'CNH',
-  'COU',
-  'CUC',
-  'FOK',
-  'GGP',
-  'HRK',
-  'IMP',
-  'JEP',
-  'KID',
-  'MRO',
-  'MXV',
-  'SLL',
-  'STD',
-  'SVC',
-  'TVD',
-  'USN',
-  'UYI',
-  'UYW',
-  'VED',
-  'VEF',
-  'XAG',
-  'XAU',
-  'XBA',
-  'XBB',
-  'XBC',
-  'XBD',
-  'XDR',
-  'XPD',
-  'XPT',
-  'XSU',
-  'XTS',
-  'XUA',
-  'XXX',
-  'ZMK',
-  'ZWL'
+// Official circulating ISO-4217 currencies of UN Member States and UN Observer States.
+export const UN_CURRENCY_CODES = new Set([
+  'AED', 'AFN', 'ALL', 'AMD', 'AOA', 'ARS', 'AUD', 'AZN',
+  'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BND', 'BOB',
+  'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF',
+  'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK',
+  'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR',
+  'FJD', 'GBP', 'GEL', 'GHS', 'GMD', 'GNF', 'GTQ', 'GYD',
+  'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR',
+  'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF',
+  'KPW', 'KRW', 'KWD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD',
+  'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT',
+  'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD',
+  'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN',
+  'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD',
+  'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD',
+  'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SYP', 'SZL', 'THB',
+  'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TZS', 'UAH',
+  'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST',
+  'XAF', 'XCD', 'XOF', 'YER', 'ZAR', 'ZMW', 'ZWG'
 ]);
 
-const EXTRA_FRIENDLY_NAMES = {
-  SLE: 'Sierra Leonean Leone',
-  ZWG: 'Zimbabwe Gold'
-};
-
-// Curated metadata for top currencies where narrow symbols, flags, or local groupings benefit from explicit hints.
 const CURATED_CURRENCY_OVERRIDES = [
   { code: 'INR', symbol: '₹', flag: '🇮🇳', name: 'Indian Rupee', locale: 'en-IN', decimals: 2 },
   { code: 'USD', symbol: '$', flag: '🇺🇸', name: 'US Dollar', locale: 'en-US', decimals: 2 },
@@ -65,7 +37,6 @@ const CURATED_CURRENCY_OVERRIDES = [
   { code: 'THB', symbol: '฿', flag: '🇹🇭', name: 'Thai Baht', locale: 'en-US', decimals: 2 },
   { code: 'KRW', symbol: '₩', flag: '🇰🇷', name: 'South Korean Won', locale: 'ko-KR', decimals: 0 },
   { code: 'CNY', symbol: '¥', flag: '🇨🇳', name: 'Chinese Yuan', locale: 'zh-CN', decimals: 2 },
-  { code: 'HKD', symbol: 'HK$', flag: '🇭🇰', name: 'Hong Kong Dollar', locale: 'en-HK', decimals: 2 },
   { code: 'MYR', symbol: 'RM', flag: '🇲🇾', name: 'Malaysian Ringgit', locale: 'en-MY', decimals: 2 },
   { code: 'SAR', symbol: 'SAR', flag: '🇸🇦', name: 'Saudi Riyal', locale: 'en-US', decimals: 2 },
   { code: 'QAR', symbol: 'QAR', flag: '🇶🇦', name: 'Qatari Riyal', locale: 'en-US', decimals: 2 },
@@ -76,7 +47,6 @@ const CURATED_CURRENCY_OVERRIDES = [
   { code: 'IDR', symbol: 'Rp', flag: '🇮🇩', name: 'Indonesian Rupiah', locale: 'id-ID', decimals: 0 },
   { code: 'VND', symbol: '₫', flag: '🇻🇳', name: 'Vietnamese Dong', locale: 'vi-VN', decimals: 0 },
   { code: 'PHP', symbol: '₱', flag: '🇵🇭', name: 'Philippine Peso', locale: 'en-PH', decimals: 2 },
-  { code: 'TWD', symbol: 'NT$', flag: '🇹🇼', name: 'New Taiwan Dollar', locale: 'zh-TW', decimals: 2 },
   { code: 'BRL', symbol: 'R$', flag: '🇧🇷', name: 'Brazilian Real', locale: 'pt-BR', decimals: 2 },
   { code: 'MXN', symbol: 'MX$', flag: '🇲🇽', name: 'Mexican Peso', locale: 'es-MX', decimals: 2 },
   { code: 'ZAR', symbol: 'R', flag: '🇿🇦', name: 'South African Rand', locale: 'en-ZA', decimals: 2 },
@@ -97,68 +67,65 @@ const CURATED_CURRENCY_OVERRIDES = [
   { code: 'UAH', symbol: '₴', flag: '🇺🇦', name: 'Ukrainian Hryvnia', locale: 'uk-UA', decimals: 2 }
 ];
 
-// Fast quick-pick currencies rendered before expanding the full searchable world list.
+// Fast quick-pick currencies rendered before expanding the full searchable UN currency list.
 export const CURRENCIES = CURATED_CURRENCY_OVERRIDES.slice(0, 12);
 
-// Fallback rates anchored at USD = 1.0 when offline before first live fetch.
+// Offline reference fallback rates anchored at USD = 1.0 until live FX rates finish syncing.
 export const DEFAULT_RATES_USD = {
   USD: 1,
-  INR: 84.5,
-  EUR: 0.92,
-  GBP: 0.79,
+  INR: 92.59,
+  EUR: 0.919,
+  GBP: 0.767,
   AED: 3.6725,
-  SGD: 1.34,
-  JPY: 151.0,
-  CAD: 1.4,
-  AUD: 1.54,
-  CHF: 0.88,
-  THB: 34.4,
-  KRW: 1390,
-  CNY: 7.24,
-  HKD: 7.78,
-  MYR: 4.44,
+  SGD: 1.292,
+  JPY: 160.36,
+  CAD: 1.426,
+  AUD: 1.509,
+  CHF: 0.845,
+  THB: 33.9,
+  KRW: 1327.18,
+  CNY: 6.68,
+  MYR: 4.13,
   SAR: 3.75,
   QAR: 3.64,
-  KWD: 0.307,
+  KWD: 0.309,
   BHD: 0.376,
-  OMR: 0.385,
-  NZD: 1.69,
-  IDR: 15850,
-  VND: 25400,
-  PHP: 58.6,
-  TWD: 32.5,
-  BRL: 5.8,
-  MXN: 20.3,
-  ZAR: 18.1,
-  TRY: 34.6,
-  PLN: 4.1,
-  SEK: 10.9,
-  NOK: 11.1,
-  DKK: 6.9,
-  ILS: 3.72,
-  PKR: 278,
-  BDT: 119.5,
-  LKR: 292,
-  NPR: 135.2,
-  EGP: 49.6,
-  NGN: 1650,
-  KES: 129,
-  RUB: 98,
-  UAH: 41.5
+  OMR: 0.384,
+  NZD: 1.844,
+  IDR: 18359,
+  VND: 25971,
+  PHP: 63.87,
+  BRL: 5.57,
+  MXN: 19.65,
+  ZAR: 17.4,
+  TRY: 50.84,
+  PLN: 4.08,
+  SEK: 10.3,
+  NOK: 9.81,
+  DKK: 6.85,
+  ILS: 3.25,
+  PKR: 276.75,
+  BDT: 125.67,
+  LKR: 332.75,
+  NPR: 148.16,
+  EGP: 54.08,
+  NGN: 1366.7,
+  KES: 130.17,
+  RUB: 82.78,
+  UAH: 45.16,
+  KPW: 900
 };
 
 const CURATED_BY_CODE = new Map(CURATED_CURRENCY_OVERRIDES.map((c) => [c.code, c]));
+const EXTRA_FRIENDLY_NAMES = {
+  SLE: 'Sierra Leonean Leone',
+  ZWG: 'Zimbabwe Gold'
+};
 const SPECIAL_FLAG_MAP = {
-  ANG: '🇨🇼',
   EUR: '🇪🇺',
   XAF: '🌍',
   XCD: '🌴',
-  XCG: '🇨🇼',
-  XDR: '🌐',
-  XOF: '🌍',
-  XPF: '🇵🇫',
-  XSU: '🌐',
-  BTC: '₿'
+  XOF: '🌍'
 };
 
 const SYMBOL_TO_CODE = {
@@ -201,8 +168,14 @@ const SYMBOL_TO_CODE = {
   zł: 'PLN'
 };
 
-const FX_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const FX_FALLBACK_MAX_AGE_MS = 60 * 60 * 1000;
+const FX_ATTEMPT_COOLDOWN_MS = 60 * 1000;
+const MIN_FULL_UN_FX_COUNT = 135;
+
 const META_CACHE = new Map();
+let cachedAllCurrencies = null;
+let inflightFxFetch = null;
+let lastFxAttemptMs = 0;
 
 let currencyDisplayNames = null;
 let regionDisplayNames = null;
@@ -265,7 +238,6 @@ function resolveIntlCurrencyMeta(code) {
     const part = nf.formatToParts(0).find((p) => p.type === 'currency')?.value;
     if (part) symbol = part;
   } catch {
-    // Fallback for custom non-ISO 3-letter codes (e.g. BTC)
     symbol = code;
     decimals = 2;
   }
@@ -282,6 +254,11 @@ function resolveIntlCurrencyMeta(code) {
   return meta;
 }
 
+export function isSupportedCurrencyCode(raw) {
+  const upper = String(raw || '').trim().toUpperCase();
+  return UN_CURRENCY_CODES.has(upper);
+}
+
 export function roundForCurrency(value, currencyCode = 'INR') {
   const num = Number(value) || 0;
   const decimals = getCurrencyMeta(currencyCode).decimals;
@@ -290,16 +267,16 @@ export function roundForCurrency(value, currencyCode = 'INR') {
 }
 
 export function normalizeCurrencyCode(raw, fallback = 'INR') {
-  const safeFallback = /^[A-Z]{3}$/.test(String(fallback || '').trim().toUpperCase())
-    ? String(fallback).trim().toUpperCase()
-    : 'INR';
+  const fallbackUpper = String(fallback || '').trim().toUpperCase();
+  const safeFallback = UN_CURRENCY_CODES.has(fallbackUpper) ? fallbackUpper : 'INR';
   const text = String(raw || '').trim();
   if (!text) return safeFallback;
   const upper = text.toUpperCase();
-  if (CURATED_BY_CODE.has(upper)) return upper;
+  if (UN_CURRENCY_CODES.has(upper)) return upper;
   const lower = text.toLowerCase();
-  if (SYMBOL_TO_CODE[lower]) return SYMBOL_TO_CODE[lower];
-  if (/^[A-Z]{3}$/.test(upper)) return upper;
+  if (SYMBOL_TO_CODE[lower] && UN_CURRENCY_CODES.has(SYMBOL_TO_CODE[lower])) {
+    return SYMBOL_TO_CODE[lower];
+  }
   return safeFallback;
 }
 
@@ -312,46 +289,28 @@ export function getCurrencySymbol(rawCode = 'INR') {
   return getCurrencyMeta(rawCode).symbol;
 }
 
-export function getAllCurrencies(extraCodes = []) {
+export function getAllCurrencies() {
+  if (cachedAllCurrencies) return cachedAllCurrencies;
+
   const seen = new Set();
   const popularList = [];
-  const restCodes = new Set();
-
   for (const item of CURATED_CURRENCY_OVERRIDES) {
+    if (!UN_CURRENCY_CODES.has(item.code) || seen.has(item.code)) continue;
     seen.add(item.code);
     popularList.push(item);
   }
 
-  if (typeof Intl !== 'undefined' && typeof Intl.supportedValuesOf === 'function') {
-    try {
-      for (const code of Intl.supportedValuesOf('currency')) {
-        const upper = String(code || '').toUpperCase();
-        if (!/^[A-Z]{3}$/.test(upper) || NON_CIRCULATING_CODES.has(upper) || seen.has(upper)) continue;
-        restCodes.add(upper);
-      }
-    } catch {
-      // Ignore on unsupported environments
-    }
-  }
-
-  if (Array.isArray(extraCodes)) {
-    for (const raw of extraCodes) {
-      const upper = String(raw || '').trim().toUpperCase();
-      if (/^[A-Z]{3}$/.test(upper) && !NON_CIRCULATING_CODES.has(upper) && !seen.has(upper)) {
-        restCodes.add(upper);
-      }
-    }
-  }
-
-  const remaining = Array.from(restCodes)
+  const remaining = Array.from(UN_CURRENCY_CODES)
+    .filter((code) => !seen.has(code))
     .sort()
     .map((code) => resolveIntlCurrencyMeta(code));
 
-  return [...popularList, ...remaining];
+  cachedAllCurrencies = [...popularList, ...remaining];
+  return cachedAllCurrencies;
 }
 
-export function searchCurrencies(query = '', extraCodes = []) {
-  const all = getAllCurrencies(extraCodes);
+export function searchCurrencies(query = '') {
+  const all = getAllCurrencies();
   const trimmed = String(query || '').trim();
   if (!trimmed) return all;
 
@@ -380,15 +339,7 @@ export function searchCurrencies(query = '', extraCodes = []) {
     }
   }
 
-  const results = [...exactCode, ...prefixCode, ...nameOrSymbol];
-  if (results.length === 0 && /^[A-Z]{3}$/.test(qUpper)) {
-    // Only suggest a custom 3-letter code when no real currency matched the search query.
-    results.push({
-      ...resolveIntlCurrencyMeta(qUpper),
-      isCustom: true
-    });
-  }
-  return results;
+  return [...exactCode, ...prefixCode, ...nameOrSymbol];
 }
 
 export function resolveWalletCurrency(wallet, walletCurrenciesMap = null, homeCurrency = 'INR') {
@@ -455,54 +406,145 @@ export function getExchangeRate(fromCode, toCode, ratesObj = DEFAULT_RATES_USD) 
   return toRate / fromRate;
 }
 
+export function filterUnRates(rawRates) {
+  const filtered = { USD: 1 };
+  if (!rawRates || typeof rawRates !== 'object') return filtered;
+  for (const [k, v] of Object.entries(rawRates)) {
+    const code = String(k).trim().toUpperCase();
+    const val = Number(v);
+    if (UN_CURRENCY_CODES.has(code) && Number.isFinite(val) && val > 0) {
+      filtered[code] = val;
+    }
+  }
+  return filtered;
+}
+
 export function loadCachedFxRates() {
   try {
     const raw = localStorage.getItem(FX_RATES_CACHE_KEY);
-    if (!raw) return { rates: { ...DEFAULT_RATES_USD }, updatedAt: '', isFresh: false };
+    if (!raw) {
+      return { rates: { ...DEFAULT_RATES_USD }, updatedAt: '', nextUpdateAt: '', isFresh: false };
+    }
     const parsed = JSON.parse(raw);
-    const mergedRates = { ...DEFAULT_RATES_USD, ...(parsed?.rates || {}) };
-    const ts = Date.parse(parsed?.updatedAt || '') || 0;
-    const isFresh = ts > 0 && Date.now() - ts < FX_CACHE_MAX_AGE_MS;
-    return { rates: mergedRates, updatedAt: parsed?.updatedAt || '', isFresh };
+    const cleanedSaved = filterUnRates(parsed?.rates);
+    const savedCount = Object.keys(cleanedSaved).length;
+    const mergedRates = { ...DEFAULT_RATES_USD, ...cleanedSaved };
+    const updatedAt = typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : '';
+    const nextUpdateAt = typeof parsed?.nextUpdateAt === 'string' ? parsed.nextUpdateAt : '';
+    const fetchedAt = typeof parsed?.fetchedAt === 'string' ? parsed.fetchedAt : updatedAt;
+
+    const now = Date.now();
+    const nextMs = Date.parse(nextUpdateAt) || 0;
+    const fetchedMs = Date.parse(fetchedAt) || 0;
+
+    // Fresh if full UN coverage is cached AND either upstream hasn't scheduled its next publication yet,
+    // or fallback age is within 1 hour when no nextUpdateAt was provided.
+    const hasFullCoverage = savedCount >= MIN_FULL_UN_FX_COUNT;
+    const isFresh =
+      hasFullCoverage &&
+      (nextMs > 0
+        ? now < nextMs
+        : fetchedMs > 0 && now - fetchedMs < FX_FALLBACK_MAX_AGE_MS);
+
+    return { rates: mergedRates, updatedAt, nextUpdateAt, isFresh };
   } catch {
-    return { rates: { ...DEFAULT_RATES_USD }, updatedAt: '', isFresh: false };
+    return { rates: { ...DEFAULT_RATES_USD }, updatedAt: '', nextUpdateAt: '', isFresh: false };
   }
 }
 
-export function saveCachedFxRates(ratesObj, updatedAt = new Date().toISOString()) {
-  const merged = { ...DEFAULT_RATES_USD };
-  if (ratesObj && typeof ratesObj === 'object') {
-    for (const [k, v] of Object.entries(ratesObj)) {
-      const code = String(k).toUpperCase();
-      const val = Number(v);
-      // Accept all valid 3-letter ISO currency codes so any user-chosen currency gets live conversion.
-      if (/^[A-Z]{3}$/.test(code) && Number.isFinite(val) && val > 0) {
-        merged[code] = val;
-      }
-    }
-  }
+export function saveCachedFxRates(
+  ratesObj,
+  updatedAt = new Date().toISOString(),
+  { nextUpdateAt = '', fetchedAt = new Date().toISOString() } = {}
+) {
+  const cleaned = filterUnRates(ratesObj);
+  const merged = { ...DEFAULT_RATES_USD, ...cleaned };
   try {
-    localStorage.setItem(FX_RATES_CACHE_KEY, JSON.stringify({ rates: merged, updatedAt }));
+    localStorage.setItem(
+      FX_RATES_CACHE_KEY,
+      JSON.stringify({ rates: merged, updatedAt, nextUpdateAt, fetchedAt })
+    );
   } catch {}
-  return { rates: merged, updatedAt };
+  return {
+    rates: merged,
+    updatedAt,
+    nextUpdateAt,
+    isFresh: Object.keys(cleaned).length >= MIN_FULL_UN_FX_COUNT
+  };
 }
 
-export async function fetchLatestFxRates() {
-  const endpoints = ['/api/rates', 'https://open.er-api.com/v6/latest/USD'];
-  for (const url of endpoints) {
-    try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (!res.ok) continue;
-      const data = await res.json();
-      const rates = data?.rates;
-      if (rates && typeof rates === 'object' && Number(rates.INR || rates.EUR) > 0) {
-        return saveCachedFxRates(rates, new Date().toISOString());
-      }
-    } catch {
-      // Fall through to next endpoint or local cached rates
-    }
+function extractRatesPayload(data) {
+  if (!data || typeof data !== 'object') return null;
+
+  // Format 1: /api/rates or open.er-api.com ({ rates: { USD: ... }, updatedAt / time_last_update_unix })
+  if (data.rates && typeof data.rates === 'object' && Number(data.rates.INR || data.rates.EUR) > 0) {
+    const updatedAt =
+      typeof data.updatedAt === 'string'
+        ? data.updatedAt
+        : Number(data.time_last_update_unix) > 0
+        ? new Date(Number(data.time_last_update_unix) * 1000).toISOString()
+        : new Date().toISOString();
+    const nextUpdateAt =
+      typeof data.nextUpdateAt === 'string'
+        ? data.nextUpdateAt
+        : Number(data.time_next_update_unix) > 0
+        ? new Date(Number(data.time_next_update_unix) * 1000).toISOString()
+        : '';
+    return { rates: data.rates, updatedAt, nextUpdateAt };
   }
-  return loadCachedFxRates();
+
+  // Format 2: @fawazahmed0/currency-api CDN ({ date: 'YYYY-MM-DD', usd: { inr: ..., eur: ... } })
+  if (data.usd && typeof data.usd === 'object' && Number(data.usd.inr || data.usd.eur) > 0) {
+    const updatedAt =
+      typeof data.date === 'string' && !Number.isNaN(Date.parse(data.date))
+        ? new Date(`${data.date}T00:00:00Z`).toISOString()
+        : new Date().toISOString();
+    return { rates: data.usd, updatedAt, nextUpdateAt: '' };
+  }
+
+  return null;
+}
+
+export async function fetchLatestFxRates({ force = false } = {}) {
+  const current = loadCachedFxRates();
+  if (!force && current.isFresh) return current;
+  if (inflightFxFetch) return inflightFxFetch;
+
+  const now = Date.now();
+  if (!force && lastFxAttemptMs > 0 && now - lastFxAttemptMs < FX_ATTEMPT_COOLDOWN_MS) {
+    return current;
+  }
+  lastFxAttemptMs = now;
+
+  inflightFxFetch = (async () => {
+    const endpoints = [
+      '/api/rates',
+      'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json',
+      'https://open.er-api.com/v6/latest/USD'
+    ];
+    for (const url of endpoints) {
+      try {
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!res.ok) continue;
+        const json = await res.json();
+        const extracted = extractRatesPayload(json);
+        if (extracted) {
+          return saveCachedFxRates(extracted.rates, extracted.updatedAt, {
+            nextUpdateAt: extracted.nextUpdateAt
+          });
+        }
+      } catch {
+        // Fall through to CDN / direct upstream / cached rates
+      }
+    }
+    return current;
+  })();
+
+  try {
+    return await inflightFxFetch;
+  } finally {
+    inflightFxFetch = null;
+  }
 }
 
 export function loadCurrencyPrefs(fallbackHomeCurrency = 'INR') {

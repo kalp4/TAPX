@@ -869,10 +869,7 @@ export function CurrencyPicker({
     return out;
   }, [activeCode, quickCodes]);
 
-  const filteredList = useMemo(
-    () => searchCurrencies(query, [activeCode, ...quickCodes, ...extraCodes]),
-    [query, activeCode, quickCodes, extraCodes]
-  );
+  const filteredList = useMemo(() => searchCurrencies(query), [query]);
 
   useEffect(() => {
     if (isExpanded) {
@@ -974,7 +971,7 @@ export function CurrencyPicker({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto custom-scroll pr-0.5">
             {filteredList.length === 0 ? (
               <div className={`col-span-1 sm:col-span-2 py-4 text-center text-xs font-display ${theme.textMuted}`}>
-                Type any 3-letter currency code (e.g. KRW, MYR, SAR)
+                No matching UN currency found
               </div>
             ) : (
               filteredList.map((item) => {
@@ -1002,7 +999,7 @@ export function CurrencyPicker({
                         </span>
                       </div>
                       <p className="text-[10.5px] opacity-75 truncate leading-tight">
-                        {item.isCustom ? `Custom (${item.code})` : item.name}
+                        {item.name}
                       </p>
                     </div>
                   </button>

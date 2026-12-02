@@ -1,6 +1,7 @@
+import { DEFAULT_RATES_USD, filterUnRates } from '../src/currencies.js';
+
 export default async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
 
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -8,6 +9,7 @@ export default async function handler(req, res) {
 
   const upstreamUrls = [
     'https://open.er-api.com/v6/latest/USD',
+    'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json',
     'https://api.frankfurter.dev/v1/latest?base=USD'
   ];
 
@@ -16,14 +18,42 @@ export default async function handler(req, res) {
       const upstream = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!upstream.ok) continue;
       const json = await upstream.json();
-      const rawRates = json?.rates;
-      if (rawRates && typeof rawRates === 'object') {
-        return res.status(200).json({
-          base: 'USD',
-          rates: { USD: 1, ...rawRates },
-          updatedAt: new Date().toISOString()
-        });
+      const rawRates = json?.rates || json?.usd;
+      if (!rawRates || typeof rawRates !== 'object') continue;
+
+      const filtered = filterUnRates(rawRates);
+      if (Object.keys(filtered).length < 20) continue;
+      if (!filtered.KPW && DEFAULT_RATES_USD.KPW) {
+        filtered.KPW = DEFAULT_RATES_USD.KPW;
       }
+
+      const lastUnix = Number(json?.time_last_update_unix);
+      const nextUnix = Number(json?.time_next_update_unix);
+      const updatedAt =
+        lastUnix > 0
+          ? new Date(lastUnix * 1000).toISOString()
+          : typeof json?.date === 'string' && !Number.isNaN(Date.parse(json.date))
+          ? new Date(`${json.date}T00:00:00Z`).toISOString()
+          : new Date().toISOString();
+      const nextUpdateAt = nextUnix > 0 ? new Date(nextUnix * 1000).toISOString() : '';
+
+      // Cache at Vercel Edge CDN until upstream's scheduled next update (clamped 15m..6h)
+      // so origin calls stay minimal while rates roll over promptly after upstream updates.
+      const nowUnix = Math.floor(Date.now() / 1000);
+      const secondsUntilNext = nextUnix > nowUnix ? nextUnix - nowUnix + 120 : 3600;
+      const edgeMaxAge = Math.max(900, Math.min(21600, Math.floor(secondsUntilNext)));
+
+      res.setHeader(
+        'Cache-Control',
+        `public, max-age=900, s-maxage=${edgeMaxAge}, stale-while-revalidate=86400`
+      );
+
+      return res.status(200).json({
+        base: 'USD',
+        rates: filtered,
+        updatedAt,
+        nextUpdateAt
+      });
     } catch {
       // Try secondary provider
     }

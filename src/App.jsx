@@ -535,15 +535,30 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
 
   useEffect(() => {
     let cancelled = false;
-    if (!fxRatesState.isFresh && (typeof navigator === 'undefined' || navigator.onLine)) {
+    const syncRatesIfStale = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const current = loadCachedFxRates();
+      if (current.isFresh) return;
       fetchLatestFxRates().then((next) => {
         if (!cancelled && mountedRef.current && next?.rates) setFxRatesState(next);
       });
-    }
+    };
+
+    syncRatesIfStale();
+    const onFocusOrOnline = () => syncRatesIfStale();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') syncRatesIfStale();
+    };
+    window.addEventListener('online', onFocusOrOnline);
+    window.addEventListener('focus', onFocusOrOnline);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       cancelled = true;
+      window.removeEventListener('online', onFocusOrOnline);
+      window.removeEventListener('focus', onFocusOrOnline);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [fxRatesState.isFresh]);
+  }, []);
 
   const pushCurrencyPrefsNow = useCallback(
     async (overrideSnapshot = null) => {
@@ -2818,6 +2833,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 homeCurrency={homeCurrency}
                 onSelectCurrency={setAnalyticsCurrency}
                 fxRates={fxRatesState.rates}
+                fxRatesUpdatedAt={fxRatesState.updatedAt}
                 selectedDonutCatId={selectedDonutCatId}
                 setSelectedDonutCatId={setSelectedDonutCatId}
                 selectedBarIdx={selectedBarIdx}

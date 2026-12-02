@@ -2,13 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_RATES_USD,
+  UN_CURRENCY_CODES,
   buildCloudCurrencyPayload,
   convertCurrencyAmount,
   enrichAccountsWithCurrency,
+  filterUnRates,
   formatCurrencyAmount,
   getAllCurrencies,
   getCurrencyMeta,
   getExchangeRate,
+  isSupportedCurrencyCode,
+  loadCachedFxRates,
   mergeCloudCurrencyPayload,
   normalizeCurrencyCode,
   saveCachedFxRates,
@@ -151,9 +155,10 @@ test('computeAnalytics isolates metrics per currencyFilter while surfacing avail
   assert.equal(usdView.walletCashflow.find((w) => w.id === 'w-usd')?.transferNet, -100);
 });
 
-test('supports all world ISO-4217 currencies, dynamic Intl metadata, search, and arbitrary FX cache codes', () => {
-  const all = getAllCurrencies(['BTC']);
-  assert.ok(all.length >= 140);
+test('supports strictly UN-recognized currencies, dynamic Intl metadata, search, and smart FX cache freshness', () => {
+  const all = getAllCurrencies();
+  assert.equal(all.length, UN_CURRENCY_CODES.size);
+  assert.equal(all.length, 143);
 
   const clp = getCurrencyMeta('CLP');
   assert.equal(clp.decimals, 0);
@@ -166,26 +171,53 @@ test('supports all world ISO-4217 currencies, dynamic Intl metadata, search, and
   const mvr = getCurrencyMeta('MVR');
   assert.equal(mvr.flag, '🇲🇻');
 
-  // Ensure no circulating currency option exposes historical year ranges like "(1973–2017)" or "(1964—2022)".
+  // Ensure no currency exposes historical year ranges or non-UN territory/custom codes.
   for (const item of all) {
     assert.equal(/\d/.test(item.name), false, `Unexpected digit in currency name for ${item.code}: ${item.name}`);
   }
-  assert.equal(all.some((c) => c.code === 'SLL' || c.code === 'ZWL' || c.code === 'MRO' || c.code === 'STD'), false);
-  assert.equal(all.some((c) => c.code === 'CNH' || c.code === 'CLF' || c.code === 'ANG' || c.code === 'GGP'), false);
-  // If a legacy code is explicitly resolved directly, its name still strips the year range cleanly.
-  assert.equal(/\d/.test(getCurrencyMeta('SLL').name), false);
+  for (const blocked of ['SLL', 'ZWL', 'MRO', 'STD', 'CNH', 'CLF', 'ANG', 'GGP', 'HKD', 'TWD', 'XCG', 'XPF', 'BTC', 'XYZ']) {
+    assert.equal(all.some((c) => c.code === blocked), false);
+    assert.equal(isSupportedCurrencyCode(blocked), false);
+  }
+
+  assert.equal(normalizeCurrencyCode('XYZ', 'INR'), 'INR');
+  assert.equal(normalizeCurrencyCode('BTC', 'USD'), 'USD');
 
   const wonMatches = searchCurrencies('Won');
   assert.equal(wonMatches[0].code, 'KRW');
   assert.equal(wonMatches.some((c) => c.code === 'WON'), false);
   assert.equal(searchCurrencies('yen').some((c) => c.code === 'YEN'), false);
+  assert.deepEqual(searchCurrencies('XYZ'), []);
+  assert.deepEqual(searchCurrencies('BTC'), []);
 
-  const customMatches = searchCurrencies('XYZ');
-  assert.equal(customMatches[0].code, 'XYZ');
-  assert.equal(customMatches[0].isCustom, true);
+  const filtered = filterUnRates({ KRW: 1395, KZT: 495.5, BTC: 0.00001, XCG: 1.79 });
+  assert.equal(filtered.KRW, 1395);
+  assert.equal(filtered.KZT, 495.5);
+  assert.equal(filtered.BTC, undefined);
+  assert.equal(filtered.XCG, undefined);
 
-  const cached = saveCachedFxRates({ KRW: 1395, VND: 25450, KZT: 495.5, BTC: 0.00001 });
-  assert.equal(cached.rates.KRW, 1395);
-  assert.equal(cached.rates.KZT, 495.5);
-  assert.equal(cached.rates.BTC, 0.00001);
+  const prevStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  try {
+    const fullRates = Object.fromEntries(Array.from(UN_CURRENCY_CODES).map((c) => [c, c === 'INR' ? 92.5 : 1.5]));
+    const futureIso = new Date(Date.now() + 3600_000).toISOString();
+    const savedFresh = saveCachedFxRates(fullRates, new Date().toISOString(), { nextUpdateAt: futureIso });
+    assert.equal(savedFresh.isFresh, true);
+    assert.equal(loadCachedFxRates().isFresh, true);
+
+    const pastIso = new Date(Date.now() - 60_000).toISOString();
+    saveCachedFxRates(fullRates, new Date().toISOString(), { nextUpdateAt: pastIso });
+    assert.equal(loadCachedFxRates().isFresh, false);
+
+    // Partial cache (e.g., old 11-currency cache) forces refresh even with future timestamp.
+    saveCachedFxRates({ USD: 1, INR: 92.5, EUR: 0.92 }, new Date().toISOString(), { nextUpdateAt: futureIso });
+    assert.equal(loadCachedFxRates().isFresh, false);
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
 });
