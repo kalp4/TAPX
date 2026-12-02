@@ -1068,8 +1068,10 @@ export function buildCssVarsForPalette(palette) {
     ? `inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 ${p.outline}`
     : `inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 0 rgba(${outlineRgb}, 0.09)`;
 
+  const darkHighlightAlpha = p.activeInk === '#FFFFFF' ? 0.16 : 0.4;
+
   const pillActiveShadow = isDark
-    ? `inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 3px 0 ${p.outline}`
+    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 3px 0 ${p.outline}`
     : p.isSignatureLight
     ? `0 3px 0 rgba(${outlineRgb}, 0.28)`
     : `inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(${outlineRgb}, 0.26)`;
@@ -1083,7 +1085,7 @@ export function buildCssVarsForPalette(palette) {
     : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 3px 0 ${p.outline}`;
 
   const primaryBtnShadow = isDark
-    ? `inset 0 1.5px 0 rgba(255, 255, 255, 0.48), 0 4px 0 ${p.outline}`
+    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 4px 0 ${p.outline}`
     : p.isSignatureLight
     ? `inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 4px 0 rgba(${outlineRgb}, 0.28)`
     : `inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 4px 0 ${p.outline}`;
@@ -1099,8 +1101,8 @@ export function buildCssVarsForPalette(palette) {
     : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 4px 0 ${p.outline}, 0 12px 28px rgba(${outlineRgb}, 0.18)`;
 
   const lensShadow = isDark
-    ? `inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 3px 0 ${p.outline}`
-    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.25), 0 3px 0 rgba(${outlineRgb}, 0.3)`;
+    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 2px 0 ${p.outline}`
+    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.22), 0 2px 0 rgba(${outlineRgb}, 0.3)`;
 
   const sheetShadow = isDark
     ? `0 8px 0 ${p.outline}`
@@ -1172,7 +1174,9 @@ export function buildCssVarsForPalette(palette) {
       ? `0 14px 48px rgba(0, 0, 0, 0.55), 0 6px 0 ${p.outline}`
       : `0 14px 44px rgba(${outlineRgb}, 0.12), 0 6px 0 ${p.outline}`,
     '--v-list-hover': isDark ? p.elevated : mixHex(p.surface, p.well, 0.45),
-    '--v-numpad-special-text': isDark ? p.textAccent : p.textPrimary,
+    '--v-numpad-special-text': isDark
+      ? ensureAccessibleColor(p.textAccent, p.elevated, 4.5, p.outline, p.textPrimary)
+      : p.textPrimary,
     '--v-numpad-special-bg': isDark ? p.elevated : p.well,
     '--v-numpad-special-hover': isDark ? mixHex(p.elevated, p.textPrimary, 0.06) : mixHex(p.well, p.outline, 0.07),
     '--v-numpad-border': isDark ? p.outline : `rgba(${outlineRgb}, 0.85)`,
@@ -1227,7 +1231,7 @@ export function applyThemeToDocument(themeDef) {
 
   const statusBarMeta = document.getElementById('apple-status-bar-meta');
   if (statusBarMeta) {
-    statusBarMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
+    statusBarMeta.setAttribute('content', isDark ? 'black' : 'default');
   }
 
   try {

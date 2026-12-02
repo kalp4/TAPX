@@ -87,9 +87,20 @@
     --v-badge-on-outline: #C8FF2E;
     --v-edit-idle-bg: #20242F;
     --v-edit-idle-hover: #C8FF2E;
-    --v-dock-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 20px));
-    --v-lens-bottom-offset: 3px;
-    --v-dock-content-pb: 3px;
+    --v-dock-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    --v-lens-top-offset: 1px;
+    --v-lens-bottom-offset: 2px;
+    --v-dock-content-pb: 2px;
+  }
+
+  @media (display-mode: standalone) {
+    :root {
+      --v-dock-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 18px));
+    }
+  }
+
+  html[data-standalone='true'] {
+    --v-dock-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 18px));
   }
 
   :root,
@@ -889,6 +900,7 @@ html[data-surface-style='flat'] .v-icon-badge {
 }
 
 html[data-surface-style='flat'] {
+  --v-lens-top-offset: 0px;
   --v-lens-bottom-offset: 0px;
   --v-dock-content-pb: 0px;
 }

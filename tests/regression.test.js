@@ -269,8 +269,12 @@ test('viewport safe-area, status bar, and dock lens invariants stay intact acros
     assert.equal(bodyBlock[0].includes('height: auto'), false, 'body, #root must not collapse h-full via height: auto');
   }
 
+  assert.equal(indexHtml.includes('black-translucent'), false, 'Avoid black-translucent system status bar blur on iOS');
+  assert.equal(themesJs.includes('black-translucent'), false, 'Never toggle status bar to black-translucent');
+  assert.ok(themesJs.includes("isDark ? 'black' : 'default'"), 'Expected crisp opaque status bar style');
   assert.ok(indexCss.includes('--v-dock-bottom:'), 'Expected shared --v-dock-bottom token');
-  assert.ok(indexCss.includes('--v-lens-bottom-offset:'), 'Expected flat/tactile lens vertical offset tokens');
+  assert.ok(indexCss.includes('@media (display-mode: standalone)'), 'Expected standalone PWA safe-area bottom adjustment');
+  assert.ok(indexCss.includes('--v-lens-top-offset:') && indexCss.includes('--v-lens-bottom-offset:'), 'Expected flat/tactile lens vertical offset tokens');
   assert.ok(/@layer utilities\s*\{[\s\S]*?\.app-safe-top\s*\{/.test(indexCss), '.app-safe-top must live inside @layer utilities');
   assert.equal(appJsx.includes("height: 'env(safe-area-inset-top, 0px)'"), false, 'Avoid fixed top-0 bar triggering iOS edge blur');
   assert.ok(themesJs.includes("meta.setAttribute('content', p.canvas)"), 'Expected in-place theme-color update');

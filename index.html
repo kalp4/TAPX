@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="apple-status-bar-meta" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" id="apple-status-bar-meta" />
     <meta name="apple-mobile-web-app-title" content="Velo" />
     <meta name="theme-color" content="#0E0F13" id="theme-color-meta" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -63,6 +63,11 @@
           document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
           var savedSurfaceStyle = localStorage.getItem('tapx_surface_style_v1');
           document.documentElement.dataset.surfaceStyle = savedSurfaceStyle === 'flat' ? 'flat' : 'tactile';
+          var isStandalone = Boolean(
+            window.navigator.standalone ||
+              (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+          );
+          document.documentElement.dataset.standalone = isStandalone ? 'true' : 'false';
 
           var themeMeta = document.getElementById('theme-color-meta');
           if (!themeMeta) {
@@ -75,7 +80,7 @@
 
           var statusBarMeta = document.getElementById('apple-status-bar-meta');
           if (statusBarMeta) {
-            statusBarMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
+            statusBarMeta.setAttribute('content', isDark ? 'black' : 'default');
           }
         } catch (e) {}
       })();

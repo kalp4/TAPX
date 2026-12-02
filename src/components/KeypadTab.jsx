@@ -762,8 +762,8 @@ export function KeypadTab({
       </div>
 
       {/* Numeric Keypad & Desktop Activity Rail */}
-      <div className="w-full min-w-0 flex-1 min-h-[232px] flex flex-col justify-end gap-2 md:flex-none md:col-span-5 md:min-h-0 md:min-w-0 md:justify-start md:gap-3 lg:h-full xl:col-span-4">
-        <div className="flex-1 min-h-[176px] max-h-[296px] md:flex-none md:min-h-0 md:max-h-none lg:h-[264px] xl:h-[304px] grid grid-cols-3 grid-rows-4 gap-2 md:gap-2.5">
+      <div className="w-full min-w-0 flex-1 min-h-[208px] flex flex-col justify-end gap-1.5 sm:gap-2 md:flex-none md:col-span-5 md:min-h-0 md:min-w-0 md:justify-start md:gap-3 lg:h-full xl:col-span-4">
+        <div className="flex-1 min-h-[156px] max-h-[280px] md:flex-none md:min-h-0 md:max-h-none lg:h-[264px] xl:h-[304px] grid grid-cols-3 grid-rows-4 gap-1.5 sm:gap-2 md:gap-2.5">
           {NUMPAD_KEYS.map((key) => (
             <button
               key={key}
@@ -787,7 +787,7 @@ export function KeypadTab({
               onPointerUp={cancelClearHold}
               onPointerLeave={cancelClearHold}
               onPointerCancel={cancelClearHold}
-              className={`h-full min-h-[38px] max-h-[68px] md:h-[58px] lg:h-full md:max-h-none rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
+              className={`h-full min-h-[36px] max-h-[68px] md:h-[58px] lg:h-full md:max-h-none rounded-[20px] text-xl font-display font-bold tabular-nums flex items-center justify-center tactile-press ${
                 key === 'DEL'
                   ? theme.numpadKeyDelete
                   : key === '.'
@@ -813,7 +813,7 @@ export function KeypadTab({
         <button
           type="button"
           onClick={onSubmitTransaction}
-          className={`w-full py-3 md:py-3.5 rounded-full font-display font-bold text-sm tracking-wide transition-all duration-150 tactile-press shrink-0 ${
+          className={`w-full py-2.5 sm:py-3 md:py-3.5 rounded-full font-display font-bold text-sm tracking-wide transition-all duration-150 tactile-press shrink-0 ${
             numericAmount <= 0 ? theme.ctaIdle : primaryBtnClass
           }`}
         >
@@ -916,7 +916,7 @@ export function KeypadTab({
 
       <div
         aria-hidden="true"
-        className="h-[calc(76px+var(--v-dock-bottom,10px))] md:h-[calc(70px+var(--v-dock-bottom,10px))] md:col-span-12 shrink-0 lg:hidden"
+        className="h-[calc(68px+var(--v-dock-bottom,10px))] md:h-[calc(66px+var(--v-dock-bottom,10px))] md:col-span-12 shrink-0 lg:hidden"
       />
     </div>
   );

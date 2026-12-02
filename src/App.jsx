@@ -3062,8 +3062,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
           onPointerMove={onDockPointerMove}
           onPointerUp={onDockPointerEnd}
           onPointerCancel={onDockPointerEnd}
-          className={`pointer-events-auto relative flex items-stretch w-full max-w-[388px] h-[60px] p-[5px] rounded-full touch-none transition-transform duration-300 spring-ease ${
-            isDockExpanded ? 'scale-[1.02]' : 'scale-100'
+          className={`pointer-events-auto relative flex items-stretch w-full max-w-[388px] h-[60px] p-[5px] rounded-full touch-none transition-transform duration-200 ease-out ${
+            scrubProgress !== null ? 'scale-[1.02]' : 'scale-100'
           } ${theme.dockBar}`}
         >
           <div ref={navInnerRef} className="relative grid grid-cols-4 items-center w-full h-full">
@@ -3071,22 +3071,22 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
               aria-hidden="true"
               className={`absolute left-0 w-1/4 rounded-full pointer-events-none z-20 ${theme.dockLens}`}
               style={{
-                top: '0px',
-                bottom: 'var(--v-lens-bottom-offset, 3px)',
+                top: 'var(--v-lens-top-offset, 1px)',
+                bottom: 'var(--v-lens-bottom-offset, 2px)',
                 transition:
                   scrubProgress !== null
                     ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
-                    : 'transform 360ms cubic-bezier(0.34, 1.45, 0.64, 1)',
+                    : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
                 transform: `translate3d(${visualLensIndex * 100}%, 0, 0) scale3d(${
-                  scrubProgress !== null ? 1.04 : isDockExpanded ? 1.02 : 1.0
-                }, ${scrubProgress !== null ? 1.06 : isDockExpanded ? 1.03 : 1.0}, 1)`
+                  scrubProgress !== null ? 1.04 : 1.0
+                }, ${scrubProgress !== null ? 1.05 : 1.0}, 1)`
               }}
             />
 
             {NAV_TABS.map((tab, index) => {
               const active = navActiveTab === tab.id;
               const proximity = Math.max(0, 1 - Math.abs(visualLensIndex - index));
-              const scale = 0.94 + proximity * 0.07 + (active && isDockExpanded ? 0.03 : 0);
+              const scale = 0.94 + proximity * 0.06 + (active && scrubProgress !== null ? 0.02 : 0);
 
               return (
                 <button
@@ -3099,7 +3099,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                   className={`relative z-30 h-full flex flex-col items-center justify-center rounded-full transition-colors duration-200 ${
                     active ? theme.dockTextActive : theme.dockTextIdle
                   }`}
-                  style={{ paddingBottom: 'var(--v-dock-content-pb, 3px)' }}
+                  style={{ paddingBottom: 'var(--v-dock-content-pb, 2px)' }}
                 >
                   <div
                     className="flex flex-col items-center justify-center gap-[2px]"
@@ -3107,7 +3107,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                       transition:
                         scrubProgress !== null
                           ? 'transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1)'
-                          : 'transform 340ms cubic-bezier(0.34, 1.45, 0.64, 1)',
+                          : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                       transform: `scale3d(${scale.toFixed(3)}, ${scale.toFixed(3)}, 1)`
                     }}
                   >
@@ -3183,6 +3183,17 @@ function SessionGate() {
         if (isOAuthCallback) setLoginError('Sign-in was interrupted. Please try again.');
       });
 
+    let didSwReload = false;
+    const hadSwController = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
+    const onControllerChange = () => {
+      if (!hadSwController || didSwReload) return;
+      didSwReload = true;
+      window.location.reload();
+    };
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    }
+
     const onResume = () => {
       if (document.visibilityState === 'visible') checkForServiceWorkerUpdate();
     };
@@ -3196,6 +3207,9 @@ function SessionGate() {
     return () => {
       isMounted = false;
       data.subscription.unsubscribe();
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      }
       window.removeEventListener('focus', onResume);
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('pageshow', onPageShow);

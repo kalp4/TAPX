@@ -610,13 +610,13 @@ export function ThemesTab({
                 onBackToSettings();
               }}
               aria-label="Back to Settings"
-              className={`px-3 py-1.5 rounded-full text-xs font-display font-bold flex items-center gap-1.5 shrink-0 tactile-press ${theme.pillIdle}`}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-display font-bold flex items-center gap-1 shrink-0 tactile-press ${theme.pillIdle}`}
             >
               <span aria-hidden="true">←</span>
               <span>Settings</span>
             </button>
             <div className="min-w-0 lg:hidden">
-              <h2 className={`text-sm font-display font-bold truncate ${theme.textPrimary}`}>Theme Studio</h2>
+              <h2 className={`text-sm font-display font-bold whitespace-nowrap ${theme.textPrimary}`}>Theme Studio</h2>
             </div>
           </div>
 
@@ -632,6 +632,15 @@ export function ThemesTab({
                     ? 'Offline: changes queued locally'
                     : 'Saved on this device'
                 }
+                aria-label={
+                  themeSyncStatus === 'synced'
+                    ? 'Synced'
+                    : themeSyncStatus === 'syncing'
+                    ? 'Syncing'
+                    : themeSyncStatus === 'offline'
+                    ? 'Offline'
+                    : 'Local'
+                }
                 className={`px-2 py-1 rounded-full text-[10px] font-display font-bold shrink-0 ${theme.well} ${
                   themeSyncStatus === 'synced'
                     ? theme.incomeText
@@ -640,17 +649,31 @@ export function ThemesTab({
                     : theme.textMuted
                 }`}
               >
-                {themeSyncStatus === 'synced'
-                  ? '☁️ Synced'
-                  : themeSyncStatus === 'syncing'
-                  ? '☁️ Syncing…'
-                  : themeSyncStatus === 'offline'
-                  ? '📡 Offline'
-                  : '💾 Local'}
+                {themeSyncStatus === 'synced' ? (
+                  <>
+                    <span aria-hidden="true">☁️</span>
+                    <span className="hidden sm:inline"> Synced</span>
+                  </>
+                ) : themeSyncStatus === 'syncing' ? (
+                  <>
+                    <span aria-hidden="true">☁️</span>
+                    <span className="hidden sm:inline"> Syncing…</span>
+                  </>
+                ) : themeSyncStatus === 'offline' ? (
+                  <>
+                    <span aria-hidden="true">📡</span>
+                    <span className="hidden sm:inline"> Offline</span>
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">💾</span>
+                    <span className="hidden sm:inline"> Local</span>
+                  </>
+                )}
               </span>
             )}
             <div
-              className={`px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-display font-bold min-w-0 max-w-[180px] sm:max-w-[240px] ${theme.well}`}
+              className={`px-2 sm:px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-display font-bold min-w-0 max-w-[140px] sm:max-w-[240px] ${theme.well}`}
             >
               <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
                 <span

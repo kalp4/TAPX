@@ -124,12 +124,16 @@ export function SettingsTab({
             >
               <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
                 <span
-                  className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
-                  style={{ backgroundColor: theme.canvasHex }}
+                  className="w-2.5 h-2.5 rounded-full border"
+                  style={{ backgroundColor: theme.canvasHex, borderColor: theme.lensInkHex }}
                 />
                 <span
-                  className={`w-2.5 h-2.5 rounded-full border ${theme.badgeBorder}`}
-                  style={{ backgroundColor: theme.accentHex }}
+                  className="w-2.5 h-2.5 rounded-full border"
+                  style={{ backgroundColor: theme.surfaceHex, borderColor: theme.lensInkHex }}
+                />
+                <span
+                  className="w-2.5 h-2.5 rounded-full border"
+                  style={{ backgroundColor: theme.accentHex, borderColor: theme.lensInkHex }}
                 />
               </span>
               <span>Themes</span>
