@@ -963,9 +963,9 @@ export function CurrencyPicker({
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto custom-scroll pr-0.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto custom-scroll pr-0.5">
             {filteredList.length === 0 ? (
-              <div className={`col-span-2 sm:col-span-3 py-4 text-center text-xs font-display ${theme.textMuted}`}>
+              <div className={`col-span-1 sm:col-span-2 py-4 text-center text-xs font-display ${theme.textMuted}`}>
                 Type any 3-letter currency code (e.g. KRW, MYR, SAR)
               </div>
             ) : (
@@ -977,7 +977,7 @@ export function CurrencyPicker({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => selectCode(item.code)}
-                    className={`p-2 rounded-2xl text-left flex items-center gap-2 transition-colors tactile-press ${
+                    className={`px-2.5 py-2 rounded-2xl text-left flex items-center justify-between gap-2 transition-colors tactile-press ${
                       selected ? theme.pillActive : `${theme.card} hover:opacity-90`
                     }`}
                   >
@@ -985,15 +985,15 @@ export function CurrencyPicker({
                       {item.flag}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11.5px] font-display font-bold tracking-tight">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11.5px] font-display font-bold tracking-tight shrink-0">
                           {item.code}
                         </span>
-                        <span className="text-[10.5px] font-display font-bold opacity-80 truncate">
+                        <span className="text-[11px] font-display font-bold opacity-85 shrink-0">
                           {item.symbol}
                         </span>
                       </div>
-                      <p className="text-[10px] opacity-75 truncate leading-tight">
+                      <p className="text-[10.5px] opacity-75 truncate leading-tight">
                         {item.isCustom ? `Custom (${item.code})` : item.name}
                       </p>
                     </div>

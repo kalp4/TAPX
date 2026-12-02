@@ -3,14 +3,21 @@ export const FX_RATES_CACHE_KEY = 'tapx_fx_rates_v1';
 
 const NON_CIRCULATING_CODES = new Set([
   'BOV',
+  'BYR',
   'CHE',
   'CHW',
   'COU',
+  'CUC',
+  'HRK',
+  'MRO',
   'MXV',
+  'SLL',
+  'STD',
   'USN',
   'UYI',
   'UYW',
   'VED',
+  'VEF',
   'XAG',
   'XAU',
   'XBA',
@@ -23,8 +30,23 @@ const NON_CIRCULATING_CODES = new Set([
   'XSU',
   'XTS',
   'XUA',
-  'XXX'
+  'XXX',
+  'ZMK',
+  'ZWL'
 ]);
+
+const EXTRA_FRIENDLY_NAMES = {
+  CLF: 'Chilean Unit of Account',
+  CNH: 'Chinese Yuan (Offshore)',
+  FOK: 'Faroese Króna',
+  GGP: 'Guernsey Pound',
+  IMP: 'Isle of Man Pound',
+  JEP: 'Jersey Pound',
+  KID: 'Kiribati Dollar',
+  SLE: 'Sierra Leonean Leone',
+  TVD: 'Tuvaluan Dollar',
+  ZWG: 'Zimbabwe Gold'
+};
 
 // Curated metadata for top currencies where narrow symbols, flags, or local groupings benefit from explicit hints.
 const CURATED_CURRENCY_OVERRIDES = [
@@ -218,10 +240,12 @@ function resolveIntlCurrencyMeta(code) {
   if (CURATED_BY_CODE.has(code)) return CURATED_BY_CODE.get(code);
   if (META_CACHE.has(code)) return META_CACHE.get(code);
 
-  let name = code;
-  if (currencyDisplayNames) {
+  let name = EXTRA_FRIENDLY_NAMES[code] || code;
+  if (!EXTRA_FRIENDLY_NAMES[code] && currencyDisplayNames) {
     try {
-      name = currencyDisplayNames.of(code) || code;
+      const rawName = currencyDisplayNames.of(code) || code;
+      // Strip historical year suffixes like "(1973–2017)" or "(1964—2022)" returned by ICU/Safari.
+      name = rawName.replace(/\s*\([^)]*\d{3,4}[^)]*\)/g, '').replace(/\s+/g, ' ').trim() || code;
     } catch {
       name = code;
     }

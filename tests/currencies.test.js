@@ -166,6 +166,14 @@ test('supports all world ISO-4217 currencies, dynamic Intl metadata, search, and
   const mvr = getCurrencyMeta('MVR');
   assert.equal(mvr.flag, '🇲🇻');
 
+  // Ensure no circulating currency option exposes historical year ranges like "(1973–2017)" or "(1964—2022)".
+  for (const item of all) {
+    assert.equal(/\d/.test(item.name), false, `Unexpected digit in currency name for ${item.code}: ${item.name}`);
+  }
+  assert.equal(all.some((c) => c.code === 'SLL' || c.code === 'ZWL' || c.code === 'MRO' || c.code === 'STD'), false);
+  // If a legacy code is explicitly resolved directly, its name still strips the year range cleanly.
+  assert.equal(/\d/.test(getCurrencyMeta('SLL').name), false);
+
   const wonMatches = searchCurrencies('Won');
   assert.equal(wonMatches[0].code, 'KRW');
 
