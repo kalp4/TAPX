@@ -26,12 +26,17 @@ const ENTRY_TYPE_OPTIONS = [
 const QUICK_ADD_DEFAULT = [50, 100, 500, 1000];
 const QUICK_ADD_WESTERN = [10, 25, 50, 100];
 const QUICK_ADD_YEN = [500, 1000, 5000, 10000];
+const QUICK_ADD_KILOS = [5000, 10000, 50000, 100000];
 const NUMPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL'];
 
-function getQuickAddAmounts(currencyCode) {
+function getQuickAddAmounts(currencyCode, fxRates = null) {
   const code = normalizeCurrencyCode(currencyCode, 'INR');
-  if (code === 'JPY') return QUICK_ADD_YEN;
-  if (['USD', 'EUR', 'GBP', 'SGD', 'CAD', 'AUD', 'CHF'].includes(code)) return QUICK_ADD_WESTERN;
+  const rate = Number(fxRates?.[code] || DEFAULT_RATES_USD[code] || 0);
+  if (rate >= 500) return QUICK_ADD_KILOS;
+  if (rate >= 95 || code === 'JPY') return QUICK_ADD_YEN;
+  if ((rate > 0 && rate <= 3.5) || ['USD', 'EUR', 'GBP', 'SGD', 'CAD', 'AUD', 'CHF', 'NZD', 'KWD', 'BHD', 'OMR'].includes(code)) {
+    return QUICK_ADD_WESTERN;
+  }
   return QUICK_ADD_DEFAULT;
 }
 
@@ -151,7 +156,7 @@ export function KeypadTab({
   const activeCurrency = normalizeCurrencyCode(selectedAccount?.currency || baseHome, baseHome);
   const activeCurrencyMeta = getCurrencyMeta(activeCurrency);
   const activeSymbol = activeCurrencyMeta.symbol;
-  const quickAddAmounts = getQuickAddAmounts(activeCurrency);
+  const quickAddAmounts = getQuickAddAmounts(activeCurrency, fxRates);
   const hasMultipleCurrencies = useMemo(
     () => new Set(accounts.map((a) => normalizeCurrencyCode(a?.currency || baseHome, baseHome))).size > 1,
     [accounts, baseHome]

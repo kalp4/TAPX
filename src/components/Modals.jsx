@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { ACCOUNT_COLORS, ACCOUNT_TYPES, CHART_COLORS, getContrastInkColor } from '../constants';
 import {
-  CURRENCIES,
   convertCurrencyAmount,
   DEFAULT_RATES_USD,
   formatCurrencyAmount,
@@ -23,6 +22,7 @@ import { playQuickChip } from '../sounds';
 import {
   BottomSheet,
   ColorSwatchPicker,
+  CurrencyPicker,
   IconPicker,
   ProgressBar,
   SegmentedControl,
@@ -40,7 +40,17 @@ function formatLocalDateInput(isoTimestamp) {
   ].join('-');
 }
 
-export function AccountModal({ theme, account, homeCurrency = 'INR', pendingDeleteId, busy, onSave, onDelete, onClose }) {
+export function AccountModal({
+  theme,
+  account,
+  homeCurrency = 'INR',
+  extraCurrencyCodes = [],
+  pendingDeleteId,
+  busy,
+  onSave,
+  onDelete,
+  onClose
+}) {
   const isEditing = Boolean(account?.id);
   const initialBalance = Number(account?.balance || 0);
   const [name, setName] = useState(account?.name || '');
@@ -107,26 +117,22 @@ export function AccountModal({ theme, account, homeCurrency = 'INR', pendingDele
       </div>
 
       <div className="space-y-1.5">
-        <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
-          Currency
-        </label>
-        <div className="flex gap-1.5 overflow-x-auto touch-pan-x no-scrollbar -mx-1 px-1 pb-2 pt-0.5">
-          {CURRENCIES.map((item) => (
-            <SelectionChip
-              key={item.code}
-              theme={theme}
-              active={currency === item.code}
-              onClick={() => {
-                playQuickChip();
-                setCurrency(item.code);
-              }}
-            >
-              <span>{item.flag}</span>
-              <span>{item.code}</span>
-              <span className="opacity-75">{item.symbol}</span>
-            </SelectionChip>
-          ))}
+        <div className="flex items-center justify-between gap-2">
+          <label className={`text-[11px] font-display font-bold uppercase tracking-wide ${theme.textMuted}`}>
+            Currency
+          </label>
+          <span className={`text-[10.5px] font-display font-bold truncate ${theme.textSecondary}`}>
+            {activeCurrencyMeta.flag} {activeCurrencyMeta.name}
+          </span>
         </div>
+        <CurrencyPicker
+          theme={theme}
+          value={currency}
+          onChange={setCurrency}
+          quickCodes={[homeCurrency]}
+          extraCodes={extraCurrencyCodes}
+          showSymbolOnChips
+        />
       </div>
 
       <div className="space-y-1.5">

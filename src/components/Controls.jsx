@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ICON_CATALOG, ICON_GROUPS, getContrastInkColor } from '../constants';
 import { computeSplitShareFromPreset } from '../analytics';
+import { CURRENCIES, getCurrencyMeta, normalizeCurrencyCode, searchCurrencies } from '../currencies';
 import { playQuickChip, playTabSwitch } from '../sounds';
 
 export function BrandLogo({ className = 'w-16 h-16' }) {
@@ -822,6 +823,185 @@ export function SplitSharePicker({
               </span>
             </>
           ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CurrencyPicker({
+  theme,
+  value = 'INR',
+  onChange,
+  quickCodes = [],
+  extraCodes = [],
+  showSymbolOnChips = false,
+  expanded: controlledExpanded,
+  onToggleExpanded = null
+}) {
+  const [internalExpanded, setInternalExpanded] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchInputRef = useRef(null);
+
+  const isExpanded = typeof controlledExpanded === 'boolean' ? controlledExpanded : internalExpanded;
+  const setExpanded = (next) => {
+    const resolved = typeof next === 'function' ? next(isExpanded) : next;
+    if (onToggleExpanded) onToggleExpanded(resolved);
+    if (typeof controlledExpanded !== 'boolean') setInternalExpanded(resolved);
+  };
+
+  const activeCode = normalizeCurrencyCode(value, 'INR');
+
+  const quickList = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    const addCode = (raw) => {
+      if (!raw) return;
+      const code = normalizeCurrencyCode(raw, activeCode);
+      if (seen.has(code)) return;
+      seen.add(code);
+      out.push(getCurrencyMeta(code));
+    };
+
+    addCode(activeCode);
+    for (const c of quickCodes) addCode(c);
+    for (const c of CURRENCIES) addCode(c.code);
+    return out;
+  }, [activeCode, quickCodes]);
+
+  const filteredList = useMemo(
+    () => searchCurrencies(query, [activeCode, ...quickCodes, ...extraCodes]),
+    [query, activeCode, quickCodes, extraCodes]
+  );
+
+  useEffect(() => {
+    if (isExpanded) {
+      const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [isExpanded]);
+
+  const selectCode = (code) => {
+    playQuickChip();
+    onChange?.(code);
+    setQuery('');
+    setExpanded(false);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x no-scrollbar -mx-0.5 px-0.5 py-0.5">
+        {quickList.map((item) => (
+          <SelectionChip
+            key={item.code}
+            theme={theme}
+            active={activeCode === item.code}
+            onClick={() => {
+              playQuickChip();
+              onChange?.(item.code);
+            }}
+          >
+            <span>{item.flag}</span>
+            <span>{item.code}</span>
+            {showSymbolOnChips && item.symbol.toUpperCase() !== item.code && (
+              <span className="opacity-75">{item.symbol}</span>
+            )}
+          </SelectionChip>
+        ))}
+
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          onClick={() => {
+            playQuickChip();
+            setExpanded((prev) => !prev);
+          }}
+          className={`px-3 py-1.5 rounded-full text-xs font-display font-bold flex items-center gap-1 shrink-0 transition-all duration-150 tactile-press ${
+            isExpanded ? theme.pillActive : theme.pillIdle
+          }`}
+        >
+          <span>{isExpanded ? '✕' : '🌐'}</span>
+          <span>{isExpanded ? 'Close' : 'All'}</span>
+        </button>
+      </div>
+
+      {isExpanded && (
+        <div className={`p-2.5 rounded-3xl space-y-2 animate-tab ${theme.cardSubtle}`}>
+          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full ${theme.input}`}>
+            <span className="text-xs opacity-65" aria-hidden="true">🔍</span>
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (filteredList.length > 0) {
+                    selectCode(filteredList[0].code);
+                  }
+                }
+              }}
+              placeholder="Search any currency (Won, Dirham, KRW, BRL)..."
+              aria-label="Search all world currencies"
+              className={`min-w-0 flex-1 bg-transparent text-[16px] md:text-xs leading-snug font-semibold focus:outline-none ${theme.textPrimary}`}
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Clear currency search"
+                className={`px-1 text-xs font-bold rounded-full ${theme.textMuted}`}
+              >
+                ✕
+              </button>
+            ) : (
+              <span className={`text-[10px] font-display font-bold shrink-0 ${theme.textMuted}`}>
+                {filteredList.length}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto custom-scroll pr-0.5">
+            {filteredList.length === 0 ? (
+              <div className={`col-span-2 sm:col-span-3 py-4 text-center text-xs font-display ${theme.textMuted}`}>
+                Type any 3-letter currency code (e.g. KRW, MYR, SAR)
+              </div>
+            ) : (
+              filteredList.map((item) => {
+                const selected = activeCode === item.code;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => selectCode(item.code)}
+                    className={`p-2 rounded-2xl text-left flex items-center gap-2 transition-colors tactile-press ${
+                      selected ? theme.pillActive : `${theme.card} hover:opacity-90`
+                    }`}
+                  >
+                    <span className="text-base leading-none shrink-0" aria-hidden="true">
+                      {item.flag}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11.5px] font-display font-bold tracking-tight">
+                          {item.code}
+                        </span>
+                        <span className="text-[10.5px] font-display font-bold opacity-80 truncate">
+                          {item.symbol}
+                        </span>
+                      </div>
+                      <p className="text-[10px] opacity-75 truncate leading-tight">
+                        {item.isCustom ? `Custom (${item.code})` : item.name}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
       )}
     </div>

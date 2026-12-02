@@ -2848,6 +2848,8 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
                 onOpenThemesTab={openThemesTab}
                 homeCurrency={homeCurrency}
                 onChangeHomeCurrency={handleChangeHomeCurrency}
+                quickCurrencyCodes={accounts.map((a) => a.currency)}
+                extraCurrencyCodes={Object.keys(fxRatesState.rates || {})}
                 soundEnabled={soundEnabled}
                 onToggleSound={(enabled) => {
                   setSoundEnabled(enabled);
@@ -2946,6 +2948,7 @@ function WorkspaceApp({ session, isAuthChecking, isLoggingIn, setIsLoggingIn, lo
             theme={theme}
             account={accountDraft.account || null}
             homeCurrency={homeCurrency}
+            extraCurrencyCodes={Object.keys(fxRatesState.rates || {})}
             pendingDeleteId={pendingDeleteId}
             busy={isMutating}
             onSave={(fields, id) => runMutation(() => saveAccount(fields, id))}

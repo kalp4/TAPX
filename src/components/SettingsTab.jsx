@@ -1,8 +1,8 @@
-import React from 'react';
-import { CURRENCIES, formatCurrencyAmount, getCurrencyMeta } from '../currencies';
+import React, { useState } from 'react';
+import { formatCurrencyAmount, getCurrencyMeta } from '../currencies';
 import { getCategoryAccentColor } from '../analytics';
 import { playQuickChip } from '../sounds';
-import { ProgressBar, SegmentedControl, SelectionChip } from './Controls';
+import { CurrencyPicker, ProgressBar, SegmentedControl, SelectionChip } from './Controls';
 
 const THEME_OPTIONS = [
   { id: 'system', label: 'Auto' },
@@ -29,6 +29,8 @@ export function SettingsTab({
   onOpenThemesTab,
   homeCurrency = 'INR',
   onChangeHomeCurrency = null,
+  quickCurrencyCodes = [],
+  extraCurrencyCodes = [],
   soundEnabled,
   onToggleSound,
   settingsSection,
@@ -51,6 +53,9 @@ export function SettingsTab({
   onSync,
   onSignOut
 }) {
+  const [homeCurrencyExpanded, setHomeCurrencyExpanded] = useState(false);
+  const homeCurrencyMeta = getCurrencyMeta(homeCurrency);
+
   const renderSessionCard = (visibilityClass) => (
     <div className={`p-3.5 rounded-3xl ${visibilityClass} items-center justify-between gap-2 ${theme.card}`}>
       <div className="min-w-0">
@@ -157,26 +162,27 @@ export function SettingsTab({
                   Used for Insights total pill &amp; new wallets
                 </p>
               </div>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-display font-bold shrink-0 ${theme.well} ${theme.textAccent}`}>
-                {getCurrencyMeta(homeCurrency).flag} {getCurrencyMeta(homeCurrency).code} ({getCurrencyMeta(homeCurrency).symbol})
-              </span>
+              <button
+                type="button"
+                aria-expanded={homeCurrencyExpanded}
+                onClick={() => {
+                  playQuickChip();
+                  setHomeCurrencyExpanded((prev) => !prev);
+                }}
+                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-display font-bold shrink-0 tactile-press ${theme.well} ${theme.textAccent}`}
+              >
+                {homeCurrencyMeta.flag} {homeCurrencyMeta.code} ({homeCurrencyMeta.symbol})
+              </button>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x no-scrollbar -mx-0.5 px-0.5 py-0.5">
-              {CURRENCIES.map((curr) => (
-                <SelectionChip
-                  key={curr.code}
-                  theme={theme}
-                  active={getCurrencyMeta(homeCurrency).code === curr.code}
-                  onClick={() => {
-                    playQuickChip();
-                    onChangeHomeCurrency(curr.code);
-                  }}
-                >
-                  <span>{curr.flag}</span>
-                  <span>{curr.code}</span>
-                </SelectionChip>
-              ))}
-            </div>
+            <CurrencyPicker
+              theme={theme}
+              value={homeCurrency}
+              onChange={onChangeHomeCurrency}
+              quickCodes={quickCurrencyCodes}
+              extraCodes={extraCurrencyCodes}
+              expanded={homeCurrencyExpanded}
+              onToggleExpanded={setHomeCurrencyExpanded}
+            />
           </div>
         )}
       </div>

@@ -6,9 +6,13 @@ import {
   convertCurrencyAmount,
   enrichAccountsWithCurrency,
   formatCurrencyAmount,
+  getAllCurrencies,
+  getCurrencyMeta,
   getExchangeRate,
   mergeCloudCurrencyPayload,
-  normalizeCurrencyCode
+  normalizeCurrencyCode,
+  saveCachedFxRates,
+  searchCurrencies
 } from '../src/currencies.js';
 import {
   computeAnalytics,
@@ -145,4 +149,32 @@ test('computeAnalytics isolates metrics per currencyFilter while surfacing avail
   assert.equal(usdView.totalIncome, 500);
   assert.equal(usdView.totalLiquidBalance, 200);
   assert.equal(usdView.walletCashflow.find((w) => w.id === 'w-usd')?.transferNet, -100);
+});
+
+test('supports all world ISO-4217 currencies, dynamic Intl metadata, search, and arbitrary FX cache codes', () => {
+  const all = getAllCurrencies(['BTC']);
+  assert.ok(all.length >= 140);
+
+  const clp = getCurrencyMeta('CLP');
+  assert.equal(clp.decimals, 0);
+  assert.ok(clp.name.toLowerCase().includes('chilean'));
+
+  const kwd = getCurrencyMeta('KWD');
+  assert.equal(kwd.decimals, 3);
+  assert.equal(formatCurrencyAmount(12.345, 'KWD', { showCode: true }), 'KWD 12.345');
+
+  const mvr = getCurrencyMeta('MVR');
+  assert.equal(mvr.flag, '🇲🇻');
+
+  const wonMatches = searchCurrencies('Won');
+  assert.equal(wonMatches[0].code, 'KRW');
+
+  const customMatches = searchCurrencies('XYZ');
+  assert.equal(customMatches[0].code, 'XYZ');
+  assert.equal(customMatches[0].isCustom, true);
+
+  const cached = saveCachedFxRates({ KRW: 1395, VND: 25450, KZT: 495.5, BTC: 0.00001 });
+  assert.equal(cached.rates.KRW, 1395);
+  assert.equal(cached.rates.KZT, 495.5);
+  assert.equal(cached.rates.BTC, 0.00001);
 });
