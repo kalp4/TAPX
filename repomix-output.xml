@@ -3006,523 +3006,6 @@ test('viewport safe-area, status bar, and dock lens invariants stay intact acros
 </svg>
 </file>
 
-<file path="public/privacy.html">
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0E0F13" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <title>Privacy Policy — Velo</title>
-    <style>
-      :root {
-        --bg: #0E0F13;
-        --surface: #171920;
-        --surface-elevated: #20242F;
-        --well: #12141A;
-        --border-subtle: #262A36;
-        --outline: #07080B;
-        --lime: #C8FF2E;
-        --cream: #F7F8FA;
-        --text-primary: #F7F8FA;
-        --text-secondary: #A8B0C2;
-        --text-muted: #8B93A7;
-        --coral: #FF5470;
-        --mint: #22D38A;
-        --gold: #FFB800;
-        --sky: #38BDF8;
-      }
-
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      :focus-visible {
-        outline: 2px solid var(--lime);
-        outline-offset: 2px;
-      }
-
-      html,
-      body {
-        background-color: var(--bg);
-        color: var(--text-primary);
-        font-family: 'Plus Jakarta Sans', ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-        -webkit-font-smoothing: antialiased;
-        line-height: 1.65;
-      }
-
-      h1,
-      h2,
-      .brand-name,
-      .badge,
-      .back-link,
-      .contact-label {
-        font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', 'Plus Jakarta Sans', system-ui, sans-serif;
-      }
-
-      .container {
-        max-width: 740px;
-        margin: 0 auto;
-        padding: 44px 20px 80px;
-      }
-
-      .topbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 36px;
-        padding-bottom: 20px;
-        border-bottom: 2px dashed var(--border-subtle);
-      }
-
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        text-decoration: none;
-        color: var(--text-primary);
-      }
-
-      .brand-logo-box {
-        width: 42px;
-        height: 42px;
-        border-radius: 14px;
-        background: var(--surface);
-        border: 2px solid var(--outline);
-        box-shadow: 0 3px 0 var(--outline);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-
-      .brand-name {
-        font-size: 22px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-        color: var(--cream);
-      }
-
-      .back-link {
-        font-size: 13px;
-        font-weight: 700;
-        color: #0E0F13;
-        text-decoration: none;
-        padding: 9px 16px;
-        border-radius: 9999px;
-        background: var(--lime);
-        border: 2px solid var(--outline);
-        box-shadow: 0 3px 0 var(--outline);
-        transition: transform 0.1s ease, box-shadow 0.1s ease;
-      }
-
-      .back-link:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 0 var(--outline);
-        text-decoration: none;
-      }
-
-      .back-link:active {
-        transform: translateY(2px);
-        box-shadow: 0 1px 0 var(--outline);
-      }
-
-      .hero {
-        margin-bottom: 28px;
-      }
-
-      .badge {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: #0E0F13;
-        background: var(--gold);
-        border: 2px solid var(--outline);
-        box-shadow: 0 2px 0 var(--outline);
-        padding: 4px 12px;
-        border-radius: 9999px;
-        margin-bottom: 14px;
-      }
-
-      h1 {
-        font-size: 34px;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        line-height: 1.18;
-        margin-bottom: 8px;
-        color: var(--cream);
-      }
-
-      .meta {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--text-muted);
-      }
-
-      .summary-card {
-        background: var(--lime);
-        color: #0E0F13;
-        border: 2.5px solid var(--outline);
-        box-shadow: 0 5px 0 var(--outline);
-        border-radius: 24px;
-        padding: 20px 22px;
-        margin-bottom: 28px;
-      }
-
-      .summary-card p {
-        font-size: 14px;
-        font-weight: 600;
-        color: #171920;
-      }
-
-      .summary-card strong {
-        color: #07080B;
-        font-weight: 800;
-      }
-
-      .summary-card a {
-        color: #07080B;
-        text-decoration: underline;
-        font-weight: 700;
-      }
-
-      section {
-        background: var(--surface);
-        border: 2px solid var(--outline);
-        box-shadow: 0 4px 0 var(--outline);
-        border-radius: 24px;
-        padding: 24px 24px;
-        margin-bottom: 18px;
-      }
-
-      h2 {
-        font-size: 18px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-        color: var(--lime);
-        margin-bottom: 10px;
-      }
-
-      p {
-        font-size: 14px;
-        color: var(--text-secondary);
-        margin-bottom: 12px;
-      }
-
-      p:last-child {
-        margin-bottom: 0;
-      }
-
-      ul {
-        padding-left: 18px;
-        margin-top: 8px;
-        margin-bottom: 12px;
-      }
-
-      ul:last-child {
-        margin-bottom: 0;
-      }
-
-      li {
-        font-size: 14px;
-        color: var(--text-secondary);
-        margin-bottom: 8px;
-      }
-
-      li:last-child {
-        margin-bottom: 0;
-      }
-
-      strong {
-        color: var(--cream);
-        font-weight: 700;
-      }
-
-      code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 12.5px;
-        background: var(--well);
-        color: var(--lime);
-        padding: 2px 6px;
-        border-radius: 6px;
-        border: 1px solid var(--border-subtle);
-      }
-
-      a {
-        color: var(--lime);
-        font-weight: 600;
-        text-decoration: none;
-      }
-
-      a:hover {
-        text-decoration: underline;
-      }
-
-      .contact-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-        gap: 12px;
-        margin-top: 14px;
-      }
-
-      .contact-item {
-        background: var(--surface-elevated);
-        border: 2px solid var(--outline);
-        box-shadow: 0 3px 0 var(--outline);
-        border-radius: 16px;
-        padding: 12px 14px;
-      }
-
-      .contact-label {
-        display: block;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--text-muted);
-        margin-bottom: 2px;
-      }
-
-      .contact-value {
-        font-size: 13px;
-        color: var(--cream);
-        font-weight: 600;
-      }
-
-      footer {
-        margin-top: 36px;
-        padding-top: 20px;
-        border-top: 2px dashed var(--border-subtle);
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 12px;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--text-muted);
-      }
-
-      @media (max-width: 600px) {
-        .container {
-          padding: 28px 16px 56px;
-        }
-        h1 {
-          font-size: 28px;
-        }
-        section {
-          padding: 20px 18px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <header class="topbar">
-        <a href="/" class="brand">
-          <div class="brand-logo-box">
-            <svg viewBox="70 50 375 415" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
-              <rect x="108" y="224" width="316" height="220" rx="44" fill="#111110" />
-              <rect x="164" y="144" width="56" height="116" rx="14" fill="#F26B5B" stroke="#111110" stroke-width="10" />
-              <rect x="236" y="106" width="56" height="154" rx="14" fill="#52B788" stroke="#111110" stroke-width="10" />
-              <rect x="308" y="68" width="56" height="192" rx="14" fill="#F4B942" stroke="#111110" stroke-width="10" />
-              <rect x="96" y="212" width="316" height="216" rx="44" fill="#D8CBB3" stroke="#111110" stroke-width="11" />
-              <rect x="324" y="290" width="102" height="64" rx="32" fill="#282825" stroke="#111110" stroke-width="10" />
-              <circle cx="358" cy="322" r="13" fill="#F4B942" stroke="#111110" stroke-width="7" />
-            </svg>
-          </div>
-          <span class="brand-name">Velo</span>
-        </a>
-        <a href="/" class="back-link">Open App &rarr;</a>
-      </header>
-
-      <div class="hero">
-        <span class="badge">Privacy &amp; Data Protection</span>
-        <h1>Privacy Policy</h1>
-        <p class="meta">Effective Date: November 15, 2026 &middot; Last Updated: December 1, 2026</p>
-      </div>
-
-      <div class="summary-card">
-        <p>
-          <strong>Velo</strong> (<a href="https://velo-cash.vercel.app">https://velo-cash.vercel.app</a>) is a personal
-          multi-wallet expense tracking web application developed and operated by <strong>Kalp Patel</strong>.
-          Your financial records belong strictly to you—we never sell, rent, advertise against, or share your
-          personal or financial information with third parties.
-        </p>
-      </div>
-
-      <section>
-        <h2>1. Information We Collect</h2>
-        <p>
-          Velo collects only the minimum information necessary to authenticate your account, synchronize your
-          balances across devices, and power quick transaction logging:
-        </p>
-        <ul>
-          <li>
-            <strong>Google Account Information:</strong> When you sign in with Google OAuth, we receive your
-            basic profile information (display name, email address, and unique Google User ID) via standard
-            <code>openid</code>, <code>userinfo.email</code>, and <code>userinfo.profile</code> scopes. Velo
-            does <strong>not</strong> request access to your Gmail messages, Google Drive, Contacts, Calendar,
-            or external bank accounts.
-          </li>
-          <li>
-            <strong>User-Entered Financial Records:</strong> Wallets/accounts, initial and current balances,
-            custom expense or income categories, custom icons, optional monthly spending limits, currency
-            preferences, transaction amounts, notes, and timestamps that you voluntarily enter into Velo.
-          </li>
-          <li>
-            <strong>Automation &amp; Local Storage Data:</strong> A unique, revocable Shortcut Security Token
-            generated for your account to authenticate Apple Shortcuts / webhook requests, along with
-            local browser storage (<code>localStorage</code>) on your device to provide instant offline-ready
-            loading and theme preferences.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>2. How We Use Your Information</h2>
-        <p>We process the information described above exclusively for the following purposes:</p>
-        <ul>
-          <li>Authenticating your session and isolating your workspace from other users.</li>
-          <li>Calculating wallet balances, inter-wallet transfers, category totals, and spending insights.</li>
-          <li>
-            Validating and recording quick expense or income entries submitted through your personal Apple
-            Shortcuts webhook URL.
-          </li>
-          <li>Maintaining application uptime, security, and database integrity.</li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>3. Google API Services User Data Policy</h2>
-        <p>
-          Velo's use and transfer to any other app of information received from Google APIs strictly adheres
-          to the
-          <a
-            href="https://developers.google.com/terms/api-services-user-data-policy"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Google API Services User Data Policy
-          </a>, including the Limited Use requirements.
-        </p>
-        <p>
-          Specifically, Google user data obtained through sign-in is used solely to provide and maintain
-          user-facing authentication within Velo and is never transferred to third-party data brokers, used
-          for targeted advertising, or used to train artificial intelligence or machine learning models.
-        </p>
-      </section>
-
-      <section>
-        <h2>4. Infrastructure &amp; Service Providers</h2>
-        <p>
-          Velo relies on trusted cloud infrastructure providers to host the application and store your records
-          securely:
-        </p>
-        <ul>
-          <li>
-            <strong>Supabase:</strong> Provides user authentication and managed PostgreSQL database hosting.
-            All tables enforce PostgreSQL Row-Level Security (RLS) so that only your authenticated account
-            can read or modify your records.
-          </li>
-          <li>
-            <strong>Vercel:</strong> Hosts the Velo web interface and executes serverless API endpoints
-            (such as <code>/api/shortcut</code>) over encrypted HTTPS connections.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>5. Data Security</h2>
-        <p>
-          All network communication between your device, Vercel, and Supabase is encrypted in transit using
-          HTTPS/TLS. Access to your data is protected by Google OAuth 2.0 session tokens and database-level
-          Row-Level Security policies. If you ever suspect your Apple Shortcuts token has been exposed, you
-          can immediately invalidate it and generate a new token inside <strong>Settings &rarr; Shortcut Setup</strong>.
-        </p>
-      </section>
-
-      <section>
-        <h2>6. Data Retention &amp; Your Deletion Rights</h2>
-        <p>
-          Your financial data is retained only while your Velo account remains active. You maintain direct
-          control over your information at all times:
-        </p>
-        <ul>
-          <li>
-            <strong>In-App Controls:</strong> You can edit or permanently delete individual transactions,
-            wallets, and categories directly inside Velo at any time. Signing out automatically clears local
-            cached data from your browser.
-          </li>
-          <li>
-            <strong>Full Account Deletion:</strong> You may request permanent deletion of your Velo account
-            and all associated database records at any time by emailing
-            <a href="mailto:kalppatel132008@gmail.com">kalppatel132008@gmail.com</a> from your registered
-            email address. Deletion requests are completed within 7 days.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>7. Children's Privacy</h2>
-        <p>
-          Velo is not directed to children under the age of 13 (or the minimum age of digital consent in your
-          jurisdiction), and we do not knowingly collect personal information from children.
-        </p>
-      </section>
-
-      <section>
-        <h2>8. Changes to This Policy</h2>
-        <p>
-          We may update this Privacy Policy periodically to reflect improvements to Velo or changes in legal
-          requirements. Any updates will be published on this page with an updated effective date.
-        </p>
-      </section>
-
-      <section>
-        <h2>9. Contact Information</h2>
-        <p>
-          If you have any questions about this Privacy Policy, data security, or account deletion, please
-          contact the developer:
-        </p>
-        <div class="contact-grid">
-          <div class="contact-item">
-            <span class="contact-label">Developer</span>
-            <span class="contact-value">Kalp Patel</span>
-          </div>
-          <div class="contact-item">
-            <span class="contact-label">Contact Email</span>
-            <span class="contact-value">
-              <a href="mailto:kalppatel132008@gmail.com">kalppatel132008@gmail.com</a>
-            </span>
-          </div>
-          <div class="contact-item">
-            <span class="contact-label">Application URL</span>
-            <span class="contact-value">
-              <a href="https://velo-cash.vercel.app">https://velo-cash.vercel.app</a>
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <footer>
-        <span>&copy; 2026 Velo. All rights reserved.</span>
-        <span>Built by Kalp Patel &middot; Ahmedabad, India</span>
-      </footer>
-    </div>
-  </body>
-</html>
-</file>
-
 <file path="src/sounds.js">
 import { SOUND_KEY } from './constants.js';
 
@@ -3960,422 +3443,6 @@ export function playCopy() {
 }
 </file>
 
-<file path="tests/themes.test.js">
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {
-  BUILT_IN_THEME_FAMILIES,
-  CURATED_THEMES,
-  CUSTOM_THEMES_KEY,
-  SURFACE_STYLE_KEY,
-  THEME_KEY,
-  THEME_MODE_KEY,
-  THEME_UPDATED_AT_KEY,
-  buildCloudThemePayload,
-  buildCssVarsForPalette,
-  createStarterPalette,
-  deriveOppositePalette,
-  ensureAccessibleColor,
-  generateHarmoniousPalettePair,
-  getContrastInkColor,
-  getContrastRatio,
-  getThemeTokens,
-  isColorDark,
-  loadCustomThemes,
-  loadInitialThemePreferences,
-  mergeCloudThemePayload,
-  normalizeHex,
-  resolveThemeDefinition,
-  sanitizeCustomTheme,
-  saveCustomThemes,
-  synthesizeFullPalette
-} from '../src/themes.js';
-
-function withMockLocalStorage(fn) {
-  const prev = globalThis.localStorage;
-  const store = new Map();
-  globalThis.localStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k)
-  };
-  return Promise.resolve()
-    .then(() => fn(store))
-    .finally(() => {
-      globalThis.localStorage = prev;
-    });
-}
-
-test('all built-in theme families provide both dark and light modes meeting WCAG AA contrast', () => {
-  assert.ok(BUILT_IN_THEME_FAMILIES.length >= 12, 'Expected 12 dual-mode theme families');
-  assert.ok(CURATED_THEMES.length >= 11, 'Expected at least 11 curated theme families');
-
-  for (const family of BUILT_IN_THEME_FAMILIES) {
-    assert.ok(family.dark && family.light, `${family.name}: must define both dark and light palettes`);
-    const isSig = Boolean(family.isSignature);
-
-    for (const [modeName, rawPalette] of [
-      ['dark', family.dark],
-      ['light', family.light]
-    ]) {
-      const p = synthesizeFullPalette(rawPalette, {
-        isSignatureDark: isSig && modeName === 'dark',
-        isSignatureLight: isSig && modeName === 'light'
-      });
-
-      assert.equal(p.isDark, modeName === 'dark', `${family.name} (${modeName}): polarity mismatch`);
-      assert.ok(
-        getContrastRatio(p.textPrimary, p.surface) >= 4.5,
-        `${family.name} (${modeName}): textPrimary on surface failed AA`
-      );
-      assert.ok(
-        getContrastRatio(p.textPrimary, p.canvas) >= 4.5,
-        `${family.name} (${modeName}): textPrimary on canvas failed AA`
-      );
-      assert.ok(
-        getContrastRatio(p.textAccent, p.surface) >= 4.5,
-        `${family.name} (${modeName}): textAccent on surface failed AA`
-      );
-      assert.ok(
-        getContrastRatio(p.activeInk, p.activeSurface) >= 4.5,
-        `${family.name} (${modeName}): activeInk on activeSurface failed AA`
-      );
-      assert.ok(
-        getContrastRatio(p.expenseText, p.surface) >= 4.5,
-        `${family.name} (${modeName}): expenseText on surface failed AA`
-      );
-      const semanticMin = isSig && modeName === 'light' ? 3.0 : 4.5;
-      assert.ok(
-        getContrastRatio(p.incomeText, p.surface) >= semanticMin,
-        `${family.name} (${modeName}): incomeText on surface failed contrast`
-      );
-      assert.ok(
-        getContrastRatio(p.transferText, p.surface) >= semanticMin,
-        `${family.name} (${modeName}): transferText on surface failed contrast`
-      );
-    }
-  }
-});
-
-test('synthesizeFullPalette rescues low-contrast custom text and accent colors automatically', () => {
-  const lightResult = synthesizeFullPalette({
-    canvas: '#FFFFFF',
-    surface: '#FFFFFF',
-    well: '#F1F5F9',
-    accent: '#C8FF2E',
-    textPrimary: '#FFFFFF',
-    outline: '#111318'
-  });
-
-  assert.equal(lightResult.isDark, false);
-  assert.ok(getContrastRatio(lightResult.textPrimary, lightResult.surface) >= 4.5);
-  assert.ok(getContrastRatio(lightResult.textAccent, lightResult.surface) >= 4.5);
-  assert.ok(getContrastRatio(lightResult.activeInk, lightResult.activeSurface) >= 4.5);
-
-  const darkResult = synthesizeFullPalette({
-    canvas: '#0A0B10',
-    surface: '#141722',
-    well: '#0E1018',
-    accent: '#1E3A8A',
-    textPrimary: '#000000',
-    outline: '#050608'
-  });
-
-  assert.equal(darkResult.isDark, true);
-  assert.ok(getContrastRatio(darkResult.textPrimary, darkResult.surface) >= 4.5);
-  assert.ok(getContrastRatio(darkResult.textAccent, darkResult.surface) >= 4.5);
-  assert.ok(getContrastRatio(darkResult.activeInk, darkResult.activeSurface) >= 4.5);
-});
-
-test('resolveThemeDefinition resolves dual-mode families across system, dark, light, custom, and legacy signatures', () => {
-  const customList = [
-    sanitizeCustomTheme({
-      id: 'custom-mint',
-      name: 'Mint Pulse',
-      dark: createStarterPalette('dark'),
-      light: createStarterPalette('light')
-    })
-  ];
-
-  // Preset family respects dark, light, and system Auto switching
-  const indigoDark = resolveThemeDefinition('preset:midnight-indigo', 'dark', false, customList);
-  assert.equal(indigoDark.id, 'midnight-indigo');
-  assert.equal(indigoDark.palette.isDark, true);
-
-  const indigoLight = resolveThemeDefinition('preset:midnight-indigo', 'light', true, customList);
-  assert.equal(indigoLight.id, 'midnight-indigo');
-  assert.equal(indigoLight.palette.isDark, false);
-
-  const indigoAutoLight = resolveThemeDefinition('preset:midnight-indigo', 'system', false, customList);
-  assert.equal(indigoAutoLight.resolvedMode, 'light');
-  assert.equal(indigoAutoLight.palette.isDark, false);
-
-  // Custom family resolves both dark and light modes
-  const customDark = resolveThemeDefinition('custom:custom-mint', 'dark', false, customList);
-  assert.equal(customDark.name, 'Mint Pulse');
-  assert.equal(customDark.isCustom, true);
-  assert.equal(customDark.palette.isDark, true);
-
-  const customLight = resolveThemeDefinition('custom:custom-mint', 'light', true, customList);
-  assert.equal(customLight.name, 'Mint Pulse');
-  assert.equal(customLight.palette.isDark, false);
-
-  // Fallback on missing custom ID
-  const missing = resolveThemeDefinition('custom:missing-id', 'light', true, customList);
-  assert.equal(missing.id, 'default');
-  assert.equal(missing.palette.isDark, false);
-});
-
-test('loadInitialThemePreferences migrates legacy storage keys into family + mode seamlessly', async () => {
-  await withMockLocalStorage((store) => {
-    store.set(THEME_KEY, 'preset:warm-sand');
-    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:warm-sand', mode: 'light' });
-
-    store.set(THEME_KEY, 'system');
-    assert.deepEqual(loadInitialThemePreferences([]), { family: 'default', mode: 'system' });
-
-    store.set(THEME_KEY, 'preset:cyber-cherry');
-    store.set(THEME_MODE_KEY, 'light');
-    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:cyber-cherry', mode: 'light' });
-  });
-});
-
-test('custom theme persistence migrates legacy single-palette entries and round-trips dual-mode packs', async () => {
-  await withMockLocalStorage((store) => {
-    const saved = saveCustomThemes([
-      {
-        id: 'custom-legacy',
-        name: '  Ocean Legacy  ',
-        palette: {
-          canvas: '081418',
-          surface: '#0f2229',
-          well: '#0b1a20',
-          accent: '#2dd4bf',
-          textPrimary: '#f0fdfa',
-          outline: '#040b0e'
-        }
-      },
-      null
-    ]);
-
-    assert.equal(saved.length, 1);
-    assert.equal(saved[0].name, 'Ocean Legacy');
-    assert.equal(saved[0].dark.canvas, '#081418');
-    assert.equal(isColorDark(saved[0].light.canvas), false);
-    assert.ok(store.has(CUSTOM_THEMES_KEY));
-
-    const loaded = loadCustomThemes();
-    assert.equal(loaded.length, 1);
-    assert.equal(loaded[0].dark.accent, '#2DD4BF');
-    assert.equal(isColorDark(loaded[0].light.canvas), false);
-  });
-});
-
-test('deriveOppositePalette and generateHarmoniousPalettePair always produce accessible dual-mode pairs', () => {
-  const derivedLight = deriveOppositePalette(
-    {
-      canvas: '#120B1E',
-      surface: '#1C1230',
-      well: '#160D24',
-      accent: '#C084FC',
-      textPrimary: '#FAF5FF',
-      outline: '#07040C'
-    },
-    'light'
-  );
-  assert.equal(isColorDark(derivedLight.canvas), false);
-  const synthLight = synthesizeFullPalette(derivedLight);
-  assert.ok(getContrastRatio(synthLight.textPrimary, synthLight.surface) >= 4.5);
-  assert.ok(getContrastRatio(synthLight.activeInk, synthLight.activeSurface) >= 4.5);
-
-  const darkCanvases = new Set();
-  const darkSurfaces = new Set();
-  const lightCanvases = new Set();
-  const lightSurfaces = new Set();
-  const lightOutlines = new Set();
-  let previousSerialized = '';
-
-  for (let i = 0; i < 40; i++) {
-    const pair = generateHarmoniousPalettePair();
-    const serialized = JSON.stringify(pair);
-    assert.notEqual(serialized, previousSerialized, 'Consecutive Surprise Pair rolls must differ');
-    previousSerialized = serialized;
-
-    darkCanvases.add(pair.dark.canvas);
-    darkSurfaces.add(pair.dark.surface);
-    lightCanvases.add(pair.light.canvas);
-    lightSurfaces.add(pair.light.surface);
-    lightOutlines.add(pair.light.outline);
-
-    assert.equal(isColorDark(pair.dark.canvas), true);
-    assert.equal(isColorDark(pair.dark.surface), true);
-    assert.equal(isColorDark(pair.light.canvas), false);
-    assert.equal(isColorDark(pair.light.surface), false);
-
-    assert.ok(getContrastRatio(pair.dark.textPrimary, pair.dark.surface) >= 4.5);
-    assert.ok(getContrastRatio(pair.dark.textPrimary, pair.dark.canvas) >= 4.5);
-    assert.ok(getContrastRatio(pair.light.textPrimary, pair.light.surface) >= 4.5);
-    assert.ok(getContrastRatio(pair.light.textPrimary, pair.light.canvas) >= 4.5);
-
-    const d = synthesizeFullPalette(pair.dark);
-    const l = synthesizeFullPalette(pair.light);
-    assert.equal(d.isDark, true);
-    assert.equal(l.isDark, false);
-    assert.ok(getContrastRatio(d.textPrimary, d.surface) >= 4.5);
-    assert.ok(getContrastRatio(l.textPrimary, l.surface) >= 4.5);
-    assert.ok(getContrastRatio(d.activeInk, d.activeSurface) >= 4.5);
-    assert.ok(getContrastRatio(l.activeInk, l.activeSurface) >= 4.5);
-  }
-
-  assert.ok(darkCanvases.size >= 15, `Expected diverse dark canvases, got ${darkCanvases.size}`);
-  assert.ok(darkSurfaces.size >= 15, `Expected diverse dark surfaces, got ${darkSurfaces.size}`);
-  assert.ok(lightCanvases.size >= 15, `Expected diverse light canvases, got ${lightCanvases.size}`);
-  assert.ok(lightSurfaces.size >= 10, `Expected diverse light surfaces beyond #FFFFFF, got ${lightSurfaces.size}`);
-  assert.ok(lightOutlines.size >= 10, `Expected diverse light outlines, got ${lightOutlines.size}`);
-});
-
-test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars and token classes', () => {
-  const darkTokens = getThemeTokens(true);
-  const lightTokens = getThemeTokens(false);
-  const presetTokens = getThemeTokens(resolveThemeDefinition('preset:midnight-indigo', 'light', false, []));
-
-  assert.equal(darkTokens.isDark, true);
-  assert.equal(lightTokens.isDark, false);
-  assert.equal(presetTokens.id, 'midnight-indigo');
-  assert.equal(presetTokens.isDark, false);
-  assert.equal(presetTokens.accentHex, '#2563EB');
-
-  for (const tokens of [darkTokens, lightTokens, presetTokens]) {
-    for (const key of [
-      'bg',
-      'card',
-      'heroCard',
-      'heroCardExpense',
-      'heroCardIncome',
-      'heroCardTransfer',
-      'pillIdle',
-      'pillActive',
-      'primaryBtnExpense',
-      'spinnerBorder',
-      'dockBar',
-      'dockLens',
-      'accentRgb',
-      'lensBgHex'
-    ]) {
-      assert.ok(tokens[key], `Missing token property ${key}`);
-    }
-  }
-
-  const darkVars = buildCssVarsForPalette(darkTokens.palette);
-  const lightVars = buildCssVarsForPalette(lightTokens.palette);
-  assert.equal(darkVars['--v-expense-text'], '#FF453A');
-  assert.equal(lightVars['--v-expense-text'], '#DC2626');
-  assert.ok(darkVars['--v-income-text'] && lightVars['--v-income-text']);
-  assert.ok(darkVars['--v-transfer-text'] && lightVars['--v-transfer-text']);
-  assert.ok(darkVars['--v-info-text'] && lightVars['--v-info-text']);
-
-  const vars = buildCssVarsForPalette(presetTokens.palette);
-  assert.equal(vars['--v-canvas'], '#EEF4FF');
-  assert.equal(vars['--v-accent'], '#2563EB');
-  assert.equal(vars['--v-accent-rgb'], '37, 99, 235');
-});
-
-test('hex helpers and contrast ink behave reliably', () => {
-  assert.equal(normalizeHex('abc'), '#AABBCC');
-  assert.equal(normalizeHex('invalid', '#123'), '#112233');
-  assert.equal(isColorDark('#0E0F13'), true);
-  assert.equal(isColorDark('#F3F5F8'), false);
-  assert.equal(getContrastInkColor('#FFFFFF', false), '#111318');
-  assert.equal(getContrastInkColor('#0E0F13', true), '#F7F8FA');
-  assert.ok(getContrastRatio(ensureAccessibleColor('#C8FF2E', '#FFFFFF', 4.5), '#FFFFFF') >= 4.5);
-});
-
-test('cloud theme payload builder and merge logic reconcile cross-device preferences safely', () => {
-  const starterDark = createStarterPalette('dark');
-  const starterLight = createStarterPalette('light');
-  const customA = sanitizeCustomTheme({
-    id: 'custom-a',
-    name: 'Nordic Slate',
-    updatedAt: '2026-10-01T10:00:00.000Z',
-    dark: starterDark,
-    light: starterLight
-  });
-  const customB = sanitizeCustomTheme({
-    id: 'custom-b',
-    name: 'Matcha Tea',
-    updatedAt: '2026-10-02T12:00:00.000Z',
-    dark: starterDark,
-    light: starterLight
-  });
-
-  const remotePayload = buildCloudThemePayload({
-    family: `custom:${customB.id}`,
-    mode: 'light',
-    surfaceStyle: 'flat',
-    customThemes: [customB],
-    updatedAt: '2026-10-03T08:00:00.000Z'
-  });
-
-  assert.equal(remotePayload.v, 1);
-  assert.equal(remotePayload.surfaceStyle, 'flat');
-  assert.ok(SURFACE_STYLE_KEY && THEME_UPDATED_AT_KEY);
-
-  // Remote is newer -> remote prefs win while merging custom packs from both devices
-  const mergedRemoteWins = mergeCloudThemePayload(
-    {
-      family: 'default',
-      mode: 'dark',
-      surfaceStyle: 'tactile',
-      customThemes: [customA],
-      updatedAt: '2026-10-02T08:00:00.000Z'
-    },
-    remotePayload
-  );
-
-  assert.equal(mergedRemoteWins.changed, true);
-  assert.equal(mergedRemoteWins.needsPush, false);
-  assert.equal(mergedRemoteWins.family, `custom:${customB.id}`);
-  assert.equal(mergedRemoteWins.mode, 'light');
-  assert.equal(mergedRemoteWins.surfaceStyle, 'flat');
-  assert.equal(mergedRemoteWins.customThemes.length, 2);
-
-  // Local is newer -> local prefs win and needsPush is flagged
-  const mergedLocalWins = mergeCloudThemePayload(
-    {
-      family: 'preset:cyber-cherry',
-      mode: 'system',
-      surfaceStyle: 'tactile',
-      customThemes: [customA],
-      updatedAt: '2026-10-05T09:00:00.000Z'
-    },
-    remotePayload
-  );
-
-  assert.equal(mergedLocalWins.family, 'preset:cyber-cherry');
-  assert.equal(mergedLocalWins.mode, 'system');
-  assert.equal(mergedLocalWins.surfaceStyle, 'tactile');
-  assert.equal(mergedLocalWins.needsPush, true);
-  assert.equal(mergedLocalWins.customThemes.length, 2);
-
-  // Missing selected custom theme in remote falls back cleanly to default
-  const mergedDangling = mergeCloudThemePayload(
-    {
-      family: 'default',
-      mode: 'dark',
-      surfaceStyle: 'tactile',
-      customThemes: [],
-      updatedAt: '2026-10-01T00:00:00.000Z'
-    },
-    {
-      ...remotePayload,
-      family: 'custom:deleted-pack',
-      customThemes: []
-    }
-  );
-  assert.equal(mergedDangling.family, 'default');
-});
-</file>
-
 <file path="package.json">
 {
   "name": "velo",
@@ -4618,30 +3685,945 @@ Configure a Supabase project with the following tables and RPC functions (and ap
 **Kalp Patel**
 </file>
 
-<file path="public/manifest.json">
-{
-  "name": "Velo",
-  "short_name": "Velo",
-  "start_url": "/?quickAdd=true",
-  "display": "standalone",
-  "background_color": "#0E0F13",
-  "theme_color": "#0E0F13",
-  "orientation": "any",
-  "icons": [
+<file path="public/privacy.html">
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0C0F14" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <title>Privacy Policy — Velo</title>
+    <style>
+      :root {
+        --bg: #0C0F14;
+        --surface: #151922;
+        --surface-elevated: #1D2330;
+        --well: #10141C;
+        --border-subtle: #242B38;
+        --outline: #06080B;
+        --accent: #2DD4BF;
+        --accent-ink: #061514;
+        --cream: #F3F6FA;
+        --text-primary: #F3F6FA;
+        --text-secondary: #A3AEBF;
+        --text-muted: #8692A6;
+        --coral: #FB7185;
+        --mint: #34D399;
+        --gold: #FBBF24;
+        --sky: #38BDF8;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      html,
+      body {
+        background-color: var(--bg);
+        color: var(--text-primary);
+        font-family: 'Plus Jakarta Sans', ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.65;
+      }
+
+      h1,
+      h2,
+      .brand-name,
+      .badge,
+      .back-link,
+      .contact-label {
+        font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', 'Plus Jakarta Sans', system-ui, sans-serif;
+      }
+
+      .container {
+        max-width: 740px;
+        margin: 0 auto;
+        padding: 44px 20px 80px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 36px;
+        padding-bottom: 20px;
+        border-bottom: 2px dashed var(--border-subtle);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+        color: var(--text-primary);
+      }
+
+      .brand-logo-box {
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
+        background: var(--surface);
+        border: 2px solid var(--outline);
+        box-shadow: 0 3px 0 var(--outline);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .brand-name {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--cream);
+      }
+
+      .back-link {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--accent-ink);
+        text-decoration: none;
+        padding: 9px 16px;
+        border-radius: 9999px;
+        background: var(--accent);
+        border: 2px solid var(--outline);
+        box-shadow: 0 3px 0 var(--outline);
+        transition: transform 0.1s ease, box-shadow 0.1s ease;
+      }
+
+      .back-link:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 0 var(--outline);
+        text-decoration: none;
+      }
+
+      .back-link:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 var(--outline);
+      }
+
+      .hero {
+        margin-bottom: 28px;
+      }
+
+      .badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--outline);
+        background: var(--gold);
+        border: 2px solid var(--outline);
+        box-shadow: 0 2px 0 var(--outline);
+        padding: 4px 12px;
+        border-radius: 9999px;
+        margin-bottom: 14px;
+      }
+
+      h1 {
+        font-size: 34px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.18;
+        margin-bottom: 8px;
+        color: var(--cream);
+      }
+
+      .meta {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      .summary-card {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: 2.5px solid var(--outline);
+        box-shadow: 0 5px 0 var(--outline);
+        border-radius: 24px;
+        padding: 20px 22px;
+        margin-bottom: 28px;
+      }
+
+      .summary-card p {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--accent-ink);
+      }
+
+      .summary-card strong {
+        color: var(--outline);
+        font-weight: 800;
+      }
+
+      .summary-card a {
+        color: var(--outline);
+        text-decoration: underline;
+        font-weight: 700;
+      }
+
+      section {
+        background: var(--surface);
+        border: 2px solid var(--outline);
+        box-shadow: 0 4px 0 var(--outline);
+        border-radius: 24px;
+        padding: 24px 24px;
+        margin-bottom: 18px;
+      }
+
+      h2 {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--accent);
+        margin-bottom: 10px;
+      }
+
+      p {
+        font-size: 14px;
+        color: var(--text-secondary);
+        margin-bottom: 12px;
+      }
+
+      p:last-child {
+        margin-bottom: 0;
+      }
+
+      ul {
+        padding-left: 18px;
+        margin-top: 8px;
+        margin-bottom: 12px;
+      }
+
+      ul:last-child {
+        margin-bottom: 0;
+      }
+
+      li {
+        font-size: 14px;
+        color: var(--text-secondary);
+        margin-bottom: 8px;
+      }
+
+      li:last-child {
+        margin-bottom: 0;
+      }
+
+      strong {
+        color: var(--cream);
+        font-weight: 700;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12.5px;
+        background: var(--well);
+        color: var(--accent);
+        padding: 2px 6px;
+        border-radius: 6px;
+        border: 1px solid var(--border-subtle);
+      }
+
+      a {
+        color: var(--accent);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .contact-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 12px;
+        margin-top: 14px;
+      }
+
+      .contact-item {
+        background: var(--surface-elevated);
+        border: 2px solid var(--outline);
+        box-shadow: 0 3px 0 var(--outline);
+        border-radius: 16px;
+        padding: 12px 14px;
+      }
+
+      .contact-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+        margin-bottom: 2px;
+      }
+
+      .contact-value {
+        font-size: 13px;
+        color: var(--cream);
+        font-weight: 600;
+      }
+
+      footer {
+        margin-top: 36px;
+        padding-top: 20px;
+        border-top: 2px dashed var(--border-subtle);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      @media (max-width: 600px) {
+        .container {
+          padding: 28px 16px 56px;
+        }
+        h1 {
+          font-size: 28px;
+        }
+        section {
+          padding: 20px 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="topbar">
+        <a href="/" class="brand">
+          <div class="brand-logo-box">
+            <svg viewBox="70 50 375 415" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+              <rect x="108" y="224" width="316" height="220" rx="44" fill="#111110" />
+              <rect x="164" y="144" width="56" height="116" rx="14" fill="#F26B5B" stroke="#111110" stroke-width="10" />
+              <rect x="236" y="106" width="56" height="154" rx="14" fill="#52B788" stroke="#111110" stroke-width="10" />
+              <rect x="308" y="68" width="56" height="192" rx="14" fill="#F4B942" stroke="#111110" stroke-width="10" />
+              <rect x="96" y="212" width="316" height="216" rx="44" fill="#D8CBB3" stroke="#111110" stroke-width="11" />
+              <rect x="324" y="290" width="102" height="64" rx="32" fill="#282825" stroke="#111110" stroke-width="10" />
+              <circle cx="358" cy="322" r="13" fill="#F4B942" stroke="#111110" stroke-width="7" />
+            </svg>
+          </div>
+          <span class="brand-name">Velo</span>
+        </a>
+        <a href="/" class="back-link">Open App &rarr;</a>
+      </header>
+
+      <div class="hero">
+        <span class="badge">Privacy &amp; Data Protection</span>
+        <h1>Privacy Policy</h1>
+        <p class="meta">Effective Date: November 15, 2026 &middot; Last Updated: December 1, 2026</p>
+      </div>
+
+      <div class="summary-card">
+        <p>
+          <strong>Velo</strong> (<a href="https://velo-cash.vercel.app">https://velo-cash.vercel.app</a>) is a personal
+          multi-wallet expense tracking web application developed and operated by <strong>Kalp Patel</strong>.
+          Your financial records belong strictly to you—we never sell, rent, advertise against, or share your
+          personal or financial information with third parties.
+        </p>
+      </div>
+
+      <section>
+        <h2>1. Information We Collect</h2>
+        <p>
+          Velo collects only the minimum information necessary to authenticate your account, synchronize your
+          balances across devices, and power quick transaction logging:
+        </p>
+        <ul>
+          <li>
+            <strong>Google Account Information:</strong> When you sign in with Google OAuth, we receive your
+            basic profile information (display name, email address, and unique Google User ID) via standard
+            <code>openid</code>, <code>userinfo.email</code>, and <code>userinfo.profile</code> scopes. Velo
+            does <strong>not</strong> request access to your Gmail messages, Google Drive, Contacts, Calendar,
+            or external bank accounts.
+          </li>
+          <li>
+            <strong>User-Entered Financial Records:</strong> Wallets/accounts, initial and current balances,
+            custom expense or income categories, custom icons, optional monthly spending limits, currency
+            preferences, transaction amounts, notes, and timestamps that you voluntarily enter into Velo.
+          </li>
+          <li>
+            <strong>Automation &amp; Local Storage Data:</strong> A unique, revocable Shortcut Security Token
+            generated for your account to authenticate Apple Shortcuts / webhook requests, along with
+            local browser storage (<code>localStorage</code>) on your device to provide instant offline-ready
+            loading and theme preferences.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>2. How We Use Your Information</h2>
+        <p>We process the information described above exclusively for the following purposes:</p>
+        <ul>
+          <li>Authenticating your session and isolating your workspace from other users.</li>
+          <li>Calculating wallet balances, inter-wallet transfers, category totals, and spending insights.</li>
+          <li>
+            Validating and recording quick expense or income entries submitted through your personal Apple
+            Shortcuts webhook URL.
+          </li>
+          <li>Maintaining application uptime, security, and database integrity.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Google API Services User Data Policy</h2>
+        <p>
+          Velo's use and transfer to any other app of information received from Google APIs strictly adheres
+          to the
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Google API Services User Data Policy
+          </a>, including the Limited Use requirements.
+        </p>
+        <p>
+          Specifically, Google user data obtained through sign-in is used solely to provide and maintain
+          user-facing authentication within Velo and is never transferred to third-party data brokers, used
+          for targeted advertising, or used to train artificial intelligence or machine learning models.
+        </p>
+      </section>
+
+      <section>
+        <h2>4. Infrastructure &amp; Service Providers</h2>
+        <p>
+          Velo relies on trusted cloud infrastructure providers to host the application and store your records
+          securely:
+        </p>
+        <ul>
+          <li>
+            <strong>Supabase:</strong> Provides user authentication and managed PostgreSQL database hosting.
+            All tables enforce PostgreSQL Row-Level Security (RLS) so that only your authenticated account
+            can read or modify your records.
+          </li>
+          <li>
+            <strong>Vercel:</strong> Hosts the Velo web interface and executes serverless API endpoints
+            (such as <code>/api/shortcut</code>) over encrypted HTTPS connections.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>5. Data Security</h2>
+        <p>
+          All network communication between your device, Vercel, and Supabase is encrypted in transit using
+          HTTPS/TLS. Access to your data is protected by Google OAuth 2.0 session tokens and database-level
+          Row-Level Security policies. If you ever suspect your Apple Shortcuts token has been exposed, you
+          can immediately invalidate it and generate a new token inside <strong>Settings &rarr; Shortcut Setup</strong>.
+        </p>
+      </section>
+
+      <section>
+        <h2>6. Data Retention &amp; Your Deletion Rights</h2>
+        <p>
+          Your financial data is retained only while your Velo account remains active. You maintain direct
+          control over your information at all times:
+        </p>
+        <ul>
+          <li>
+            <strong>In-App Controls:</strong> You can edit or permanently delete individual transactions,
+            wallets, and categories directly inside Velo at any time. Signing out automatically clears local
+            cached data from your browser.
+          </li>
+          <li>
+            <strong>Full Account Deletion:</strong> You may request permanent deletion of your Velo account
+            and all associated database records at any time by emailing
+            <a href="mailto:kalppatel132008@gmail.com">kalppatel132008@gmail.com</a> from your registered
+            email address. Deletion requests are completed within 7 days.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>7. Children's Privacy</h2>
+        <p>
+          Velo is not directed to children under the age of 13 (or the minimum age of digital consent in your
+          jurisdiction), and we do not knowingly collect personal information from children.
+        </p>
+      </section>
+
+      <section>
+        <h2>8. Changes to This Policy</h2>
+        <p>
+          We may update this Privacy Policy periodically to reflect improvements to Velo or changes in legal
+          requirements. Any updates will be published on this page with an updated effective date.
+        </p>
+      </section>
+
+      <section>
+        <h2>9. Contact Information</h2>
+        <p>
+          If you have any questions about this Privacy Policy, data security, or account deletion, please
+          contact the developer:
+        </p>
+        <div class="contact-grid">
+          <div class="contact-item">
+            <span class="contact-label">Developer</span>
+            <span class="contact-value">Kalp Patel</span>
+          </div>
+          <div class="contact-item">
+            <span class="contact-label">Contact Email</span>
+            <span class="contact-value">
+              <a href="mailto:kalppatel132008@gmail.com">kalppatel132008@gmail.com</a>
+            </span>
+          </div>
+          <div class="contact-item">
+            <span class="contact-label">Application URL</span>
+            <span class="contact-value">
+              <a href="https://velo-cash.vercel.app">https://velo-cash.vercel.app</a>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>&copy; 2026 Velo. All rights reserved.</span>
+        <span>Built by Kalp Patel &middot; Ahmedabad, India</span>
+      </footer>
+    </div>
+  </body>
+</html>
+</file>
+
+<file path="tests/themes.test.js">
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BUILT_IN_THEME_FAMILIES,
+  CURATED_THEMES,
+  CUSTOM_THEMES_KEY,
+  SURFACE_STYLE_KEY,
+  THEME_KEY,
+  THEME_MODE_KEY,
+  THEME_UPDATED_AT_KEY,
+  buildCloudThemePayload,
+  buildCssVarsForPalette,
+  createStarterPalette,
+  deriveOppositePalette,
+  ensureAccessibleColor,
+  generateHarmoniousPalettePair,
+  getContrastInkColor,
+  getContrastRatio,
+  getThemeTokens,
+  isColorDark,
+  loadCustomThemes,
+  loadInitialThemePreferences,
+  mergeCloudThemePayload,
+  normalizeHex,
+  resolveThemeDefinition,
+  sanitizeCustomTheme,
+  saveCustomThemes,
+  synthesizeFullPalette
+} from '../src/themes.js';
+
+function withMockLocalStorage(fn) {
+  const prev = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k)
+  };
+  return Promise.resolve()
+    .then(() => fn(store))
+    .finally(() => {
+      globalThis.localStorage = prev;
+    });
+}
+
+test('all 12 built-in theme families provide both dark and light modes meeting WCAG AA contrast', () => {
+  assert.equal(BUILT_IN_THEME_FAMILIES.length, 12, 'Expected 12 dual-mode theme families');
+  assert.equal(CURATED_THEMES.length, 11, 'Expected 11 curated theme families');
+
+  for (const family of BUILT_IN_THEME_FAMILIES) {
+    assert.ok(family.dark && family.light, `${family.name}: must define both dark and light palettes`);
+    const isSig = Boolean(family.isSignature);
+
+    for (const [modeName, rawPalette] of [
+      ['dark', family.dark],
+      ['light', family.light]
+    ]) {
+      const p = synthesizeFullPalette(rawPalette, {
+        isSignatureDark: isSig && modeName === 'dark',
+        isSignatureLight: isSig && modeName === 'light'
+      });
+
+      assert.equal(p.isDark, modeName === 'dark', `${family.name} (${modeName}): polarity mismatch`);
+      assert.ok(
+        getContrastRatio(p.textPrimary, p.surface) >= 4.5,
+        `${family.name} (${modeName}): textPrimary on surface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.textPrimary, p.canvas) >= 4.5,
+        `${family.name} (${modeName}): textPrimary on canvas failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.textAccent, p.surface) >= 4.5,
+        `${family.name} (${modeName}): textAccent on surface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.activeInk, p.activeSurface) >= 4.5,
+        `${family.name} (${modeName}): activeInk on activeSurface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.expenseText, p.surface) >= 4.5,
+        `${family.name} (${modeName}): expenseText on surface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.incomeText, p.surface) >= 4.5,
+        `${family.name} (${modeName}): incomeText on surface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.transferText, p.surface) >= 4.5,
+        `${family.name} (${modeName}): transferText on surface failed AA`
+      );
+      assert.ok(
+        getContrastRatio(p.infoText, p.surface) >= 4.5,
+        `${family.name} (${modeName}): infoText on surface failed AA`
+      );
+    }
+  }
+});
+
+test('synthesizeFullPalette rescues low-contrast custom text and accent colors automatically', () => {
+  const lightResult = synthesizeFullPalette({
+    canvas: '#FFFFFF',
+    surface: '#FFFFFF',
+    well: '#F1F5F9',
+    accent: '#2DD4BF',
+    textPrimary: '#FFFFFF',
+    outline: '#0F172A'
+  });
+
+  assert.equal(lightResult.isDark, false);
+  assert.ok(getContrastRatio(lightResult.textPrimary, lightResult.surface) >= 4.5);
+  assert.ok(getContrastRatio(lightResult.textAccent, lightResult.surface) >= 4.5);
+  assert.ok(getContrastRatio(lightResult.activeInk, lightResult.activeSurface) >= 4.5);
+
+  const darkResult = synthesizeFullPalette({
+    canvas: '#0A0B10',
+    surface: '#141722',
+    well: '#0E1018',
+    accent: '#1E3A8A',
+    textPrimary: '#000000',
+    outline: '#050608'
+  });
+
+  assert.equal(darkResult.isDark, true);
+  assert.ok(getContrastRatio(darkResult.textPrimary, darkResult.surface) >= 4.5);
+  assert.ok(getContrastRatio(darkResult.textAccent, darkResult.surface) >= 4.5);
+  assert.ok(getContrastRatio(darkResult.activeInk, darkResult.activeSurface) >= 4.5);
+});
+
+test('resolveThemeDefinition resolves dual-mode families across system, dark, light, custom, and legacy aliases', () => {
+  const customList = [
+    sanitizeCustomTheme({
+      id: 'custom-mint',
+      name: 'Mint Pulse',
+      dark: createStarterPalette('dark'),
+      light: createStarterPalette('light')
+    })
+  ];
+
+  // Preset family respects dark, light, and system Auto switching
+  const catDark = resolveThemeDefinition('preset:catppuccin', 'dark', false, customList);
+  assert.equal(catDark.id, 'catppuccin');
+  assert.equal(catDark.palette.isDark, true);
+
+  const catLight = resolveThemeDefinition('preset:catppuccin', 'light', true, customList);
+  assert.equal(catLight.id, 'catppuccin');
+  assert.equal(catLight.palette.isDark, false);
+
+  const catAutoLight = resolveThemeDefinition('preset:catppuccin', 'system', false, customList);
+  assert.equal(catAutoLight.resolvedMode, 'light');
+  assert.equal(catAutoLight.palette.isDark, false);
+
+  // Legacy preset IDs map cleanly to the updated theme packs
+  const legacyIndigo = resolveThemeDefinition('preset:midnight-indigo', 'dark', true, customList);
+  assert.equal(legacyIndigo.id, 'tokyo-night');
+
+  // Custom family resolves both dark and light modes
+  const customDark = resolveThemeDefinition('custom:custom-mint', 'dark', false, customList);
+  assert.equal(customDark.name, 'Mint Pulse');
+  assert.equal(customDark.isCustom, true);
+  assert.equal(customDark.palette.isDark, true);
+
+  const customLight = resolveThemeDefinition('custom:custom-mint', 'light', true, customList);
+  assert.equal(customLight.name, 'Mint Pulse');
+  assert.equal(customLight.palette.isDark, false);
+
+  // Fallback on missing custom ID
+  const missing = resolveThemeDefinition('custom:missing-id', 'light', true, customList);
+  assert.equal(missing.id, 'default');
+  assert.equal(missing.palette.isDark, false);
+});
+
+test('loadInitialThemePreferences migrates legacy storage keys into family + mode seamlessly', async () => {
+  await withMockLocalStorage((store) => {
+    store.set(THEME_KEY, 'preset:warm-sand');
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:flexoki', mode: 'light' });
+
+    store.set(THEME_KEY, 'system');
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'default', mode: 'system' });
+
+    store.set(THEME_KEY, 'preset:sakura-noir');
+    store.set(THEME_MODE_KEY, 'light');
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:sakura-noir', mode: 'light' });
+  });
+});
+
+test('custom theme persistence migrates legacy single-palette entries and round-trips dual-mode packs', async () => {
+  await withMockLocalStorage((store) => {
+    const saved = saveCustomThemes([
+      {
+        id: 'custom-legacy',
+        name: '  Ocean Legacy  ',
+        palette: {
+          canvas: '081418',
+          surface: '#0f2229',
+          well: '#0b1a20',
+          accent: '#2dd4bf',
+          textPrimary: '#f0fdfa',
+          outline: '#040b0e'
+        }
+      },
+      null
+    ]);
+
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].name, 'Ocean Legacy');
+    assert.equal(saved[0].dark.canvas, '#081418');
+    assert.equal(isColorDark(saved[0].light.canvas), false);
+    assert.ok(store.has(CUSTOM_THEMES_KEY));
+
+    const loaded = loadCustomThemes();
+    assert.equal(loaded.length, 1);
+    assert.equal(loaded[0].dark.accent, '#2DD4BF');
+    assert.equal(isColorDark(loaded[0].light.canvas), false);
+  });
+});
+
+test('deriveOppositePalette and generateHarmoniousPalettePair always produce accessible dual-mode pairs', () => {
+  const derivedLight = deriveOppositePalette(
     {
-      "src": "/logo.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      canvas: '#120B1E',
+      surface: '#1C1230',
+      well: '#160D24',
+      accent: '#C084FC',
+      textPrimary: '#FAF5FF',
+      outline: '#07040C'
+    },
+    'light'
+  );
+  assert.equal(isColorDark(derivedLight.canvas), false);
+  const synthLight = synthesizeFullPalette(derivedLight);
+  assert.ok(getContrastRatio(synthLight.textPrimary, synthLight.surface) >= 4.5);
+  assert.ok(getContrastRatio(synthLight.activeInk, synthLight.activeSurface) >= 4.5);
+
+  const darkCanvases = new Set();
+  const darkSurfaces = new Set();
+  const lightCanvases = new Set();
+  const lightSurfaces = new Set();
+  const lightOutlines = new Set();
+  let previousSerialized = '';
+
+  for (let i = 0; i < 40; i++) {
+    const pair = generateHarmoniousPalettePair();
+    const serialized = JSON.stringify(pair);
+    assert.notEqual(serialized, previousSerialized, 'Consecutive Surprise Pair rolls must differ');
+    previousSerialized = serialized;
+
+    darkCanvases.add(pair.dark.canvas);
+    darkSurfaces.add(pair.dark.surface);
+    lightCanvases.add(pair.light.canvas);
+    lightSurfaces.add(pair.light.surface);
+    lightOutlines.add(pair.light.outline);
+
+    assert.equal(isColorDark(pair.dark.canvas), true);
+    assert.equal(isColorDark(pair.dark.surface), true);
+    assert.equal(isColorDark(pair.light.canvas), false);
+    assert.equal(isColorDark(pair.light.surface), false);
+
+    assert.ok(getContrastRatio(pair.dark.textPrimary, pair.dark.surface) >= 4.5);
+    assert.ok(getContrastRatio(pair.dark.textPrimary, pair.dark.canvas) >= 4.5);
+    assert.ok(getContrastRatio(pair.light.textPrimary, pair.light.surface) >= 4.5);
+    assert.ok(getContrastRatio(pair.light.textPrimary, pair.light.canvas) >= 4.5);
+
+    const d = synthesizeFullPalette(pair.dark);
+    const l = synthesizeFullPalette(pair.light);
+    assert.equal(d.isDark, true);
+    assert.equal(l.isDark, false);
+    assert.ok(getContrastRatio(d.textPrimary, d.surface) >= 4.5);
+    assert.ok(getContrastRatio(l.textPrimary, l.surface) >= 4.5);
+    assert.ok(getContrastRatio(d.activeInk, d.activeSurface) >= 4.5);
+    assert.ok(getContrastRatio(l.activeInk, l.activeSurface) >= 4.5);
+  }
+
+  assert.ok(darkCanvases.size >= 15, `Expected diverse dark canvases, got ${darkCanvases.size}`);
+  assert.ok(darkSurfaces.size >= 15, `Expected diverse dark surfaces, got ${darkSurfaces.size}`);
+  assert.ok(lightCanvases.size >= 15, `Expected diverse light canvases, got ${lightCanvases.size}`);
+  assert.ok(lightSurfaces.size >= 10, `Expected diverse light surfaces beyond #FFFFFF, got ${lightSurfaces.size}`);
+  assert.ok(lightOutlines.size >= 10, `Expected diverse light outlines, got ${lightOutlines.size}`);
+});
+
+test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars and token classes', () => {
+  const darkTokens = getThemeTokens(true);
+  const lightTokens = getThemeTokens(false);
+  const presetTokens = getThemeTokens(resolveThemeDefinition('preset:catppuccin', 'light', false, []));
+
+  assert.equal(darkTokens.isDark, true);
+  assert.equal(lightTokens.isDark, false);
+  assert.equal(presetTokens.id, 'catppuccin');
+  assert.equal(presetTokens.isDark, false);
+  assert.equal(presetTokens.accentHex, '#8839EF');
+
+  for (const tokens of [darkTokens, lightTokens, presetTokens]) {
+    for (const key of [
+      'bg',
+      'card',
+      'heroCard',
+      'heroCardExpense',
+      'heroCardIncome',
+      'heroCardTransfer',
+      'pillIdle',
+      'pillActive',
+      'primaryBtnExpense',
+      'spinnerBorder',
+      'dockBar',
+      'dockLens',
+      'accentRgb',
+      'lensBgHex'
+    ]) {
+      assert.ok(tokens[key], `Missing token property ${key}`);
+    }
+  }
+
+  const darkVars = buildCssVarsForPalette(darkTokens.palette);
+  const lightVars = buildCssVarsForPalette(lightTokens.palette);
+  assert.equal(darkVars['--v-expense-text'], '#FB7185');
+  assert.equal(lightVars['--v-expense-text'], '#BE123C');
+  assert.ok(darkVars['--v-income-text'] && lightVars['--v-income-text']);
+  assert.ok(darkVars['--v-transfer-text'] && lightVars['--v-transfer-text']);
+  assert.ok(darkVars['--v-info-text'] && lightVars['--v-info-text']);
+
+  const vars = buildCssVarsForPalette(presetTokens.palette);
+  assert.equal(vars['--v-canvas'], '#EFF1F5');
+  assert.equal(vars['--v-accent'], '#8839EF');
+  assert.equal(vars['--v-accent-rgb'], '136, 57, 239');
+});
+
+test('hex helpers and contrast ink behave reliably', () => {
+  assert.equal(normalizeHex('abc'), '#AABBCC');
+  assert.equal(normalizeHex('invalid', '#123'), '#112233');
+  assert.equal(isColorDark('#0C0F14'), true);
+  assert.equal(isColorDark('#F4F7F9'), false);
+  assert.equal(getContrastInkColor('#FFFFFF', false), '#0F172A');
+  assert.equal(getContrastInkColor('#0C0F14', true), '#F8FAFC');
+  assert.ok(getContrastRatio(ensureAccessibleColor('#2DD4BF', '#FFFFFF', 4.5), '#FFFFFF') >= 4.5);
+});
+
+test('cloud theme payload builder and merge logic reconcile cross-device preferences safely', () => {
+  const starterDark = createStarterPalette('dark');
+  const starterLight = createStarterPalette('light');
+  const customA = sanitizeCustomTheme({
+    id: 'custom-a',
+    name: 'Nordic Slate',
+    updatedAt: '2026-10-01T10:00:00.000Z',
+    dark: starterDark,
+    light: starterLight
+  });
+  const customB = sanitizeCustomTheme({
+    id: 'custom-b',
+    name: 'Matcha Tea',
+    updatedAt: '2026-10-02T12:00:00.000Z',
+    dark: starterDark,
+    light: starterLight
+  });
+
+  const remotePayload = buildCloudThemePayload({
+    family: `custom:${customB.id}`,
+    mode: 'light',
+    surfaceStyle: 'flat',
+    customThemes: [customB],
+    updatedAt: '2026-10-03T08:00:00.000Z'
+  });
+
+  assert.equal(remotePayload.v, 1);
+  assert.equal(remotePayload.surfaceStyle, 'flat');
+  assert.ok(SURFACE_STYLE_KEY && THEME_UPDATED_AT_KEY);
+
+  // Remote is newer -> remote prefs win while merging custom packs from both devices
+  const mergedRemoteWins = mergeCloudThemePayload(
+    {
+      family: 'default',
+      mode: 'dark',
+      surfaceStyle: 'tactile',
+      customThemes: [customA],
+      updatedAt: '2026-10-02T08:00:00.000Z'
+    },
+    remotePayload
+  );
+
+  assert.equal(mergedRemoteWins.changed, true);
+  assert.equal(mergedRemoteWins.needsPush, false);
+  assert.equal(mergedRemoteWins.family, `custom:${customB.id}`);
+  assert.equal(mergedRemoteWins.mode, 'light');
+  assert.equal(mergedRemoteWins.surfaceStyle, 'flat');
+  assert.equal(mergedRemoteWins.customThemes.length, 2);
+
+  // Local is newer -> local prefs win and needsPush is flagged
+  const mergedLocalWins = mergeCloudThemePayload(
+    {
+      family: 'preset:sakura-noir',
+      mode: 'system',
+      surfaceStyle: 'tactile',
+      customThemes: [customA],
+      updatedAt: '2026-10-05T09:00:00.000Z'
+    },
+    remotePayload
+  );
+
+  assert.equal(mergedLocalWins.family, 'preset:sakura-noir');
+  assert.equal(mergedLocalWins.mode, 'system');
+  assert.equal(mergedLocalWins.surfaceStyle, 'tactile');
+  assert.equal(mergedLocalWins.needsPush, true);
+  assert.equal(mergedLocalWins.customThemes.length, 2);
+
+  // Missing selected custom theme in remote falls back cleanly to default
+  const mergedDangling = mergeCloudThemePayload(
+    {
+      family: 'default',
+      mode: 'dark',
+      surfaceStyle: 'tactile',
+      customThemes: [],
+      updatedAt: '2026-10-01T00:00:00.000Z'
     },
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      ...remotePayload,
+      family: 'custom:deleted-pack',
+      customThemes: []
     }
-  ]
-}
+  );
+  assert.equal(mergedDangling.family, 'default');
+});
 </file>
 
 <file path="src/components/ThemesTab.jsx">
@@ -6065,1695 +6047,29 @@ export default defineConfig({
 });
 </file>
 
-<file path="src/themes.js">
-export const THEME_KEY = 'tapx_theme_pref';
-export const THEME_MODE_KEY = 'tapx_theme_mode';
-export const CUSTOM_THEMES_KEY = 'tapx_custom_themes_v1';
-export const THEME_PAINT_CACHE_KEY = 'tapx_theme_paint_v1';
-export const SURFACE_STYLE_KEY = 'tapx_surface_style_v1';
-export const THEME_UPDATED_AT_KEY = 'tapx_theme_updated_at_v1';
-
-const HEX_RE = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-
-export function normalizeHex(value, fallback = '#000000') {
-  const raw = String(value || '').trim();
-  const match = HEX_RE.exec(raw);
-  if (!match) return normalizeHexFallback(fallback);
-  const body = match[1];
-  const full = body.length === 3 ? body.split('').map((c) => c + c).join('') : body;
-  return `#${full.toUpperCase()}`;
-}
-
-function normalizeHexFallback(fallback) {
-  const match = HEX_RE.exec(String(fallback || '').trim());
-  if (!match) return '#000000';
-  const body = match[1];
-  const full = body.length === 3 ? body.split('').map((c) => c + c).join('') : body;
-  return `#${full.toUpperCase()}`;
-}
-
-export function isValidHex(value) {
-  return HEX_RE.test(String(value || '').trim());
-}
-
-export function hexToRgb(hex) {
-  const full = normalizeHex(hex).slice(1);
-  return {
-    r: parseInt(full.slice(0, 2), 16),
-    g: parseInt(full.slice(2, 4), 16),
-    b: parseInt(full.slice(4, 6), 16)
-  };
-}
-
-export function hexToRgbTriplet(hex) {
-  const { r, g, b } = hexToRgb(hex);
-  return `${r}, ${g}, ${b}`;
-}
-
-export function rgbToHex(r, g, b) {
-  const toByte = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0').toUpperCase();
-  return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
-}
-
-export function hexToHsl(hex) {
-  const { r: r255, g: g255, b: b255 } = hexToRgb(hex);
-  const r = r255 / 255;
-  const g = g255 / 255;
-  const b = b255 / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  let h = 0;
-  let s = 0;
-
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60;
-  }
-
-  return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
-}
-
-export function hslToHex(hue, saturation, lightness) {
-  const h = ((Number(hue) % 360) + 360) % 360;
-  const s = Math.max(0, Math.min(100, Number(saturation))) / 100;
-  const l = Math.max(0, Math.min(100, Number(lightness))) / 100;
-  const k = (n) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return rgbToHex(255 * f(0), 255 * f(8), 255 * f(4));
-}
-
-export function mixHex(hexA, hexB, weightB = 0.5) {
-  const w = Math.max(0, Math.min(1, Number(weightB) || 0));
-  const a = hexToRgb(hexA);
-  const b = hexToRgb(hexB);
-  return rgbToHex(
-    a.r + (b.r - a.r) * w,
-    a.g + (b.g - a.g) * w,
-    a.b + (b.b - a.b) * w
-  );
-}
-
-export function getRelativeLuminance(hex) {
-  const { r, g, b } = hexToRgb(hex);
-  const toLinear = (c) => {
-    const norm = c / 255;
-    return norm <= 0.03928 ? norm / 12.92 : ((norm + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-}
-
-export function getContrastRatio(hexA, hexB) {
-  const l1 = getRelativeLuminance(hexA);
-  const l2 = getRelativeLuminance(hexB);
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-export function isColorDark(hex) {
-  return getRelativeLuminance(hex) < 0.32;
-}
-
-export function getContrastInkColor(hex, isDark = true) {
-  const clean = String(hex || '').replace('#', '');
-  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#0E0F13' : '#111318';
-  const lum = getRelativeLuminance(`#${full}`);
-  return lum > 0.179 ? (isDark ? '#0E0F13' : '#111318') : '#F7F8FA';
-}
-
-export function pickBestContrastInk(bgHex, darkCandidate = '#0E0F13', lightCandidate = '#FFFFFF') {
-  const darkHex = normalizeHex(darkCandidate);
-  const lightHex = normalizeHex(lightCandidate);
-  const darkRatio = getContrastRatio(bgHex, darkHex);
-  const lightRatio = getContrastRatio(bgHex, lightHex);
-  const bestCandidate = darkRatio >= lightRatio ? darkHex : lightHex;
-  if (Math.max(darkRatio, lightRatio) >= 4.5) return bestCandidate;
-  const pureBlackRatio = getContrastRatio(bgHex, '#000000');
-  const pureWhiteRatio = getContrastRatio(bgHex, '#FFFFFF');
-  return pureBlackRatio >= pureWhiteRatio ? '#000000' : '#FFFFFF';
-}
-
-export function ensureAccessibleColor(fgHex, bgHex, minRatio = 4.5, darkTarget = '#111318', lightTarget = '#F7F8FA') {
-  const fg = normalizeHex(fgHex);
-  const bg = normalizeHex(bgHex);
-  if (getContrastRatio(fg, bg) >= minRatio) return fg;
-
-  const target = isColorDark(bg) ? normalizeHex(lightTarget) : normalizeHex(darkTarget);
-  let low = 0;
-  let high = 1;
-  let best = target;
-
-  for (let i = 0; i < 14; i++) {
-    const mid = (low + high) / 2;
-    const candidate = mixHex(fg, target, mid);
-    if (getContrastRatio(candidate, bg) >= minRatio) {
-      best = candidate;
-      high = mid;
-    } else {
-      low = mid;
-    }
-  }
-  return getContrastRatio(best, bg) >= minRatio ? best : target;
-}
-
-export const OBSIDIAN_PALETTE = {
-  canvas: '#0E0F13',
-  surface: '#171920',
-  elevated: '#20242F',
-  well: '#12141A',
-  accent: '#C8FF2E',
-  textPrimary: '#F7F8FA',
-  textSecondary: '#A8B0C2',
-  textMuted: '#8B93A7',
-  outline: '#07080B',
-  border: '#262A36',
-  borderStrong: '#32384A',
-  income: '#22D38A',
-  expense: '#FF453A',
-  transfer: '#FFB800',
-  info: '#38BDF8',
-  incomeText: '#22D38A',
-  expenseText: '#FF453A',
-  transferText: '#FFB800',
-  infoText: '#38BDF8',
-  dockBg: '#1E212B',
-  activeSurface: '#C8FF2E',
-  activeInk: '#0E0F13',
-  textAccent: '#C8FF2E',
-  focus: '#C8FF2E',
-  isSignatureLight: false
-};
-
-export const PORCELAIN_PALETTE = {
-  canvas: '#F3F5F8',
-  surface: '#FFFFFF',
-  elevated: '#FFFFFF',
-  well: '#E8ECF2',
-  accent: '#C8FF2E',
-  textPrimary: '#111318',
-  textSecondary: '#4B5263',
-  textMuted: '#5B6375',
-  outline: '#111318',
-  border: '#DFE2E8',
-  borderStrong: '#AEB3BC',
-  income: '#10B981',
-  expense: '#EF4444',
-  transfer: '#F59E0B',
-  info: '#0EA5E9',
-  incomeText: '#059669',
-  expenseText: '#DC2626',
-  transferText: '#D97706',
-  infoText: '#0284C7',
-  dockBg: '#FFFFFF',
-  activeSurface: '#111318',
-  activeInk: '#C8FF2E',
-  textAccent: '#111318',
-  focus: '#111318',
-  isSignatureLight: true
-};
-
-export const BUILT_IN_THEME_FAMILIES = [
-  {
-    id: 'default',
-    family: 'default',
-    name: 'Velo Lime',
-    tagline: 'Signature Obsidian & Porcelain',
-    nativeMode: 'dark',
-    isSignature: true,
-    dark: OBSIDIAN_PALETTE,
-    light: PORCELAIN_PALETTE
-  },
-  {
-    id: 'midnight-indigo',
-    family: 'preset:midnight-indigo',
-    name: 'Midnight Indigo',
-    tagline: 'Slate indigo & sky cobalt',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#0B1020',
-      surface: '#131A31',
-      well: '#0E1427',
-      accent: '#60A5FA',
-      textPrimary: '#F1F5FF',
-      outline: '#050811'
+<file path="public/manifest.json">
+{
+  "name": "Velo",
+  "short_name": "Velo",
+  "start_url": "/?quickAdd=true",
+  "display": "standalone",
+  "background_color": "#0C0F14",
+  "theme_color": "#0C0F14",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     },
-    light: {
-      canvas: '#EEF4FF',
-      surface: '#FFFFFF',
-      well: '#DCE7FE',
-      accent: '#2563EB',
-      textPrimary: '#0F172A',
-      outline: '#0F172A'
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
-  },
-  {
-    id: 'amoled-oled',
-    family: 'preset:amoled-oled',
-    name: 'Pitch Mint',
-    tagline: 'Pure contrast & neon mint',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#000000',
-      surface: '#0C0E12',
-      well: '#07080B',
-      accent: '#00FFA3',
-      textPrimary: '#FFFFFF',
-      outline: '#000000',
-      border: '#1F242D'
-    },
-    light: {
-      canvas: '#F5FBF8',
-      surface: '#FFFFFF',
-      well: '#E3F5EC',
-      accent: '#047857',
-      textPrimary: '#051A13',
-      outline: '#051A13'
-    }
-  },
-  {
-    id: 'cyber-cherry',
-    family: 'preset:cyber-cherry',
-    name: 'Tokyo Neon',
-    tagline: 'Plum twilight & sakura pink',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#110B14',
-      surface: '#1B1220',
-      well: '#140D18',
-      accent: '#FF4D8D',
-      textPrimary: '#FFF5FA',
-      outline: '#08040A'
-    },
-    light: {
-      canvas: '#FFF2F7',
-      surface: '#FFFFFF',
-      well: '#FCE0EC',
-      accent: '#D91660',
-      textPrimary: '#240B16',
-      outline: '#240B16'
-    }
-  },
-  {
-    id: 'espresso-amber',
-    family: 'preset:espresso-amber',
-    name: 'Warm Espresso',
-    tagline: 'Roasted cocoa & amber gold',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#14100E',
-      surface: '#1F1815',
-      well: '#17120F',
-      accent: '#F59E0B',
-      textPrimary: '#FAF3EB',
-      outline: '#0A0706'
-    },
-    light: {
-      canvas: '#FBF5EC',
-      surface: '#FFFDF9',
-      well: '#F2E6D5',
-      accent: '#B45309',
-      textPrimary: '#23170E',
-      outline: '#23170E'
-    }
-  },
-  {
-    id: 'nordic-pine',
-    family: 'preset:nordic-pine',
-    name: 'Pine Forest',
-    tagline: 'Nordic moss & emerald',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#0B1412',
-      surface: '#12201C',
-      well: '#0D1815',
-      accent: '#34D399',
-      textPrimary: '#ECFDF5',
-      outline: '#050A09'
-    },
-    light: {
-      canvas: '#ECF6F2',
-      surface: '#FCFDFC',
-      well: '#D7EBE2',
-      accent: '#047857',
-      textPrimary: '#0B241B',
-      outline: '#0B241B'
-    }
-  },
-  {
-    id: 'dracula-violet',
-    family: 'preset:dracula-violet',
-    name: 'Velvet Violet',
-    tagline: 'Twilight slate & amethyst',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#13111C',
-      surface: '#1D192B',
-      well: '#161321',
-      accent: '#A78BFA',
-      textPrimary: '#F5F3FF',
-      outline: '#090710'
-    },
-    light: {
-      canvas: '#F5F2FF',
-      surface: '#FFFFFF',
-      well: '#E8E2FC',
-      accent: '#6D28D9',
-      textPrimary: '#1A1230',
-      outline: '#1A1230'
-    }
-  },
-  {
-    id: 'warm-sand',
-    family: 'preset:warm-sand',
-    name: 'Desert Sand',
-    tagline: 'Tactile clay & terracotta',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#17120E',
-      surface: '#231B15',
-      well: '#1B1410',
-      accent: '#FB923C',
-      textPrimary: '#FFF6ED',
-      outline: '#0B0806'
-    },
-    light: {
-      canvas: '#F5EFE6',
-      surface: '#FFFDF9',
-      well: '#EAE1D3',
-      accent: '#EA580C',
-      textPrimary: '#1F1812',
-      outline: '#1F1812'
-    }
-  },
-  {
-    id: 'matcha-cream',
-    family: 'preset:matcha-cream',
-    name: 'Matcha Studio',
-    tagline: 'Botanical sage & green tea',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#0E1510',
-      surface: '#162119',
-      well: '#111A14',
-      accent: '#4ADE80',
-      textPrimary: '#F0FDF4',
-      outline: '#060A07'
-    },
-    light: {
-      canvas: '#EEF4EE',
-      surface: '#FCFDFC',
-      well: '#DFEBDF',
-      accent: '#15803D',
-      textPrimary: '#112216',
-      outline: '#112216'
-    }
-  },
-  {
-    id: 'lavender-cloud',
-    family: 'preset:lavender-cloud',
-    name: 'Soft Lavender',
-    tagline: 'Orchid mist & deep plum',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#161021',
-      surface: '#211832',
-      well: '#1A1327',
-      accent: '#C084FC',
-      textPrimary: '#FAF5FF',
-      outline: '#0A0611'
-    },
-    light: {
-      canvas: '#F3F0FA',
-      surface: '#FFFFFF',
-      well: '#E6E0F4',
-      accent: '#7C3AED',
-      textPrimary: '#18122B',
-      outline: '#18122B'
-    }
-  },
-  {
-    id: 'ocean-breeze',
-    family: 'preset:ocean-breeze',
-    name: 'Coastal Mist',
-    tagline: 'Deep tide & sea glass',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#08161E',
-      surface: '#0F232F',
-      well: '#0B1A24',
-      accent: '#38BDF8',
-      textPrimary: '#F0F9FF',
-      outline: '#040B10'
-    },
-    light: {
-      canvas: '#EDF6FA',
-      surface: '#FFFFFF',
-      well: '#DCECF3',
-      accent: '#0369A1',
-      textPrimary: '#0C1E2C',
-      outline: '#0C1E2C'
-    }
-  },
-  {
-    id: 'crimson-noir',
-    family: 'preset:crimson-noir',
-    name: 'Swiss Studio',
-    tagline: 'Bauhaus vermilion & ink',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#120D0E',
-      surface: '#1D1517',
-      well: '#150F11',
-      accent: '#FF4D5A',
-      textPrimary: '#FFF5F6',
-      outline: '#070405'
-    },
-    light: {
-      canvas: '#F7F5F4',
-      surface: '#FFFFFF',
-      well: '#ECE8E6',
-      accent: '#DC2626',
-      textPrimary: '#181112',
-      outline: '#181112'
-    }
-  }
-];
-
-export const BUILT_IN_THEMES = BUILT_IN_THEME_FAMILIES;
-export const CURATED_THEMES = BUILT_IN_THEME_FAMILIES.filter((item) => !item.isSignature);
-
-export function createStarterPalette(mode = 'dark') {
-  const base = mode === 'light' ? PORCELAIN_PALETTE : OBSIDIAN_PALETTE;
-  return {
-    canvas: base.canvas,
-    surface: base.surface,
-    well: base.well,
-    accent: mode === 'light' ? '#2563EB' : '#C8FF2E',
-    textPrimary: base.textPrimary,
-    outline: base.outline,
-    textMuted: null,
-    border: null,
-    income: null,
-    expense: null,
-    transfer: null,
-    info: null
-  };
-}
-
-export function deriveOppositePalette(sourcePalette, targetMode = 'light') {
-  const src = sourcePalette || OBSIDIAN_PALETTE;
-  const accentHsl = hexToHsl(src.accent || '#38BDF8');
-  const canvasHsl = hexToHsl(src.canvas || '#0E0F13');
-  const baseHue = canvasHsl.s > 8 ? canvasHsl.h : accentHsl.h;
-
-  const preserveOptionals = {
-    textMuted: null,
-    border: null,
-    income: src.income && isValidHex(src.income) ? normalizeHex(src.income) : null,
-    expense: src.expense && isValidHex(src.expense) ? normalizeHex(src.expense) : null,
-    transfer: src.transfer && isValidHex(src.transfer) ? normalizeHex(src.transfer) : null,
-    info: src.info && isValidHex(src.info) ? normalizeHex(src.info) : null
-  };
-
-  if (targetMode === 'light') {
-    const canvas = hslToHex(baseHue, Math.min(36, Math.max(18, canvasHsl.s || 22)), 95);
-    const surface = '#FFFFFF';
-    const well = hslToHex(baseHue, Math.min(30, Math.max(14, canvasHsl.s || 18)), 90);
-    const textPrimary = hslToHex(baseHue, Math.min(38, Math.max(18, canvasHsl.s || 24)), 11);
-    const rawAccent = hslToHex(accentHsl.h, Math.max(68, accentHsl.s), Math.min(46, Math.max(36, accentHsl.l)));
-    const accent = ensureAccessibleColor(rawAccent, surface, 4.5, textPrimary, '#FFFFFF');
-
-    return {
-      canvas,
-      surface,
-      well,
-      accent,
-      textPrimary,
-      outline: textPrimary,
-      ...preserveOptionals
-    };
-  }
-
-  const canvas = hslToHex(baseHue, Math.min(28, Math.max(14, canvasHsl.s || 20)), 7);
-  const surface = hslToHex(baseHue, Math.min(26, Math.max(12, canvasHsl.s || 18)), 12);
-  const well = hslToHex(baseHue, Math.min(26, Math.max(14, canvasHsl.s || 19)), 9);
-  const textPrimary = hslToHex(baseHue, 18, 97);
-  const outline = hslToHex(baseHue, 30, 3);
-  const rawAccent = hslToHex(accentHsl.h, Math.max(76, accentHsl.s), Math.max(60, Math.min(72, accentHsl.l + 18)));
-  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, outline, '#FFFFFF');
-
-  return {
-    canvas,
-    surface,
-    well,
-    accent,
-    textPrimary,
-    outline,
-    ...preserveOptionals
-  };
-}
-
-const HARMONY_MODES = ['monochrome', 'analogous', 'triadic', 'split', 'complement', 'duotone'];
-const DARK_SURPRISE_STYLES = ['amoled', 'jewel', 'slate', 'duotone', 'velvet'];
-const LIGHT_SURPRISE_STYLES = ['tintedPaper', 'pastelCards', 'crispStudio', 'editorialWarm', 'colorblock'];
-const LIGHT_ACCENT_MOODS = ['deepJewel', 'brightPop', 'balanced'];
-let lastSurpriseSignature = null;
-
-function randomUnit() {
-  try {
-    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-      const buf = new Uint32Array(1);
-      crypto.getRandomValues(buf);
-      return buf[0] / 4294967296;
-    }
-  } catch {}
-  return Math.random();
-}
-
-function randomInt(min, max) {
-  const lo = Math.ceil(min);
-  const hi = Math.floor(max);
-  return Math.floor(randomUnit() * (hi - lo + 1)) + lo;
-}
-
-function pickRandom(items) {
-  return items[Math.floor(randomUnit() * items.length)];
-}
-
-function wrapHue(hue) {
-  return ((Math.round(hue) % 360) + 360) % 360;
-}
-
-function hueDistance(a, b) {
-  const diff = Math.abs(wrapHue(a) - wrapHue(b));
-  return diff > 180 ? 360 - diff : diff;
-}
-
-function pickHarmonizedHue(baseHue, mode) {
-  const dir = randomUnit() < 0.5 ? -1 : 1;
-  switch (mode) {
-    case 'monochrome':
-      return wrapHue(baseHue + randomInt(-14, 14));
-    case 'analogous':
-      return wrapHue(baseHue + dir * randomInt(25, 55));
-    case 'triadic':
-      return wrapHue(baseHue + dir * randomInt(108, 134));
-    case 'split':
-      return wrapHue(baseHue + dir * randomInt(140, 166));
-    case 'complement':
-      return wrapHue(baseHue + randomInt(168, 195));
-    case 'duotone':
-    default:
-      return wrapHue(baseHue + randomInt(55, 305));
-  }
-}
-
-function ensureDarkLuminance(hex, maxLum = 0.14) {
-  let candidate = normalizeHex(hex);
-  if (getRelativeLuminance(candidate) <= maxLum) return candidate;
-  const { h, s, l } = hexToHsl(candidate);
-  for (let nextL = Math.min(l, 22); nextL >= 0; nextL -= 2) {
-    candidate = hslToHex(h, s, nextL);
-    if (getRelativeLuminance(candidate) <= maxLum) return candidate;
-  }
-  return '#0A0B0F';
-}
-
-function ensureLightLuminance(hex, minLum = 0.48) {
-  let candidate = normalizeHex(hex);
-  if (getRelativeLuminance(candidate) >= minLum) return candidate;
-  const { h, s, l } = hexToHsl(candidate);
-  for (let nextL = Math.max(l, 78); nextL <= 100; nextL += 2) {
-    candidate = hslToHex(h, s, nextL);
-    if (getRelativeLuminance(candidate) >= minLum) return candidate;
-  }
-  return '#F8FAFC';
-}
-
-function ensureTextContrastOnPair(rawText, surface, canvas, minRatio = 5.2) {
-  let text = ensureAccessibleColor(rawText, surface, minRatio, '#111318', '#F7F8FA');
-  if (getContrastRatio(text, canvas) < minRatio) {
-    text = ensureAccessibleColor(text, canvas, minRatio, '#111318', '#F7F8FA');
-  }
-  if (getContrastRatio(text, surface) < minRatio || getContrastRatio(text, canvas) < minRatio) {
-    const darkTry = '#0E0F13';
-    const lightTry = '#F7F8FA';
-    const darkMin = Math.min(getContrastRatio(darkTry, surface), getContrastRatio(darkTry, canvas));
-    const lightMin = Math.min(getContrastRatio(lightTry, surface), getContrastRatio(lightTry, canvas));
-    return lightMin >= darkMin ? lightTry : darkTry;
-  }
-  return text;
-}
-
-function buildRandomDarkPalette(baseHue, accentHue, style) {
-  let canvas;
-  let surface;
-  let well;
-  let outline;
-  let border = null;
-
-  if (style === 'amoled') {
-    const canvasL = randomInt(0, 3);
-    canvas = hslToHex(baseHue, randomInt(0, 18), canvasL);
-    surface = hslToHex(baseHue, randomInt(10, 34), canvasL + randomInt(7, 10));
-    well = hslToHex(accentHue, randomInt(14, 34), canvasL + randomInt(4, 6));
-    outline = hslToHex(baseHue, randomInt(0, 20), randomInt(0, 2));
-    border = hslToHex(accentHue, randomInt(26, 62), randomInt(20, 29));
-  } else if (style === 'jewel') {
-    const canvasL = randomInt(6, 11);
-    canvas = hslToHex(baseHue, randomInt(42, 76), canvasL);
-    surface = hslToHex(baseHue, randomInt(36, 68), canvasL + randomInt(6, 9));
-    well = hslToHex(wrapHue(baseHue + randomInt(-22, 22)), randomInt(34, 62), canvasL + randomInt(2, 4));
-    outline = hslToHex(baseHue, randomInt(40, 72), randomInt(2, 5));
-    if (randomUnit() < 0.65) {
-      border = hslToHex(baseHue, randomInt(30, 56), randomInt(22, 30));
-    }
-  } else if (style === 'slate') {
-    const canvasL = randomInt(9, 13);
-    canvas = hslToHex(baseHue, randomInt(6, 22), canvasL);
-    surface = hslToHex(baseHue, randomInt(10, 28), canvasL + randomInt(6, 9));
-    well = hslToHex(baseHue, randomInt(10, 24), canvasL + randomInt(2, 4));
-    outline = hslToHex(baseHue, randomInt(12, 28), randomInt(3, 6));
-  } else if (style === 'duotone') {
-    const canvasL = randomInt(7, 12);
-    canvas = hslToHex(baseHue, randomInt(24, 54), canvasL);
-    surface = hslToHex(wrapHue(baseHue + randomInt(-20, 20)), randomInt(22, 48), canvasL + randomInt(6, 9));
-    well = hslToHex(accentHue, randomInt(26, 54), canvasL + randomInt(3, 6));
-    outline = hslToHex(baseHue, randomInt(28, 52), randomInt(2, 5));
-    border = hslToHex(accentHue, randomInt(26, 50), randomInt(22, 30));
-  } else {
-    const canvasL = randomInt(6, 11);
-    canvas = hslToHex(baseHue, randomInt(28, 56), canvasL);
-    surface = hslToHex(baseHue, randomInt(24, 48), canvasL + randomInt(6, 8));
-    well = hslToHex(baseHue, randomInt(28, 52), canvasL + randomInt(2, 4));
-    outline = hslToHex(accentHue, randomInt(22, 48), randomInt(3, 7));
-  }
-
-  canvas = ensureDarkLuminance(canvas, 0.14);
-  surface = ensureDarkLuminance(surface, 0.22);
-  well = ensureDarkLuminance(well, 0.18);
-
-  const rawAccent = hslToHex(accentHue, randomInt(60, 96), randomInt(56, 76));
-  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, '#111318', '#F7F8FA');
-  const rawText = hslToHex(randomUnit() < 0.5 ? baseHue : accentHue, randomInt(10, 52), randomInt(91, 98));
-  const textPrimary = ensureTextContrastOnPair(rawText, surface, canvas, 5.2);
-
-  return {
-    canvas,
-    surface,
-    well,
-    accent,
-    textPrimary,
-    outline,
-    textMuted: null,
-    border,
-    income: null,
-    expense: null,
-    transfer: null,
-    info: null
-  };
-}
-
-function buildRandomLightPalette(lightBaseHue, lightAccentHue, style, accentMood) {
-  let canvas;
-  let surface;
-  let well;
-  let border = null;
-
-  if (style === 'tintedPaper') {
-    const canvasL = randomInt(85, 91);
-    canvas = hslToHex(lightBaseHue, randomInt(26, 56), canvasL);
-    surface = hslToHex(lightBaseHue, randomInt(14, 38), Math.min(98, canvasL + randomInt(7, 10)));
-    well = hslToHex(lightAccentHue, randomInt(22, 48), Math.max(78, canvasL - randomInt(4, 7)));
-  } else if (style === 'pastelCards') {
-    const surfaceHue = randomUnit() < 0.55 ? lightBaseHue : lightAccentHue;
-    canvas = hslToHex(lightBaseHue, randomInt(12, 30), randomInt(94, 98));
-    surface = hslToHex(surfaceHue, randomInt(28, 56), randomInt(85, 90));
-    well = hslToHex(lightBaseHue, randomInt(24, 46), randomInt(78, 84));
-    border = hslToHex(surfaceHue, randomInt(26, 50), randomInt(70, 79));
-  } else if (style === 'crispStudio') {
-    canvas = hslToHex(lightBaseHue, randomInt(26, 62), randomInt(86, 93));
-    surface = '#FFFFFF';
-    well = hslToHex(lightAccentHue, randomInt(26, 56), randomInt(83, 90));
-  } else if (style === 'editorialWarm') {
-    const canvasL = randomInt(86, 91);
-    canvas = hslToHex(lightBaseHue, randomInt(18, 42), canvasL);
-    surface = hslToHex(lightBaseHue, randomInt(14, 38), Math.min(97, canvasL + randomInt(6, 9)));
-    well = hslToHex(lightBaseHue, randomInt(22, 46), Math.max(79, canvasL - randomInt(4, 7)));
-  } else {
-    const canvasL = randomInt(83, 89);
-    canvas = hslToHex(lightBaseHue, randomInt(34, 66), canvasL);
-    surface = hslToHex(wrapHue(lightBaseHue + randomInt(-28, 28)), randomInt(18, 44), Math.min(98, canvasL + randomInt(7, 11)));
-    well = hslToHex(lightAccentHue, randomInt(32, 60), Math.max(78, canvasL - randomInt(3, 6)));
-    if (randomUnit() < 0.65) {
-      border = hslToHex(lightAccentHue, randomInt(24, 52), randomInt(70, 80));
-    }
-  }
-
-  canvas = ensureLightLuminance(canvas, 0.48);
-  surface = ensureLightLuminance(surface, 0.48);
-  well = ensureLightLuminance(well, 0.42);
-
-  let accent;
-  if (accentMood === 'brightPop') {
-    accent = hslToHex(lightAccentHue, randomInt(72, 98), randomInt(54, 72));
-  } else if (accentMood === 'deepJewel') {
-    const raw = hslToHex(lightAccentHue, randomInt(62, 94), randomInt(32, 46));
-    accent = ensureAccessibleColor(raw, surface, 4.5, '#111318', '#FFFFFF');
-  } else {
-    accent = hslToHex(lightAccentHue, randomInt(58, 92), randomInt(38, 56));
-  }
-
-  const rawText = hslToHex(lightBaseHue, randomInt(16, 52), randomInt(8, 17));
-  const textPrimary = ensureTextContrastOnPair(rawText, surface, canvas, 5.2);
-  const outline =
-    randomUnit() < 0.5
-      ? textPrimary
-      : hslToHex(lightAccentHue, randomInt(35, 76), randomInt(10, 20));
-
-  return {
-    canvas,
-    surface,
-    well,
-    accent,
-    textPrimary,
-    outline,
-    textMuted: null,
-    border,
-    income: null,
-    expense: null,
-    transfer: null,
-    info: null
-  };
-}
-
-export function generateHarmoniousPalettePair() {
-  let chosen = null;
-
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const baseHue = randomInt(0, 359);
-    const darkHarmony = pickRandom(HARMONY_MODES);
-    const accentHue = pickHarmonizedHue(baseHue, darkHarmony);
-    const darkStyle = pickRandom(DARK_SURPRISE_STYLES);
-    const lightStyle = pickRandom(LIGHT_SURPRISE_STYLES);
-    const lightAccentMood = pickRandom(LIGHT_ACCENT_MOODS);
-
-    const lightHueRoll = randomUnit();
-    let lightBaseHue = baseHue;
-    let lightAccentHue = accentHue;
-    if (lightHueRoll < 0.3) {
-      lightBaseHue = accentHue;
-      lightAccentHue = baseHue;
-    } else if (lightHueRoll < 0.55) {
-      lightBaseHue = wrapHue(baseHue + randomInt(35, 325));
-      lightAccentHue = pickHarmonizedHue(lightBaseHue, pickRandom(HARMONY_MODES));
-    }
-
-    const repeatsPrevious =
-      lastSurpriseSignature &&
-      (hueDistance(baseHue, lastSurpriseSignature.darkHue) < 35 ||
-        hueDistance(lightBaseHue, lastSurpriseSignature.lightHue) < 35 ||
-        darkStyle === lastSurpriseSignature.darkStyle ||
-        lightStyle === lastSurpriseSignature.lightStyle);
-
-    chosen = {
-      baseHue,
-      accentHue,
-      lightBaseHue,
-      lightAccentHue,
-      darkStyle,
-      lightStyle,
-      lightAccentMood
-    };
-
-    if (!repeatsPrevious) break;
-  }
-
-  lastSurpriseSignature = {
-    darkHue: chosen.baseHue,
-    lightHue: chosen.lightBaseHue,
-    darkStyle: chosen.darkStyle,
-    lightStyle: chosen.lightStyle
-  };
-
-  return {
-    dark: buildRandomDarkPalette(chosen.baseHue, chosen.accentHue, chosen.darkStyle),
-    light: buildRandomLightPalette(
-      chosen.lightBaseHue,
-      chosen.lightAccentHue,
-      chosen.lightStyle,
-      chosen.lightAccentMood
-    )
-  };
-}
-
-export function generateHarmoniousPalette(mode = 'random') {
-  const pair = generateHarmoniousPalettePair();
-  if (mode === 'light') return pair.light;
-  if (mode === 'dark') return pair.dark;
-  return randomUnit() > 0.4 ? pair.dark : pair.light;
-}
-
-function sanitizeSinglePalette(rawPalette, targetMode) {
-  const p = rawPalette && typeof rawPalette === 'object' ? rawPalette : {};
-  const fallback = targetMode === 'light' ? PORCELAIN_PALETTE : OBSIDIAN_PALETTE;
-  const sanitizeOptional = (val) => (val && isValidHex(val) ? normalizeHex(val) : null);
-
-  return {
-    canvas: normalizeHex(p.canvas, fallback.canvas),
-    surface: normalizeHex(p.surface, fallback.surface),
-    well: normalizeHex(p.well, fallback.well),
-    accent: normalizeHex(p.accent, targetMode === 'light' ? '#2563EB' : '#C8FF2E'),
-    textPrimary: normalizeHex(p.textPrimary, fallback.textPrimary),
-    outline: normalizeHex(p.outline, fallback.outline),
-    textMuted: sanitizeOptional(p.textMuted),
-    border: sanitizeOptional(p.border),
-    income: sanitizeOptional(p.income),
-    expense: sanitizeOptional(p.expense),
-    transfer: sanitizeOptional(p.transfer),
-    info: sanitizeOptional(p.info)
-  };
-}
-
-export function sanitizeCustomTheme(raw, fallbackIndex = 1) {
-  if (!raw || typeof raw !== 'object') return null;
-
-  let dark;
-  let light;
-
-  if (raw.dark || raw.light) {
-    if (raw.dark && raw.light) {
-      dark = sanitizeSinglePalette(raw.dark, 'dark');
-      light = sanitizeSinglePalette(raw.light, 'light');
-    } else if (raw.dark) {
-      dark = sanitizeSinglePalette(raw.dark, 'dark');
-      light = deriveOppositePalette(dark, 'light');
-    } else {
-      light = sanitizeSinglePalette(raw.light, 'light');
-      dark = deriveOppositePalette(light, 'dark');
-    }
-  } else {
-    const legacy = raw.palette && typeof raw.palette === 'object' ? raw.palette : raw;
-    const legacyCanvas = normalizeHex(legacy.canvas, OBSIDIAN_PALETTE.canvas);
-    if (isColorDark(legacyCanvas)) {
-      dark = sanitizeSinglePalette(legacy, 'dark');
-      light = deriveOppositePalette(dark, 'light');
-    } else {
-      light = sanitizeSinglePalette(legacy, 'light');
-      dark = deriveOppositePalette(light, 'dark');
-    }
-  }
-
-  return {
-    id: String(raw.id || `custom-${Date.now()}-${fallbackIndex}`).replace(/[^a-zA-Z0-9_-]/g, ''),
-    name: String(raw.name || `Custom Theme ${fallbackIndex}`).trim().slice(0, 32) || `Custom Theme ${fallbackIndex}`,
-    updatedAt: raw.updatedAt || new Date().toISOString(),
-    dark,
-    light,
-    // Keep palette alias pointing to dark for any legacy consumer compatibility.
-    palette: dark
-  };
-}
-
-export function loadCustomThemes() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CUSTOM_THEMES_KEY) || '[]');
-    if (!Array.isArray(raw)) return [];
-    return raw.map((item, idx) => sanitizeCustomTheme(item, idx + 1)).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-export function saveCustomThemes(themes) {
-  const cleaned = Array.isArray(themes)
-    ? themes.map((item, idx) => sanitizeCustomTheme(item, idx + 1)).filter(Boolean)
-    : [];
-  try {
-    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(cleaned));
-  } catch {}
-  return cleaned;
-}
-
-function compactPaletteForCloud(palette) {
-  if (!palette || typeof palette !== 'object') return {};
-  const out = {
-    canvas: palette.canvas,
-    surface: palette.surface,
-    well: palette.well,
-    accent: palette.accent,
-    textPrimary: palette.textPrimary,
-    outline: palette.outline
-  };
-  for (const opt of ['textMuted', 'border', 'income', 'expense', 'transfer', 'info']) {
-    if (palette[opt]) out[opt] = palette[opt];
-  }
-  return out;
-}
-
-export function buildCloudThemePayload({
-  family = 'default',
-  mode = 'dark',
-  surfaceStyle = 'tactile',
-  customThemes = [],
-  updatedAt = new Date().toISOString()
-} = {}) {
-  return {
-    v: 1,
-    family: String(family || 'default'),
-    mode: mode === 'system' || mode === 'light' || mode === 'dark' ? mode : 'dark',
-    surfaceStyle: surfaceStyle === 'flat' ? 'flat' : 'tactile',
-    updatedAt,
-    customThemes: (Array.isArray(customThemes) ? customThemes : []).slice(0, 12).map((item) => ({
-      id: item.id,
-      name: item.name,
-      updatedAt: item.updatedAt || updatedAt,
-      dark: compactPaletteForCloud(item.dark),
-      light: compactPaletteForCloud(item.light)
-    }))
-  };
-}
-
-export function mergeCloudThemePayload(localState, remotePayload) {
-  const local = localState || {};
-  const localCustom = Array.isArray(local.customThemes) ? local.customThemes : [];
-
-  if (!remotePayload || typeof remotePayload !== 'object') {
-    return {
-      family: local.family || 'default',
-      mode: local.mode || 'dark',
-      surfaceStyle: local.surfaceStyle === 'flat' ? 'flat' : 'tactile',
-      customThemes: localCustom,
-      updatedAt: local.updatedAt || '',
-      changed: false,
-      needsPush: false
-    };
-  }
-
-  const remoteCustom = Array.isArray(remotePayload.customThemes)
-    ? remotePayload.customThemes.map((item, idx) => sanitizeCustomTheme(item, idx + 1)).filter(Boolean)
-    : [];
-
-  const byId = new Map();
-  for (const item of localCustom) byId.set(item.id, item);
-  for (const rItem of remoteCustom) {
-    const lItem = byId.get(rItem.id);
-    if (!lItem) {
-      byId.set(rItem.id, rItem);
-    } else {
-      const lTime = Date.parse(lItem.updatedAt || '') || 0;
-      const rTime = Date.parse(rItem.updatedAt || '') || 0;
-      if (rTime > lTime) byId.set(rItem.id, rItem);
-    }
-  }
-  const mergedCustom = Array.from(byId.values())
-    .sort((a, b) => (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0))
-    .slice(0, 16);
-
-  const localTs = Date.parse(local.updatedAt || '') || 0;
-  const remoteTs = Date.parse(remotePayload.updatedAt || '') || 0;
-  const preferRemote = remoteTs > localTs;
-
-  const chosenFamily = preferRemote
-    ? String(remotePayload.family || 'default')
-    : String(local.family || 'default');
-  const familyExists =
-    chosenFamily === 'default' ||
-    chosenFamily.startsWith('preset:') ||
-    mergedCustom.some((c) => `custom:${c.id}` === chosenFamily);
-
-  const finalFamily = familyExists ? chosenFamily : 'default';
-  const finalMode = preferRemote
-    ? remotePayload.mode === 'system' || remotePayload.mode === 'light' || remotePayload.mode === 'dark'
-      ? remotePayload.mode
-      : local.mode || 'dark'
-    : local.mode || 'dark';
-  const finalSurface = preferRemote
-    ? remotePayload.surfaceStyle === 'flat'
-      ? 'flat'
-      : 'tactile'
-    : local.surfaceStyle === 'flat'
-    ? 'flat'
-    : 'tactile';
-  const finalUpdatedAt = preferRemote ? remotePayload.updatedAt : local.updatedAt || remotePayload.updatedAt || '';
-
-  const customChanged =
-    mergedCustom.length !== localCustom.length ||
-    mergedCustom.some((item, i) => item.id !== localCustom[i]?.id || item.updatedAt !== localCustom[i]?.updatedAt);
-
-  const changed =
-    customChanged ||
-    finalFamily !== local.family ||
-    finalMode !== local.mode ||
-    finalSurface !== local.surfaceStyle;
-
-  return {
-    family: finalFamily,
-    mode: finalMode,
-    surfaceStyle: finalSurface,
-    customThemes: mergedCustom,
-    updatedAt: finalUpdatedAt,
-    changed,
-    needsPush: !preferRemote && (localTs > remoteTs || mergedCustom.length > remoteCustom.length)
-  };
-}
-
-export function loadInitialThemePreferences(customThemes = []) {
-  try {
-    const rawPref = localStorage.getItem(THEME_KEY);
-    const rawMode = localStorage.getItem(THEME_MODE_KEY);
-
-    if (rawMode === 'system' || rawMode === 'dark' || rawMode === 'light') {
-      const family =
-        !rawPref || rawPref === 'system' || rawPref === 'dark' || rawPref === 'light'
-          ? 'default'
-          : rawPref;
-      return { family, mode: rawMode };
-    }
-
-    if (rawPref === 'system' || rawPref === 'dark' || rawPref === 'light') {
-      return { family: 'default', mode: rawPref };
-    }
-
-    if (rawPref && rawPref.startsWith('preset:')) {
-      const preset = BUILT_IN_THEME_FAMILIES.find((item) => item.family === rawPref);
-      return {
-        family: preset ? preset.family : 'default',
-        mode: preset?.nativeMode || 'dark'
-      };
-    }
-
-    if (rawPref && rawPref.startsWith('custom:')) {
-      const customId = rawPref.slice('custom:'.length);
-      const custom = customThemes.find((item) => item.id === customId);
-      if (custom) {
-        return {
-          family: rawPref,
-          mode: isColorDark(custom.dark.canvas) ? 'dark' : 'light'
-        };
-      }
-    }
-  } catch {}
-
-  return { family: 'default', mode: 'dark' };
-}
-
-export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, isSignatureDark = false } = {}) {
-  if (isSignatureDark) return { ...OBSIDIAN_PALETTE, isDark: true };
-  if (isSignatureLight) return { ...PORCELAIN_PALETTE, isDark: false };
-
-  const canvas = normalizeHex(rawPalette?.canvas, OBSIDIAN_PALETTE.canvas);
-  const isDark = isColorDark(canvas);
-  const baseDefaults = isDark ? OBSIDIAN_PALETTE : PORCELAIN_PALETTE;
-
-  const surface = normalizeHex(rawPalette?.surface, baseDefaults.surface);
-  const well = normalizeHex(rawPalette?.well, mixHex(canvas, surface, isDark ? 0.35 : 0.42));
-  const accent = normalizeHex(rawPalette?.accent, baseDefaults.accent);
-  const outline = normalizeHex(rawPalette?.outline, isDark ? mixHex(canvas, '#000000', 0.65) : baseDefaults.outline);
-
-  const rawTextPrimary = normalizeHex(rawPalette?.textPrimary, baseDefaults.textPrimary);
-  const primaryOnSurface = ensureAccessibleColor(rawTextPrimary, surface, 4.5, '#111318', '#F7F8FA');
-  const textPrimary =
-    getContrastRatio(primaryOnSurface, canvas) >= 4.5
-      ? primaryOnSurface
-      : ensureAccessibleColor(primaryOnSurface, canvas, 4.5, '#111318', '#F7F8FA');
-
-  const elevated = normalizeHex(
-    rawPalette?.elevated,
-    isDark ? mixHex(surface, textPrimary, 0.065) : mixHex(surface, '#FFFFFF', 0.5)
-  );
-
-  const rawTextSecondary = rawPalette?.textSecondary
-    ? normalizeHex(rawPalette.textSecondary)
-    : mixHex(textPrimary, surface, isDark ? 0.31 : 0.28);
-  const secOnSurface = ensureAccessibleColor(rawTextSecondary, surface, 4.2, '#111318', '#F7F8FA');
-  const textSecondary =
-    getContrastRatio(secOnSurface, well) >= 4.2
-      ? secOnSurface
-      : ensureAccessibleColor(secOnSurface, well, 4.2, '#111318', '#F7F8FA');
-
-  const rawTextMuted = rawPalette?.textMuted
-    ? normalizeHex(rawPalette.textMuted)
-    : mixHex(textPrimary, surface, isDark ? 0.44 : 0.42);
-  const mutedOnSurface = ensureAccessibleColor(rawTextMuted, surface, 3.6, '#111318', '#F7F8FA');
-  const textMuted =
-    getContrastRatio(mutedOnSurface, well) >= 3.5
-      ? mutedOnSurface
-      : ensureAccessibleColor(mutedOnSurface, well, 3.5, '#111318', '#F7F8FA');
-
-  const border = rawPalette?.border
-    ? normalizeHex(rawPalette.border)
-    : isDark
-    ? mixHex(surface, textPrimary, 0.14)
-    : mixHex(surface, outline, 0.14);
-
-  const borderStrong = rawPalette?.borderStrong
-    ? normalizeHex(rawPalette.borderStrong)
-    : isDark
-    ? mixHex(surface, textPrimary, 0.24)
-    : mixHex(surface, outline, 0.35);
-
-  const income = normalizeHex(rawPalette?.income, baseDefaults.income);
-  const expense = normalizeHex(rawPalette?.expense, baseDefaults.expense);
-  const transfer = normalizeHex(rawPalette?.transfer, baseDefaults.transfer);
-  const info = normalizeHex(rawPalette?.info, baseDefaults.info);
-
-  const incomeText = ensureAccessibleColor(income, surface, 4.5, '#065F46', '#6EE7B7');
-  const expenseText = ensureAccessibleColor(expense, surface, 4.5, '#991B1B', '#FCA5A5');
-  const transferText = ensureAccessibleColor(transfer, surface, 4.5, '#92400E', '#FCD34D');
-  const infoText = ensureAccessibleColor(info, surface, 4.5, '#075985', '#7DD3FC');
-
-  const activeSurface = accent;
-  const activeInk = pickBestContrastInk(activeSurface, outline, '#FFFFFF');
-  const accentOnSurface = ensureAccessibleColor(accent, surface, 4.5, outline, '#F7F8FA');
-  const textAccent =
-    getContrastRatio(accentOnSurface, well) >= 4.5
-      ? accentOnSurface
-      : ensureAccessibleColor(accentOnSurface, well, 4.5, outline, '#F7F8FA');
-  const focus = getContrastRatio(accent, canvas) >= 2.2 ? accent : outline;
-  const dockBg = isDark ? mixHex(surface, elevated, 0.65) : surface;
-
-  return {
-    isDark,
-    isSignatureLight: false,
-    canvas,
-    surface,
-    elevated,
-    well,
-    accent,
-    textPrimary,
-    textSecondary,
-    textMuted,
-    outline,
-    border,
-    borderStrong,
-    income,
-    expense,
-    transfer,
-    info,
-    incomeText,
-    expenseText,
-    transferText,
-    infoText,
-    dockBg,
-    activeSurface,
-    activeInk,
-    textAccent,
-    focus
-  };
-}
-
-export function findThemeFamily(themeFamily = 'default', customThemes = []) {
-  const key = String(themeFamily || 'default');
-
-  if (key === 'default' || key === 'dark' || key === 'light' || key === 'system') {
-    return { ...BUILT_IN_THEME_FAMILIES[0], isCustom: false };
-  }
-
-  if (key.startsWith('preset:')) {
-    const found = BUILT_IN_THEME_FAMILIES.find((item) => item.family === key || item.id === key.slice(7));
-    if (found) return { ...found, isCustom: false };
-  }
-
-  if (key.startsWith('custom:')) {
-    const customId = key.slice('custom:'.length);
-    const found = Array.isArray(customThemes) ? customThemes.find((item) => item.id === customId) : null;
-    if (found) {
-      return {
-        id: found.id,
-        family: `custom:${found.id}`,
-        name: found.name,
-        tagline: 'Custom dual-mode theme',
-        dark: found.dark,
-        light: found.light,
-        isCustom: true
-      };
-    }
-  }
-
-  return { ...BUILT_IN_THEME_FAMILIES[0], isCustom: false };
-}
-
-export function resolveThemeDefinition(
-  themeFamilyOrLegacy = 'default',
-  themeModeOrSystemBool = 'dark',
-  systemPrefersDarkOrCustom = true,
-  maybeCustomThemes = []
-) {
-  // Support legacy 3-arg call signature: resolveThemeDefinition(pref, systemPrefersDark, customThemes)
-  let familyInput = themeFamilyOrLegacy;
-  let modeInput = themeModeOrSystemBool;
-  let systemPrefersDark = true;
-  let customThemes = [];
-
-  if (typeof themeModeOrSystemBool === 'boolean') {
-    systemPrefersDark = themeModeOrSystemBool;
-    customThemes = Array.isArray(systemPrefersDarkOrCustom) ? systemPrefersDarkOrCustom : [];
-    if (familyInput === 'system') {
-      familyInput = 'default';
-      modeInput = 'system';
-    } else if (familyInput === 'dark' || familyInput === 'light') {
-      modeInput = familyInput;
-      familyInput = 'default';
-    } else if (String(familyInput || '').startsWith('preset:')) {
-      const found = findThemeFamily(familyInput, customThemes);
-      modeInput = found.nativeMode || 'dark';
-    } else if (String(familyInput || '').startsWith('custom:')) {
-      const found = findThemeFamily(familyInput, customThemes);
-      modeInput = isColorDark(found.dark?.canvas) ? 'dark' : 'light';
-    } else {
-      modeInput = 'dark';
-    }
-  } else {
-    systemPrefersDark = Boolean(systemPrefersDarkOrCustom);
-    customThemes = Array.isArray(maybeCustomThemes) ? maybeCustomThemes : [];
-  }
-
-  const normalizedMode = modeInput === 'system' || modeInput === 'light' || modeInput === 'dark' ? modeInput : 'dark';
-  const effectiveMode = normalizedMode === 'system' ? (systemPrefersDark ? 'dark' : 'light') : normalizedMode;
-  const familyDef = findThemeFamily(familyInput, customThemes);
-  const rawVariant = effectiveMode === 'light' ? familyDef.light : familyDef.dark;
-  const isSignature = familyDef.family === 'default';
-
-  const palette = synthesizeFullPalette(rawVariant, {
-    isSignatureDark: isSignature && effectiveMode === 'dark',
-    isSignatureLight: isSignature && effectiveMode === 'light'
-  });
-
-  const modeLabel = normalizedMode === 'system' ? `Auto (${effectiveMode === 'dark' ? 'Dark' : 'Light'})` : effectiveMode === 'dark' ? 'Dark' : 'Light';
-
-  return {
-    id: familyDef.id,
-    family: familyDef.family,
-    pref: familyDef.family,
-    mode: normalizedMode,
-    resolvedMode: effectiveMode,
-    name: familyDef.name,
-    shortName: familyDef.name,
-    displayName: `${familyDef.name} · ${modeLabel}`,
-    isCustom: Boolean(familyDef.isCustom),
-    palette,
-    darkPalette: synthesizeFullPalette(familyDef.dark, { isSignatureDark: isSignature }),
-    lightPalette: synthesizeFullPalette(familyDef.light, { isSignatureLight: isSignature })
-  };
-}
-
-export function buildCssVarsForPalette(palette) {
-  const p = palette;
-  const isDark = Boolean(p.isDark);
-  const outlineRgb = hexToRgbTriplet(p.outline);
-  const surfaceRgb = hexToRgbTriplet(p.surface);
-  const accentRgb = hexToRgbTriplet(p.accent);
-  const incomeRgb = hexToRgbTriplet(p.income);
-  const expenseRgb = hexToRgbTriplet(p.expense);
-  const transferRgb = hexToRgbTriplet(p.transfer);
-  const infoRgb = hexToRgbTriplet(p.info);
-  const textPrimaryRgb = hexToRgbTriplet(p.textPrimary);
-  const canvasRgb = hexToRgbTriplet(p.canvas);
-
-  const onIncome = pickBestContrastInk(p.income, p.outline, '#FFFFFF');
-  const onExpense = pickBestContrastInk(p.expense, p.outline, '#FFFFFF');
-  const onTransfer = pickBestContrastInk(p.transfer, p.outline, '#FFFFFF');
-  const onInfo = pickBestContrastInk(p.info, p.outline, '#FFFFFF');
-
-  const sheen = isDark
-    ? 'linear-gradient(180deg, rgba(247, 248, 250, 0.05) 0%, rgba(247, 248, 250, 0) 48%)'
-    : 'linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 55%)';
-
-  const cardShadow = isDark
-    ? `inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 ${p.outline}`
-    : `inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 rgba(${outlineRgb}, 0.08)`;
-
-  const elevatedShadow = isDark
-    ? `inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 3px 0 ${p.outline}`
-    : `0 3px 0 rgba(${outlineRgb}, 0.14)`;
-
-  const elevatedShadowActive = isDark
-    ? `0 1px 0 ${p.outline}`
-    : `0 1px 0 rgba(${outlineRgb}, 0.14)`;
-
-  const heroShadow = isDark
-    ? `inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 5px 0 ${p.outline}`
-    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 5px 0 ${p.outline}`;
-
-  const pillIdleShadow = isDark
-    ? `inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 ${p.outline}`
-    : `inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 0 rgba(${outlineRgb}, 0.09)`;
-
-  const darkHighlightAlpha = p.activeInk === '#FFFFFF' ? 0.16 : 0.4;
-
-  const pillActiveShadow = isDark
-    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 3px 0 ${p.outline}`
-    : p.isSignatureLight
-    ? `0 3px 0 rgba(${outlineRgb}, 0.28)`
-    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(${outlineRgb}, 0.26)`;
-
-  const pillActiveShadowPressed = isDark
-    ? `0 1px 0 ${p.outline}`
-    : `0 1px 0 rgba(${outlineRgb}, 0.26)`;
-
-  const numpadShadow = isDark
-    ? `inset 0 1px 0 rgba(247, 248, 250, 0.08), 0 3px 0 ${p.outline}`
-    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 3px 0 ${p.outline}`;
-
-  const primaryBtnShadow = isDark
-    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 4px 0 ${p.outline}`
-    : p.isSignatureLight
-    ? `inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 4px 0 rgba(${outlineRgb}, 0.28)`
-    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 4px 0 ${p.outline}`;
-
-  const primaryBtnShadowActive = isDark
-    ? `0 2px 0 ${p.outline}`
-    : p.isSignatureLight
-    ? `0 2px 0 rgba(${outlineRgb}, 0.28)`
-    : `0 2px 0 ${p.outline}`;
-
-  const dockShadow = isDark
-    ? `inset 0 1.5px 0 rgba(247, 248, 250, 0.1), 0 4px 0 ${p.outline}, 0 14px 32px rgba(0, 0, 0, 0.62)`
-    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 4px 0 ${p.outline}, 0 12px 28px rgba(${outlineRgb}, 0.18)`;
-
-  const lensShadow = isDark
-    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 2px 0 ${p.outline}`
-    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.22), 0 2px 0 rgba(${outlineRgb}, 0.3)`;
-
-  const sheetShadow = isDark
-    ? `0 8px 0 ${p.outline}`
-    : `0 8px 0 rgba(${outlineRgb}, 0.18)`;
-
-  return {
-    '--v-canvas': p.canvas,
-    '--v-canvas-rgb': canvasRgb,
-    '--v-surface': p.surface,
-    '--v-surface-rgb': surfaceRgb,
-    '--v-elevated': p.elevated,
-    '--v-well': p.well,
-    '--v-accent': p.accent,
-    '--v-accent-rgb': accentRgb,
-    '--v-text-primary': p.textPrimary,
-    '--v-text-primary-rgb': textPrimaryRgb,
-    '--v-text-secondary': p.textSecondary,
-    '--v-text-muted': p.textMuted,
-    '--v-text-accent': p.textAccent,
-    '--v-outline': p.outline,
-    '--v-outline-rgb': outlineRgb,
-    '--v-border': p.border,
-    '--v-border-strong': p.borderStrong,
-    '--v-active-surface': p.activeSurface,
-    '--v-active-ink': p.activeInk,
-    '--v-focus': p.focus,
-    '--v-dock-bg': p.dockBg,
-    '--v-lens-bg': p.activeSurface,
-    '--v-lens-ink': p.activeInk,
-    '--v-income': p.income,
-    '--v-income-rgb': incomeRgb,
-    '--v-income-text': p.incomeText,
-    '--v-on-income': onIncome,
-    '--v-expense': p.expense,
-    '--v-expense-rgb': expenseRgb,
-    '--v-expense-text': p.expenseText,
-    '--v-on-expense': onExpense,
-    '--v-transfer': p.transfer,
-    '--v-transfer-rgb': transferRgb,
-    '--v-transfer-text': p.transferText,
-    '--v-on-transfer': onTransfer,
-    '--v-info': p.info,
-    '--v-info-rgb': infoRgb,
-    '--v-info-text': p.infoText,
-    '--v-on-info': onInfo,
-    '--v-on-accent': pickBestContrastInk(p.accent, p.outline, '#FFFFFF'),
-    '--v-sheen': sheen,
-    '--v-card-shadow': cardShadow,
-    '--v-elevated-shadow': elevatedShadow,
-    '--v-elevated-shadow-active': elevatedShadowActive,
-    '--v-hero-shadow': heroShadow,
-    '--v-pill-idle-shadow': pillIdleShadow,
-    '--v-pill-active-shadow': pillActiveShadow,
-    '--v-pill-active-shadow-pressed': pillActiveShadowPressed,
-    '--v-numpad-shadow': numpadShadow,
-    '--v-primary-btn-shadow': primaryBtnShadow,
-    '--v-primary-btn-shadow-active': primaryBtnShadowActive,
-    '--v-dock-shadow': dockShadow,
-    '--v-lens-shadow': lensShadow,
-    '--v-sheet-shadow': sheetShadow,
-    '--v-app-frame-shadow': isDark
-      ? '0 12px 48px rgba(0, 0, 0, 0.65)'
-      : `0 12px 48px rgba(${outlineRgb}, 0.1)`,
-    '--v-input-shadow': isDark ? 'inset 0 2px 0 rgba(0, 0, 0, 0.4)' : 'none',
-    '--v-seg-shadow': isDark
-      ? 'inset 0 2px 0 rgba(0, 0, 0, 0.45)'
-      : `inset 0 1px 2px rgba(${outlineRgb}, 0.08)`,
-    '--v-auth-frame-shadow': isDark
-      ? `0 14px 48px rgba(0, 0, 0, 0.55), 0 6px 0 ${p.outline}`
-      : `0 14px 44px rgba(${outlineRgb}, 0.12), 0 6px 0 ${p.outline}`,
-    '--v-list-hover': isDark ? p.elevated : mixHex(p.surface, p.well, 0.45),
-    '--v-numpad-special-text': isDark
-      ? ensureAccessibleColor(p.textAccent, p.elevated, 4.5, p.outline, p.textPrimary)
-      : p.textPrimary,
-    '--v-numpad-special-bg': isDark ? p.elevated : p.well,
-    '--v-numpad-special-hover': isDark ? mixHex(p.elevated, p.textPrimary, 0.06) : mixHex(p.well, p.outline, 0.07),
-    '--v-numpad-border': isDark ? p.outline : `rgba(${outlineRgb}, 0.85)`,
-    '--v-card-border': isDark ? p.border : `rgba(${outlineRgb}, 0.14)`,
-    '--v-elevated-border': isDark ? p.borderStrong : `rgba(${outlineRgb}, 0.35)`,
-    '--v-input-border': isDark ? p.border : `rgba(${outlineRgb}, 0.22)`,
-    '--v-subtle-border': isDark ? p.border : `rgba(${outlineRgb}, 0.1)`,
-    '--v-dash-border': isDark ? p.borderStrong : `rgba(${outlineRgb}, 0.28)`,
-    '--v-divider': isDark ? p.border : `rgba(${outlineRgb}, 0.14)`,
-    '--v-cta-idle-bg': isDark ? p.surface : p.well,
-    '--v-cta-idle-border': isDark ? p.border : `rgba(${outlineRgb}, 0.22)`,
-    '--v-halo-accent-alpha': isDark ? '0.12' : '0.24',
-    '--v-halo-info-alpha': isDark ? '0.05' : '0.09',
-    '--v-handle-color': isDark ? `rgba(${hexToRgbTriplet(p.textMuted)}, 0.45)` : `rgba(${outlineRgb}, 0.25)`,
-    '--v-nav-lens-border': p.outline,
-    '--v-badge-on-outline': ensureAccessibleColor(p.accent, p.outline, 4.5, '#111318', '#FFFFFF'),
-    '--v-edit-idle-bg': isDark ? p.elevated : p.well,
-    '--v-edit-idle-hover': p.isSignatureLight ? p.textPrimary : p.textAccent
-  };
-}
-
-export function applyThemeToDocument(themeDef) {
-  if (typeof document === 'undefined' || !themeDef?.palette) return;
-  const p = themeDef.palette;
-  const isDark = Boolean(p.isDark);
-  const vars = buildCssVarsForPalette(p);
-  const root = document.documentElement;
-
-  Object.entries(vars).forEach(([key, val]) => {
-    root.style.setProperty(key, val);
-  });
-
-  root.style.backgroundColor = p.canvas;
-  root.style.colorScheme = isDark ? 'dark' : 'light';
-  root.dataset.theme = isDark ? 'dark' : 'light';
-  root.dataset.themeId = themeDef.id || (isDark ? 'dark' : 'light');
-
-  if (document.body) document.body.style.backgroundColor = p.canvas;
-  const rootNode = document.getElementById('root');
-  if (rootNode) rootNode.style.backgroundColor = p.canvas;
-
-  // Sync <meta name="theme-color"> in place so Safari updates chrome without removing/re-inserting meta nodes.
-  const themeColorMetas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
-  const meta = themeColorMetas[0] || document.createElement('meta');
-  if (!meta.parentNode) {
-    meta.id = 'theme-color-meta';
-    meta.name = 'theme-color';
-    document.head.appendChild(meta);
-  }
-  meta.setAttribute('content', p.canvas);
-  themeColorMetas.slice(1).forEach((extra) => extra.remove());
-
-  const statusBarMeta = document.getElementById('apple-status-bar-meta');
-  if (statusBarMeta) {
-    statusBarMeta.setAttribute('content', 'black-translucent');
-  }
-
-  try {
-    if (themeDef.family && themeDef.family !== 'preview') {
-      const darkPalette = themeDef.darkPalette || p;
-      const lightPalette = themeDef.lightPalette || p;
-      localStorage.setItem(
-        THEME_PAINT_CACHE_KEY,
-        JSON.stringify({
-          family: themeDef.family,
-          mode: themeDef.mode || (isDark ? 'dark' : 'light'),
-          dark: {
-            isDark: Boolean(darkPalette.isDark),
-            canvasHex: darkPalette.canvas,
-            vars: buildCssVarsForPalette(darkPalette)
-          },
-          light: {
-            isDark: Boolean(lightPalette.isDark),
-            canvasHex: lightPalette.canvas,
-            vars: buildCssVarsForPalette(lightPalette)
-          }
-        })
-      );
-    }
-  } catch {}
-}
-
-export function getThemeTokens(themeInput) {
-  let resolved;
-  if (typeof themeInput === 'boolean') {
-    resolved = resolveThemeDefinition('default', themeInput ? 'dark' : 'light', themeInput, []);
-  } else if (themeInput && typeof themeInput === 'object' && themeInput.palette) {
-    resolved = {
-      ...themeInput,
-      palette: themeInput.palette.textSecondary ? themeInput.palette : synthesizeFullPalette(themeInput.palette)
-    };
-  } else if (typeof themeInput === 'string') {
-    resolved = resolveThemeDefinition(themeInput, true, []);
-  } else {
-    resolved = resolveThemeDefinition('default', 'dark', true, []);
-  }
-
-  const p = resolved.palette;
-  const isDark = Boolean(p.isDark);
-
-  return {
-    id: resolved.id,
-    family: resolved.family || 'default',
-    pref: resolved.pref || resolved.family || 'default',
-    mode: resolved.mode || (isDark ? 'dark' : 'light'),
-    resolvedMode: resolved.resolvedMode || (isDark ? 'dark' : 'light'),
-    name: resolved.name,
-    shortName: resolved.shortName,
-    displayName: resolved.displayName || resolved.name,
-    isCustom: Boolean(resolved.isCustom),
-    isDark,
-    palette: p,
-    darkPalette: resolved.darkPalette || p,
-    lightPalette: resolved.lightPalette || p,
-    bg: 'v-bg',
-    appFrame: 'v-app-frame',
-    surfaceHalo: 'v-surface-halo',
-    dockScrim: 'v-dock-scrim',
-    sheetBg: 'v-sheet-bg',
-    sheetHandle: 'v-sheet-handle',
-    heroCard: 'v-hero-card',
-    heroCardExpense: 'v-hero-card-expense',
-    heroCardIncome: 'v-hero-card-income',
-    heroCardTransfer: 'v-hero-card-transfer',
-    heroCardWarning: 'v-hero-card-warning',
-    accountCardHero: 'account-sheen v-account-card-hero',
-    card: 'v-card',
-    cardElevated: 'v-card-elevated',
-    cardSubtle: 'v-card-subtle',
-    well: 'v-well',
-    listRow: 'v-list-row',
-    notePill: 'v-note-pill',
-    input: 'v-input',
-    pillIdle: 'v-pill-idle',
-    pillActive: 'v-pill-active',
-    pillSelectedBorder: 'v-pill-selected-border',
-    chipSoft: 'v-chip-soft',
-    numpadKey: 'v-numpad-key',
-    numpadKeySpecial: 'v-numpad-key-special',
-    numpadKeyDelete: 'v-numpad-key-delete',
-    ctaIdle: 'v-cta-idle',
-    segmentedBg: 'v-segmented-bg',
-    segmentedThumb: 'v-segmented-thumb',
-    segmentedTextActive: 'v-segmented-text-active',
-    outline: 'v-outline-border',
-    badgeBorder: 'v-badge-border',
-    iconBadge: 'v-icon-badge',
-    trackBg: 'v-track-bg',
-    dashBorder: 'v-dash-border',
-    toastBg: 'v-toast-bg',
-    toastUndoBtn: 'v-toast-undo-btn',
-    dangerBtn: 'v-danger-btn',
-    dangerSoftBtn: 'v-danger-soft-btn',
-    warningBanner: 'v-warning-banner',
-    textPrimary: 'v-text-primary',
-    textAccent: 'v-text-accent',
-    textSecondary: 'v-text-secondary',
-    textMuted: 'v-text-muted',
-    incomeText: 'v-income-text',
-    expenseText: 'v-expense-text',
-    transferText: 'v-transfer-text',
-    infoText: 'v-info-text',
-    expenseHoverText: 'v-expense-hover-text',
-    incomeBadge: 'v-income-badge',
-    incomeSoft: 'v-income-soft',
-    incomeSoftBorder: 'v-income-soft-border',
-    expenseBadge: 'v-expense-badge',
-    expenseSoft: 'v-expense-soft',
-    transferBadge: 'v-transfer-badge',
-    transferSoft: 'v-transfer-soft',
-    transferSoftBorder: 'v-transfer-soft-border',
-    infoBadge: 'v-info-badge',
-    infoSoft: 'v-info-soft',
-    infoSoftBorder: 'v-info-soft-border',
-    accentBadge: 'v-accent-badge',
-    incomeBar: 'v-income-bar',
-    expenseBar: 'v-expense-bar',
-    transferBar: 'v-transfer-bar',
-    infoBar: 'v-info-bar',
-    swatchRing: 'v-swatch-ring',
-    incomeHex: p.income,
-    expenseHex: p.expense,
-    transferHex: p.transfer,
-    infoHex: p.info,
-    accentHex: p.accent,
-    inkHex: p.outline,
-    outlineHex: p.outline,
-    surfaceHex: p.surface,
-    elevatedHex: p.elevated,
-    wellHex: p.well,
-    canvasHex: p.canvas,
-    lensBgHex: p.activeSurface,
-    lensInkHex: p.activeInk,
-    textPrimaryHex: p.textPrimary,
-    textAccentHex: p.textAccent,
-    textMutedHex: p.textMuted,
-    mutedStrokeHex: isDark ? p.textMuted : mixHex(p.textMuted, p.surface, 0.35),
-    paceLineHex: isDark ? p.textAccent : p.textPrimary,
-    paceDotHex: p.textPrimary,
-    accentRgb: hexToRgbTriplet(p.accent),
-    incomeRgb: hexToRgbTriplet(p.income),
-    transferRgb: hexToRgbTriplet(p.transfer),
-    expenseRgb: hexToRgbTriplet(p.expense),
-    dockBar: 'v-nav-dock',
-    dockLens: 'v-nav-lens',
-    dockTextActive: 'v-dock-text-active',
-    dockTextIdle: 'v-dock-text-idle',
-    primaryBtnExpense: 'v-primary-btn-expense',
-    primaryBtnIncome: 'v-primary-btn-income',
-    primaryBtnTransfer: 'v-primary-btn-transfer',
-    divider: 'v-divider',
-    stickyHeader: 'v-sticky-header',
-    spinnerBorder: 'v-spinner-border',
-    sidebarTabHover: 'v-sidebar-tab-hover',
-    authFrame: 'v-auth-frame',
-    authLogoBox: 'v-auth-logo-box',
-    authBadgeShadow: 'v-auth-badge-shadow',
-    activeBadgeOnCard: 'v-active-badge-on-card',
-    accountEditBtnActive: 'v-account-edit-active',
-    accountEditBtnIdle: 'v-account-edit-idle',
-    cardSelectedBorder: 'v-card-selected-border',
-    barSelected: 'v-bar-selected',
-    barEmptySelected: 'v-bar-empty-selected',
-    barEmptyIdle: 'v-bar-empty-idle',
-    accentDot: 'v-accent-dot',
-    eqTrackSelected: 'v-eq-track-selected',
-    eqBarSelected: 'v-eq-bar-selected',
-    eqBarNormal: 'v-eq-bar-normal',
-    heatmapLevel1: 'v-heatmap-1',
-    heatmapLevel2: 'v-heatmap-2',
-    heatmapLevel3: 'v-heatmap-3',
-    heatmapLevel4: 'v-heatmap-4',
-    heatmapLegend1: 'v-heatmap-legend-1',
-    heatmapLegend2: 'v-heatmap-legend-2',
-    heatmapLegend3: 'v-heatmap-legend-3',
-    heatmapLegend4: 'v-heatmap-legend-4',
-    heatmapHighText: 'v-heatmap-high-text'
-  };
+  ]
 }
 </file>
 
@@ -9233,6 +7549,1822 @@ export function computeAnalytics({
       .sort((a, b) => getPersonalExpenseAmount(b) - getPersonalExpenseAmount(a))
       .slice(0, 5),
     smartInsights
+  };
+}
+</file>
+
+<file path="src/themes.js">
+export const THEME_KEY = 'tapx_theme_pref';
+export const THEME_MODE_KEY = 'tapx_theme_mode';
+export const CUSTOM_THEMES_KEY = 'tapx_custom_themes_v1';
+export const THEME_PAINT_CACHE_KEY = 'tapx_theme_paint_v1';
+export const SURFACE_STYLE_KEY = 'tapx_surface_style_v1';
+export const THEME_UPDATED_AT_KEY = 'tapx_theme_updated_at_v1';
+
+const HEX_RE = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+export function normalizeHex(value, fallback = '#000000') {
+  const raw = String(value || '').trim();
+  const match = HEX_RE.exec(raw);
+  if (!match) return normalizeHexFallback(fallback);
+  const body = match[1];
+  const full = body.length === 3 ? body.split('').map((c) => c + c).join('') : body;
+  return `#${full.toUpperCase()}`;
+}
+
+function normalizeHexFallback(fallback) {
+  const match = HEX_RE.exec(String(fallback || '').trim());
+  if (!match) return '#000000';
+  const body = match[1];
+  const full = body.length === 3 ? body.split('').map((c) => c + c).join('') : body;
+  return `#${full.toUpperCase()}`;
+}
+
+export function isValidHex(value) {
+  return HEX_RE.test(String(value || '').trim());
+}
+
+export function hexToRgb(hex) {
+  const full = normalizeHex(hex).slice(1);
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16)
+  };
+}
+
+export function hexToRgbTriplet(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  return `${r}, ${g}, ${b}`;
+}
+
+export function rgbToHex(r, g, b) {
+  const toByte = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0').toUpperCase();
+  return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
+}
+
+export function hexToHsl(hex) {
+  const { r: r255, g: g255, b: b255 } = hexToRgb(hex);
+  const r = r255 / 255;
+  const g = g255 / 255;
+  const b = b255 / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+
+  return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+export function hslToHex(hue, saturation, lightness) {
+  const h = ((Number(hue) % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(100, Number(saturation))) / 100;
+  const l = Math.max(0, Math.min(100, Number(lightness))) / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return rgbToHex(255 * f(0), 255 * f(8), 255 * f(4));
+}
+
+export function mixHex(hexA, hexB, weightB = 0.5) {
+  const w = Math.max(0, Math.min(1, Number(weightB) || 0));
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  return rgbToHex(
+    a.r + (b.r - a.r) * w,
+    a.g + (b.g - a.g) * w,
+    a.b + (b.b - a.b) * w
+  );
+}
+
+export function getRelativeLuminance(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  const toLinear = (c) => {
+    const norm = c / 255;
+    return norm <= 0.03928 ? norm / 12.92 : ((norm + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+export function getContrastRatio(hexA, hexB) {
+  const l1 = getRelativeLuminance(hexA);
+  const l2 = getRelativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function isColorDark(hex) {
+  return getRelativeLuminance(hex) < 0.32;
+}
+
+export function getContrastInkColor(hex, isDark = true) {
+  const clean = String(hex || '').replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#0C0F14' : '#0F172A';
+  const lum = getRelativeLuminance(`#${full}`);
+  return lum > 0.179 ? (isDark ? '#0C0F14' : '#0F172A') : '#F8FAFC';
+}
+
+export function pickBestContrastInk(bgHex, darkCandidate = '#0C0F14', lightCandidate = '#FFFFFF') {
+  const darkHex = normalizeHex(darkCandidate);
+  const lightHex = normalizeHex(lightCandidate);
+  const darkRatio = getContrastRatio(bgHex, darkHex);
+  const lightRatio = getContrastRatio(bgHex, lightHex);
+  const bestCandidate = darkRatio >= lightRatio ? darkHex : lightHex;
+  if (Math.max(darkRatio, lightRatio) >= 4.5) return bestCandidate;
+  const pureBlackRatio = getContrastRatio(bgHex, '#000000');
+  const pureWhiteRatio = getContrastRatio(bgHex, '#FFFFFF');
+  return pureBlackRatio >= pureWhiteRatio ? '#000000' : '#FFFFFF';
+}
+
+export function ensureAccessibleColor(fgHex, bgHex, minRatio = 4.5, darkTarget = '#0F172A', lightTarget = '#F8FAFC') {
+  const fg = normalizeHex(fgHex);
+  const bg = normalizeHex(bgHex);
+  if (getContrastRatio(fg, bg) >= minRatio) return fg;
+
+  const target = isColorDark(bg) ? normalizeHex(lightTarget) : normalizeHex(darkTarget);
+  let low = 0;
+  let high = 1;
+  let best = target;
+
+  for (let i = 0; i < 14; i++) {
+    const mid = (low + high) / 2;
+    const candidate = mixHex(fg, target, mid);
+    if (getContrastRatio(candidate, bg) >= minRatio) {
+      best = candidate;
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+  return getContrastRatio(best, bg) >= minRatio ? best : target;
+}
+
+export const OBSIDIAN_PALETTE = {
+  canvas: '#0C0F14',
+  surface: '#151922',
+  elevated: '#1D2330',
+  well: '#10141C',
+  accent: '#2DD4BF',
+  textPrimary: '#F3F6FA',
+  textSecondary: '#A3AEBF',
+  textMuted: '#8692A6',
+  outline: '#06080B',
+  border: '#242B38',
+  borderStrong: '#333C4D',
+  income: '#34D399',
+  expense: '#FB7185',
+  transfer: '#FBBF24',
+  info: '#38BDF8',
+  incomeText: '#34D399',
+  expenseText: '#FB7185',
+  transferText: '#FBBF24',
+  infoText: '#38BDF8',
+  dockBg: '#191E29',
+  activeSurface: '#2DD4BF',
+  activeInk: '#061514',
+  textAccent: '#2DD4BF',
+  focus: '#2DD4BF',
+  isSignatureLight: false
+};
+
+export const PORCELAIN_PALETTE = {
+  canvas: '#F4F7F9',
+  surface: '#FFFFFF',
+  elevated: '#FFFFFF',
+  well: '#E8EFF4',
+  accent: '#0F766E',
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#5B687A',
+  outline: '#1E293B',
+  border: '#DDE4EC',
+  borderStrong: '#BCC7D6',
+  income: '#059669',
+  expense: '#E11D48',
+  transfer: '#D97706',
+  info: '#0284C7',
+  incomeText: '#047857',
+  expenseText: '#BE123C',
+  transferText: '#B45309',
+  infoText: '#0369A1',
+  dockBg: '#FFFFFF',
+  activeSurface: '#0F766E',
+  activeInk: '#FFFFFF',
+  textAccent: '#0F766E',
+  focus: '#0F766E',
+  isSignatureLight: false
+};
+
+const LEGACY_PRESET_ALIASES = {
+  'preset:midnight-indigo': 'preset:tokyo-night',
+  'preset:amoled-oled': 'default',
+  'preset:cyber-cherry': 'preset:sakura-noir',
+  'preset:espresso-amber': 'preset:gruvbox',
+  'preset:nordic-pine': 'preset:everforest',
+  'preset:dracula-violet': 'preset:linear-violet',
+  'preset:warm-sand': 'preset:flexoki',
+  'preset:matcha-cream': 'preset:everforest',
+  'preset:lavender-cloud': 'preset:catppuccin',
+  'preset:ocean-breeze': 'preset:nord',
+  'preset:crimson-noir': 'preset:rose-pine'
+};
+
+export const BUILT_IN_THEME_FAMILIES = [
+  {
+    id: 'default',
+    family: 'default',
+    name: 'Carbon Mint',
+    tagline: 'Modern graphite & serene teal',
+    nativeMode: 'dark',
+    isSignature: true,
+    dark: OBSIDIAN_PALETTE,
+    light: PORCELAIN_PALETTE
+  },
+  {
+    id: 'catppuccin',
+    family: 'preset:catppuccin',
+    name: 'Catppuccin',
+    tagline: 'Mocha & Latte soothing pastels',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#1E1E2E',
+      surface: '#26273A',
+      well: '#181825',
+      accent: '#CBA6F7',
+      textPrimary: '#CDD6F4',
+      outline: '#11111B',
+      border: '#313244',
+      income: '#A6E3A1',
+      expense: '#F38BA8',
+      transfer: '#F9E2AF',
+      info: '#89B4FA'
+    },
+    light: {
+      canvas: '#EFF1F5',
+      surface: '#FAFBFD',
+      well: '#E6E9EF',
+      accent: '#8839EF',
+      textPrimary: '#4C4F69',
+      outline: '#4C4F69',
+      border: '#CCD0DA',
+      income: '#40A02B',
+      expense: '#D20F39',
+      transfer: '#DF8E1D',
+      info: '#1E66F5'
+    }
+  },
+  {
+    id: 'rose-pine',
+    family: 'preset:rose-pine',
+    name: 'Rosé Pine',
+    tagline: 'Editorial plum, rose & dawn linen',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#191724',
+      surface: '#232033',
+      well: '#1F1D2E',
+      accent: '#EBBCBA',
+      textPrimary: '#E0DEF4',
+      outline: '#100F18',
+      border: '#332E47',
+      income: '#9CCFD8',
+      expense: '#EB6F92',
+      transfer: '#F6C177',
+      info: '#C4A7E7'
+    },
+    light: {
+      canvas: '#FAF4ED',
+      surface: '#FFFAF3',
+      well: '#F2E9E1',
+      accent: '#B4637A',
+      textPrimary: '#575279',
+      outline: '#464164',
+      border: '#DFDAD9',
+      income: '#286983',
+      expense: '#B4637A',
+      transfer: '#EA9D34',
+      info: '#907AA9'
+    }
+  },
+  {
+    id: 'tokyo-night',
+    family: 'preset:tokyo-night',
+    name: 'Tokyo Night',
+    tagline: 'Midnight cobalt & crisp silver day',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#1A1B26',
+      surface: '#24283B',
+      well: '#16161E',
+      accent: '#7AA2F7',
+      textPrimary: '#C0CAF5',
+      outline: '#0F1017',
+      border: '#323854',
+      income: '#9ECE6A',
+      expense: '#F7768E',
+      transfer: '#E0AF68',
+      info: '#7DCFFF'
+    },
+    light: {
+      canvas: '#E6E7ED',
+      surface: '#F7F8FB',
+      well: '#D9DBE4',
+      accent: '#2E7DE9',
+      textPrimary: '#24293F',
+      outline: '#24293F',
+      border: '#C4C8DA',
+      income: '#387068',
+      expense: '#C64343',
+      transfer: '#8C6C3E',
+      info: '#007197'
+    }
+  },
+  {
+    id: 'nord',
+    family: 'preset:nord',
+    name: 'Nord Frost',
+    tagline: 'Arctic slate & snow storm calm',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#242933',
+      surface: '#2E3440',
+      well: '#1F242D',
+      accent: '#88C0D0',
+      textPrimary: '#ECEFF4',
+      outline: '#181C24',
+      border: '#3B4252',
+      income: '#A3BE8C',
+      expense: '#BF616A',
+      transfer: '#EBCB8B',
+      info: '#81A1C1'
+    },
+    light: {
+      canvas: '#ECEFF4',
+      surface: '#F9FAFC',
+      well: '#E5E9F0',
+      accent: '#4C7699',
+      textPrimary: '#2E3440',
+      outline: '#2E3440',
+      border: '#D8DEE9',
+      income: '#5E8150',
+      expense: '#B3434E',
+      transfer: '#B57D2E',
+      info: '#5E81AC'
+    }
+  },
+  {
+    id: 'everforest',
+    family: 'preset:everforest',
+    name: 'Everforest',
+    tagline: 'Warm botanical moss & parchment',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#232A2E',
+      surface: '#2D353B',
+      well: '#1E2428',
+      accent: '#A7C080',
+      textPrimary: '#D3C6AA',
+      outline: '#171C1F',
+      border: '#3D484D',
+      income: '#83C092',
+      expense: '#E67E80',
+      transfer: '#DBBC7F',
+      info: '#7FBBB3'
+    },
+    light: {
+      canvas: '#F3EAD3',
+      surface: '#FDF6E3',
+      well: '#EAE0C8',
+      accent: '#5B8042',
+      textPrimary: '#3A464C',
+      outline: '#3A464C',
+      border: '#D8CEB8',
+      income: '#35A77C',
+      expense: '#C94E52',
+      transfer: '#B88326',
+      info: '#3A94C5'
+    }
+  },
+  {
+    id: 'gruvbox',
+    family: 'preset:gruvbox',
+    name: 'Gruvbox',
+    tagline: 'Retro espresso & sunlit sand',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#1D2021',
+      surface: '#282828',
+      well: '#181A1B',
+      accent: '#FABD2F',
+      textPrimary: '#EBDBB2',
+      outline: '#111213',
+      border: '#3C3836',
+      income: '#B8BB26',
+      expense: '#FB4934',
+      transfer: '#FE8019',
+      info: '#83A598'
+    },
+    light: {
+      canvas: '#F2E5BC',
+      surface: '#FBF1C7',
+      well: '#EBDBB2',
+      accent: '#AF3A03',
+      textPrimary: '#3C3836',
+      outline: '#3C3836',
+      border: '#D5C4A1',
+      income: '#79740E',
+      expense: '#9D0006',
+      transfer: '#B57614',
+      info: '#076678'
+    }
+  },
+  {
+    id: 'linear-violet',
+    family: 'preset:linear-violet',
+    name: 'Electric Violet',
+    tagline: 'Obsidian studio & crisp indigo',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#0B0D14',
+      surface: '#141724',
+      well: '#0F111B',
+      accent: '#8B7BFF',
+      textPrimary: '#F4F5FA',
+      outline: '#06070B',
+      border: '#252A3E',
+      income: '#34D399',
+      expense: '#FB7185',
+      transfer: '#FBBF24',
+      info: '#38BDF8'
+    },
+    light: {
+      canvas: '#F5F6FB',
+      surface: '#FFFFFF',
+      well: '#EAECEF',
+      accent: '#5B52E6',
+      textPrimary: '#131624',
+      outline: '#1B1F33',
+      border: '#DFE2EE',
+      income: '#059669',
+      expense: '#E11D48',
+      transfer: '#D97706',
+      info: '#0284C7'
+    }
+  },
+  {
+    id: 'kanagawa',
+    family: 'preset:kanagawa',
+    name: 'Kanagawa',
+    tagline: 'Sumi ink wave & lotus washi',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#16161D',
+      surface: '#1F1F28',
+      well: '#121218',
+      accent: '#E6C384',
+      textPrimary: '#DCD7BA',
+      outline: '#0B0B10',
+      border: '#2A2A37',
+      income: '#98BB6C',
+      expense: '#E46876',
+      transfer: '#FFA066',
+      info: '#7E9CD8'
+    },
+    light: {
+      canvas: '#F2ECBC',
+      surface: '#FAF6E2',
+      well: '#E7DBA0',
+      accent: '#4D699B',
+      textPrimary: '#2A2736',
+      outline: '#2A2736',
+      border: '#D5CEA3',
+      income: '#5E8046',
+      expense: '#C84053',
+      transfer: '#B36624',
+      info: '#4D699B'
+    }
+  },
+  {
+    id: 'flexoki',
+    family: 'preset:flexoki',
+    name: 'Flexoki Paper',
+    tagline: 'Inky charcoal & warm book paper',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#100F0F',
+      surface: '#1C1B1A',
+      well: '#161514',
+      accent: '#DA702C',
+      textPrimary: '#CECDC3',
+      outline: '#080707',
+      border: '#282726',
+      income: '#879A39',
+      expense: '#D14D41',
+      transfer: '#D0A215',
+      info: '#4385BE'
+    },
+    light: {
+      canvas: '#F2F0E5',
+      surface: '#FFFCF0',
+      well: '#E6E4D9',
+      accent: '#BC5215',
+      textPrimary: '#100F0F',
+      outline: '#1C1B1A',
+      border: '#DAD8CE',
+      income: '#66800B',
+      expense: '#AF3029',
+      transfer: '#AD8301',
+      info: '#205EA6'
+    }
+  },
+  {
+    id: 'cupertino',
+    family: 'preset:cupertino',
+    name: 'Cupertino Sky',
+    tagline: 'Minimal charcoal & pure cloud',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#111214',
+      surface: '#1C1D21',
+      well: '#16171A',
+      accent: '#3B9EFF',
+      textPrimary: '#F5F5F7',
+      outline: '#070809',
+      border: '#2C2E34',
+      income: '#30D158',
+      expense: '#FF453A',
+      transfer: '#FF9F0A',
+      info: '#64D2FF'
+    },
+    light: {
+      canvas: '#F2F2F7',
+      surface: '#FFFFFF',
+      well: '#E5E5EA',
+      accent: '#0066CC',
+      textPrimary: '#1D1D1F',
+      outline: '#1D1D1F',
+      border: '#D1D1D6',
+      income: '#1D8F44',
+      expense: '#D70015',
+      transfer: '#C96A00',
+      info: '#0071A4'
+    }
+  },
+  {
+    id: 'sakura-noir',
+    family: 'preset:sakura-noir',
+    name: 'Cyber Rose',
+    tagline: 'Plum twilight & blush porcelain',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#120E14',
+      surface: '#1D1722',
+      well: '#16121A',
+      accent: '#FB7185',
+      textPrimary: '#FAF3F6',
+      outline: '#09060B',
+      border: '#2E2536',
+      income: '#34D399',
+      expense: '#FF5470',
+      transfer: '#FBBF24',
+      info: '#60A5FA'
+    },
+    light: {
+      canvas: '#FDF4F6',
+      surface: '#FFFFFF',
+      well: '#F7E4E9',
+      accent: '#D6285A',
+      textPrimary: '#24131B',
+      outline: '#24131B',
+      border: '#EED2DA',
+      income: '#059669',
+      expense: '#BE123C',
+      transfer: '#C26D0A',
+      info: '#0284C7'
+    }
+  }
+];
+
+export const BUILT_IN_THEMES = BUILT_IN_THEME_FAMILIES;
+export const CURATED_THEMES = BUILT_IN_THEME_FAMILIES.filter((item) => !item.isSignature);
+
+export function createStarterPalette(mode = 'dark') {
+  const base = mode === 'light' ? PORCELAIN_PALETTE : OBSIDIAN_PALETTE;
+  return {
+    canvas: base.canvas,
+    surface: base.surface,
+    well: base.well,
+    accent: mode === 'light' ? '#0F766E' : '#2DD4BF',
+    textPrimary: base.textPrimary,
+    outline: base.outline,
+    textMuted: null,
+    border: null,
+    income: null,
+    expense: null,
+    transfer: null,
+    info: null
+  };
+}
+
+export function deriveOppositePalette(sourcePalette, targetMode = 'light') {
+  const src = sourcePalette || OBSIDIAN_PALETTE;
+  const accentHsl = hexToHsl(src.accent || '#38BDF8');
+  const canvasHsl = hexToHsl(src.canvas || '#0C0F14');
+  const baseHue = canvasHsl.s > 8 ? canvasHsl.h : accentHsl.h;
+
+  const preserveOptionals = {
+    textMuted: null,
+    border: null,
+    income: src.income && isValidHex(src.income) ? normalizeHex(src.income) : null,
+    expense: src.expense && isValidHex(src.expense) ? normalizeHex(src.expense) : null,
+    transfer: src.transfer && isValidHex(src.transfer) ? normalizeHex(src.transfer) : null,
+    info: src.info && isValidHex(src.info) ? normalizeHex(src.info) : null
+  };
+
+  if (targetMode === 'light') {
+    const canvas = hslToHex(baseHue, Math.min(36, Math.max(18, canvasHsl.s || 22)), 95);
+    const surface = '#FFFFFF';
+    const well = hslToHex(baseHue, Math.min(30, Math.max(14, canvasHsl.s || 18)), 90);
+    const textPrimary = hslToHex(baseHue, Math.min(38, Math.max(18, canvasHsl.s || 24)), 11);
+    const rawAccent = hslToHex(accentHsl.h, Math.max(68, accentHsl.s), Math.min(46, Math.max(36, accentHsl.l)));
+    const accent = ensureAccessibleColor(rawAccent, surface, 4.5, textPrimary, '#FFFFFF');
+
+    return {
+      canvas,
+      surface,
+      well,
+      accent,
+      textPrimary,
+      outline: textPrimary,
+      ...preserveOptionals
+    };
+  }
+
+  const canvas = hslToHex(baseHue, Math.min(28, Math.max(14, canvasHsl.s || 20)), 7);
+  const surface = hslToHex(baseHue, Math.min(26, Math.max(12, canvasHsl.s || 18)), 12);
+  const well = hslToHex(baseHue, Math.min(26, Math.max(14, canvasHsl.s || 19)), 9);
+  const textPrimary = hslToHex(baseHue, 18, 97);
+  const outline = hslToHex(baseHue, 30, 3);
+  const rawAccent = hslToHex(accentHsl.h, Math.max(76, accentHsl.s), Math.max(60, Math.min(72, accentHsl.l + 18)));
+  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, outline, '#FFFFFF');
+
+  return {
+    canvas,
+    surface,
+    well,
+    accent,
+    textPrimary,
+    outline,
+    ...preserveOptionals
+  };
+}
+
+const HARMONY_MODES = ['monochrome', 'analogous', 'triadic', 'split', 'complement', 'duotone'];
+const DARK_SURPRISE_STYLES = ['amoled', 'jewel', 'slate', 'duotone', 'velvet'];
+const LIGHT_SURPRISE_STYLES = ['tintedPaper', 'pastelCards', 'crispStudio', 'editorialWarm', 'colorblock'];
+const LIGHT_ACCENT_MOODS = ['deepJewel', 'brightPop', 'balanced'];
+let lastSurpriseSignature = null;
+
+function randomUnit() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] / 4294967296;
+    }
+  } catch {}
+  return Math.random();
+}
+
+function randomInt(min, max) {
+  const lo = Math.ceil(min);
+  const hi = Math.floor(max);
+  return Math.floor(randomUnit() * (hi - lo + 1)) + lo;
+}
+
+function pickRandom(items) {
+  return items[Math.floor(randomUnit() * items.length)];
+}
+
+function wrapHue(hue) {
+  return ((Math.round(hue) % 360) + 360) % 360;
+}
+
+function hueDistance(a, b) {
+  const diff = Math.abs(wrapHue(a) - wrapHue(b));
+  return diff > 180 ? 360 - diff : diff;
+}
+
+function pickHarmonizedHue(baseHue, mode) {
+  const dir = randomUnit() < 0.5 ? -1 : 1;
+  switch (mode) {
+    case 'monochrome':
+      return wrapHue(baseHue + randomInt(-14, 14));
+    case 'analogous':
+      return wrapHue(baseHue + dir * randomInt(25, 55));
+    case 'triadic':
+      return wrapHue(baseHue + dir * randomInt(108, 134));
+    case 'split':
+      return wrapHue(baseHue + dir * randomInt(140, 166));
+    case 'complement':
+      return wrapHue(baseHue + randomInt(168, 195));
+    case 'duotone':
+    default:
+      return wrapHue(baseHue + randomInt(55, 305));
+  }
+}
+
+function ensureDarkLuminance(hex, maxLum = 0.14) {
+  let candidate = normalizeHex(hex);
+  if (getRelativeLuminance(candidate) <= maxLum) return candidate;
+  const { h, s, l } = hexToHsl(candidate);
+  for (let nextL = Math.min(l, 22); nextL >= 0; nextL -= 2) {
+    candidate = hslToHex(h, s, nextL);
+    if (getRelativeLuminance(candidate) <= maxLum) return candidate;
+  }
+  return '#0A0B0F';
+}
+
+function ensureLightLuminance(hex, minLum = 0.48) {
+  let candidate = normalizeHex(hex);
+  if (getRelativeLuminance(candidate) >= minLum) return candidate;
+  const { h, s, l } = hexToHsl(candidate);
+  for (let nextL = Math.max(l, 78); nextL <= 100; nextL += 2) {
+    candidate = hslToHex(h, s, nextL);
+    if (getRelativeLuminance(candidate) >= minLum) return candidate;
+  }
+  return '#F8FAFC';
+}
+
+function ensureTextContrastOnPair(rawText, surface, canvas, minRatio = 5.2) {
+  let text = ensureAccessibleColor(rawText, surface, minRatio, '#0F172A', '#F8FAFC');
+  if (getContrastRatio(text, canvas) < minRatio) {
+    text = ensureAccessibleColor(text, canvas, minRatio, '#0F172A', '#F8FAFC');
+  }
+  if (getContrastRatio(text, surface) < minRatio || getContrastRatio(text, canvas) < minRatio) {
+    const darkTry = '#0C0F14';
+    const lightTry = '#F8FAFC';
+    const darkMin = Math.min(getContrastRatio(darkTry, surface), getContrastRatio(darkTry, canvas));
+    const lightMin = Math.min(getContrastRatio(lightTry, surface), getContrastRatio(lightTry, canvas));
+    return lightMin >= darkMin ? lightTry : darkTry;
+  }
+  return text;
+}
+
+function buildRandomDarkPalette(baseHue, accentHue, style) {
+  let canvas;
+  let surface;
+  let well;
+  let outline;
+  let border = null;
+
+  if (style === 'amoled') {
+    const canvasL = randomInt(0, 3);
+    canvas = hslToHex(baseHue, randomInt(0, 18), canvasL);
+    surface = hslToHex(baseHue, randomInt(10, 34), canvasL + randomInt(7, 10));
+    well = hslToHex(accentHue, randomInt(14, 34), canvasL + randomInt(4, 6));
+    outline = hslToHex(baseHue, randomInt(0, 20), randomInt(0, 2));
+    border = hslToHex(accentHue, randomInt(26, 62), randomInt(20, 29));
+  } else if (style === 'jewel') {
+    const canvasL = randomInt(6, 11);
+    canvas = hslToHex(baseHue, randomInt(42, 76), canvasL);
+    surface = hslToHex(baseHue, randomInt(36, 68), canvasL + randomInt(6, 9));
+    well = hslToHex(wrapHue(baseHue + randomInt(-22, 22)), randomInt(34, 62), canvasL + randomInt(2, 4));
+    outline = hslToHex(baseHue, randomInt(40, 72), randomInt(2, 5));
+    if (randomUnit() < 0.65) {
+      border = hslToHex(baseHue, randomInt(30, 56), randomInt(22, 30));
+    }
+  } else if (style === 'slate') {
+    const canvasL = randomInt(9, 13);
+    canvas = hslToHex(baseHue, randomInt(6, 22), canvasL);
+    surface = hslToHex(baseHue, randomInt(10, 28), canvasL + randomInt(6, 9));
+    well = hslToHex(baseHue, randomInt(10, 24), canvasL + randomInt(2, 4));
+    outline = hslToHex(baseHue, randomInt(12, 28), randomInt(3, 6));
+  } else if (style === 'duotone') {
+    const canvasL = randomInt(7, 12);
+    canvas = hslToHex(baseHue, randomInt(24, 54), canvasL);
+    surface = hslToHex(wrapHue(baseHue + randomInt(-20, 20)), randomInt(22, 48), canvasL + randomInt(6, 9));
+    well = hslToHex(accentHue, randomInt(26, 54), canvasL + randomInt(3, 6));
+    outline = hslToHex(baseHue, randomInt(28, 52), randomInt(2, 5));
+    border = hslToHex(accentHue, randomInt(26, 50), randomInt(22, 30));
+  } else {
+    const canvasL = randomInt(6, 11);
+    canvas = hslToHex(baseHue, randomInt(28, 56), canvasL);
+    surface = hslToHex(baseHue, randomInt(24, 48), canvasL + randomInt(6, 8));
+    well = hslToHex(baseHue, randomInt(28, 52), canvasL + randomInt(2, 4));
+    outline = hslToHex(accentHue, randomInt(22, 48), randomInt(3, 7));
+  }
+
+  canvas = ensureDarkLuminance(canvas, 0.14);
+  surface = ensureDarkLuminance(surface, 0.22);
+  well = ensureDarkLuminance(well, 0.18);
+
+  const rawAccent = hslToHex(accentHue, randomInt(60, 96), randomInt(56, 76));
+  const accent = ensureAccessibleColor(rawAccent, surface, 4.5, '#0F172A', '#F8FAFC');
+  const rawText = hslToHex(randomUnit() < 0.5 ? baseHue : accentHue, randomInt(10, 52), randomInt(91, 98));
+  const textPrimary = ensureTextContrastOnPair(rawText, surface, canvas, 5.2);
+
+  return {
+    canvas,
+    surface,
+    well,
+    accent,
+    textPrimary,
+    outline,
+    textMuted: null,
+    border,
+    income: null,
+    expense: null,
+    transfer: null,
+    info: null
+  };
+}
+
+function buildRandomLightPalette(lightBaseHue, lightAccentHue, style, accentMood) {
+  let canvas;
+  let surface;
+  let well;
+  let border = null;
+
+  if (style === 'tintedPaper') {
+    const canvasL = randomInt(85, 91);
+    canvas = hslToHex(lightBaseHue, randomInt(26, 56), canvasL);
+    surface = hslToHex(lightBaseHue, randomInt(14, 38), Math.min(98, canvasL + randomInt(7, 10)));
+    well = hslToHex(lightAccentHue, randomInt(22, 48), Math.max(78, canvasL - randomInt(4, 7)));
+  } else if (style === 'pastelCards') {
+    const surfaceHue = randomUnit() < 0.55 ? lightBaseHue : lightAccentHue;
+    canvas = hslToHex(lightBaseHue, randomInt(12, 30), randomInt(94, 98));
+    surface = hslToHex(surfaceHue, randomInt(28, 56), randomInt(85, 90));
+    well = hslToHex(lightBaseHue, randomInt(24, 46), randomInt(78, 84));
+    border = hslToHex(surfaceHue, randomInt(26, 50), randomInt(70, 79));
+  } else if (style === 'crispStudio') {
+    canvas = hslToHex(lightBaseHue, randomInt(26, 62), randomInt(86, 93));
+    surface = '#FFFFFF';
+    well = hslToHex(lightAccentHue, randomInt(26, 56), randomInt(83, 90));
+  } else if (style === 'editorialWarm') {
+    const canvasL = randomInt(86, 91);
+    canvas = hslToHex(lightBaseHue, randomInt(18, 42), canvasL);
+    surface = hslToHex(lightBaseHue, randomInt(14, 38), Math.min(97, canvasL + randomInt(6, 9)));
+    well = hslToHex(lightBaseHue, randomInt(22, 46), Math.max(79, canvasL - randomInt(4, 7)));
+  } else {
+    const canvasL = randomInt(83, 89);
+    canvas = hslToHex(lightBaseHue, randomInt(34, 66), canvasL);
+    surface = hslToHex(wrapHue(lightBaseHue + randomInt(-28, 28)), randomInt(18, 44), Math.min(98, canvasL + randomInt(7, 11)));
+    well = hslToHex(lightAccentHue, randomInt(32, 60), Math.max(78, canvasL - randomInt(3, 6)));
+    if (randomUnit() < 0.65) {
+      border = hslToHex(lightAccentHue, randomInt(24, 52), randomInt(70, 80));
+    }
+  }
+
+  canvas = ensureLightLuminance(canvas, 0.48);
+  surface = ensureLightLuminance(surface, 0.48);
+  well = ensureLightLuminance(well, 0.42);
+
+  let accent;
+  if (accentMood === 'brightPop') {
+    accent = hslToHex(lightAccentHue, randomInt(72, 98), randomInt(54, 72));
+  } else if (accentMood === 'deepJewel') {
+    const raw = hslToHex(lightAccentHue, randomInt(62, 94), randomInt(32, 46));
+    accent = ensureAccessibleColor(raw, surface, 4.5, '#0F172A', '#FFFFFF');
+  } else {
+    accent = hslToHex(lightAccentHue, randomInt(58, 92), randomInt(38, 56));
+  }
+
+  const rawText = hslToHex(lightBaseHue, randomInt(16, 52), randomInt(8, 17));
+  const textPrimary = ensureTextContrastOnPair(rawText, surface, canvas, 5.2);
+  const outline =
+    randomUnit() < 0.5
+      ? textPrimary
+      : hslToHex(lightAccentHue, randomInt(35, 76), randomInt(10, 20));
+
+  return {
+    canvas,
+    surface,
+    well,
+    accent,
+    textPrimary,
+    outline,
+    textMuted: null,
+    border,
+    income: null,
+    expense: null,
+    transfer: null,
+    info: null
+  };
+}
+
+export function generateHarmoniousPalettePair() {
+  let chosen = null;
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const baseHue = randomInt(0, 359);
+    const darkHarmony = pickRandom(HARMONY_MODES);
+    const accentHue = pickHarmonizedHue(baseHue, darkHarmony);
+    const darkStyle = pickRandom(DARK_SURPRISE_STYLES);
+    const lightStyle = pickRandom(LIGHT_SURPRISE_STYLES);
+    const lightAccentMood = pickRandom(LIGHT_ACCENT_MOODS);
+
+    const lightHueRoll = randomUnit();
+    let lightBaseHue = baseHue;
+    let lightAccentHue = accentHue;
+    if (lightHueRoll < 0.3) {
+      lightBaseHue = accentHue;
+      lightAccentHue = baseHue;
+    } else if (lightHueRoll < 0.55) {
+      lightBaseHue = wrapHue(baseHue + randomInt(35, 325));
+      lightAccentHue = pickHarmonizedHue(lightBaseHue, pickRandom(HARMONY_MODES));
+    }
+
+    const repeatsPrevious =
+      lastSurpriseSignature &&
+      (hueDistance(baseHue, lastSurpriseSignature.darkHue) < 35 ||
+        hueDistance(lightBaseHue, lastSurpriseSignature.lightHue) < 35 ||
+        darkStyle === lastSurpriseSignature.darkStyle ||
+        lightStyle === lastSurpriseSignature.lightStyle);
+
+    chosen = {
+      baseHue,
+      accentHue,
+      lightBaseHue,
+      lightAccentHue,
+      darkStyle,
+      lightStyle,
+      lightAccentMood
+    };
+
+    if (!repeatsPrevious) break;
+  }
+
+  lastSurpriseSignature = {
+    darkHue: chosen.baseHue,
+    lightHue: chosen.lightBaseHue,
+    darkStyle: chosen.darkStyle,
+    lightStyle: chosen.lightStyle
+  };
+
+  return {
+    dark: buildRandomDarkPalette(chosen.baseHue, chosen.accentHue, chosen.darkStyle),
+    light: buildRandomLightPalette(
+      chosen.lightBaseHue,
+      chosen.lightAccentHue,
+      chosen.lightStyle,
+      chosen.lightAccentMood
+    )
+  };
+}
+
+export function generateHarmoniousPalette(mode = 'random') {
+  const pair = generateHarmoniousPalettePair();
+  if (mode === 'light') return pair.light;
+  if (mode === 'dark') return pair.dark;
+  return randomUnit() > 0.4 ? pair.dark : pair.light;
+}
+
+function sanitizeSinglePalette(rawPalette, targetMode) {
+  const p = rawPalette && typeof rawPalette === 'object' ? rawPalette : {};
+  const fallback = targetMode === 'light' ? PORCELAIN_PALETTE : OBSIDIAN_PALETTE;
+  const sanitizeOptional = (val) => (val && isValidHex(val) ? normalizeHex(val) : null);
+
+  return {
+    canvas: normalizeHex(p.canvas, fallback.canvas),
+    surface: normalizeHex(p.surface, fallback.surface),
+    well: normalizeHex(p.well, fallback.well),
+    accent: normalizeHex(p.accent, targetMode === 'light' ? '#0F766E' : '#2DD4BF'),
+    textPrimary: normalizeHex(p.textPrimary, fallback.textPrimary),
+    outline: normalizeHex(p.outline, fallback.outline),
+    textMuted: sanitizeOptional(p.textMuted),
+    border: sanitizeOptional(p.border),
+    income: sanitizeOptional(p.income),
+    expense: sanitizeOptional(p.expense),
+    transfer: sanitizeOptional(p.transfer),
+    info: sanitizeOptional(p.info)
+  };
+}
+
+export function sanitizeCustomTheme(raw, fallbackIndex = 1) {
+  if (!raw || typeof raw !== 'object') return null;
+
+  let dark;
+  let light;
+
+  if (raw.dark || raw.light) {
+    if (raw.dark && raw.light) {
+      dark = sanitizeSinglePalette(raw.dark, 'dark');
+      light = sanitizeSinglePalette(raw.light, 'light');
+    } else if (raw.dark) {
+      dark = sanitizeSinglePalette(raw.dark, 'dark');
+      light = deriveOppositePalette(dark, 'light');
+    } else {
+      light = sanitizeSinglePalette(raw.light, 'light');
+      dark = deriveOppositePalette(light, 'dark');
+    }
+  } else {
+    const legacy = raw.palette && typeof raw.palette === 'object' ? raw.palette : raw;
+    const legacyCanvas = normalizeHex(legacy.canvas, OBSIDIAN_PALETTE.canvas);
+    if (isColorDark(legacyCanvas)) {
+      dark = sanitizeSinglePalette(legacy, 'dark');
+      light = deriveOppositePalette(dark, 'light');
+    } else {
+      light = sanitizeSinglePalette(legacy, 'light');
+      dark = deriveOppositePalette(light, 'dark');
+    }
+  }
+
+  return {
+    id: String(raw.id || `custom-${Date.now()}-${fallbackIndex}`).replace(/[^a-zA-Z0-9_-]/g, ''),
+    name: String(raw.name || `Custom Theme ${fallbackIndex}`).trim().slice(0, 32) || `Custom Theme ${fallbackIndex}`,
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+    dark,
+    light,
+    palette: dark
+  };
+}
+
+export function loadCustomThemes() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_THEMES_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.map((item, idx) => sanitizeCustomTheme(item, idx + 1)).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomThemes(themes) {
+  const cleaned = Array.isArray(themes)
+    ? themes.map((item, idx) => sanitizeCustomTheme(item, idx + 1)).filter(Boolean)
+    : [];
+  try {
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(cleaned));
+  } catch {}
+  return cleaned;
+}
+
+function compactPaletteForCloud(palette) {
+  if (!palette || typeof palette !== 'object') return {};
+  const out = {
+    canvas: palette.canvas,
+    surface: palette.surface,
+    well: palette.well,
+    accent: palette.accent,
+    textPrimary: palette.textPrimary,
+    outline: palette.outline
+  };
+  for (const opt of ['textMuted', 'border', 'income', 'expense', 'transfer', 'info']) {
+    if (palette[opt]) out[opt] = palette[opt];
+  }
+  return out;
+}
+
+export function buildCloudThemePayload({
+  family = 'default',
+  mode = 'dark',
+  surfaceStyle = 'tactile',
+  customThemes = [],
+  updatedAt = new Date().toISOString()
+} = {}) {
+  return {
+    v: 1,
+    family: String(family || 'default'),
+    mode: mode === 'system' || mode === 'light' || mode === 'dark' ? mode : 'dark',
+    surfaceStyle: surfaceStyle === 'flat' ? 'flat' : 'tactile',
+    updatedAt,
+    customThemes: (Array.isArray(customThemes) ? customThemes : []).slice(0, 12).map((item) => ({
+      id: item.id,
+      name: item.name,
+      updatedAt: item.updatedAt || updatedAt,
+      dark: compactPaletteForCloud(item.dark),
+      light: compactPaletteForCloud(item.light)
+    }))
+  };
+}
+
+export function mergeCloudThemePayload(localState, remotePayload) {
+  const local = localState || {};
+  const localCustom = Array.isArray(local.customThemes) ? local.customThemes : [];
+
+  if (!remotePayload || typeof remotePayload !== 'object') {
+    return {
+      family: local.family || 'default',
+      mode: local.mode || 'dark',
+      surfaceStyle: local.surfaceStyle === 'flat' ? 'flat' : 'tactile',
+      customThemes: localCustom,
+      updatedAt: local.updatedAt || '',
+      changed: false,
+      needsPush: false
+    };
+  }
+
+  const remoteCustom = Array.isArray(remotePayload.customThemes)
+    ? remotePayload.customThemes.map((item, idx) => sanitizeCustomTheme(item, idx + 1)).filter(Boolean)
+    : [];
+
+  const byId = new Map();
+  for (const item of localCustom) byId.set(item.id, item);
+  for (const rItem of remoteCustom) {
+    const lItem = byId.get(rItem.id);
+    if (!lItem) {
+      byId.set(rItem.id, rItem);
+    } else {
+      const lTime = Date.parse(lItem.updatedAt || '') || 0;
+      const rTime = Date.parse(rItem.updatedAt || '') || 0;
+      if (rTime > lTime) byId.set(rItem.id, rItem);
+    }
+  }
+  const mergedCustom = Array.from(byId.values())
+    .sort((a, b) => (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0))
+    .slice(0, 16);
+
+  const localTs = Date.parse(local.updatedAt || '') || 0;
+  const remoteTs = Date.parse(remotePayload.updatedAt || '') || 0;
+  const preferRemote = remoteTs > localTs;
+
+  const rawFamily = preferRemote
+    ? String(remotePayload.family || 'default')
+    : String(local.family || 'default');
+  const chosenFamily = LEGACY_PRESET_ALIASES[rawFamily] || rawFamily;
+  const familyExists =
+    chosenFamily === 'default' ||
+    BUILT_IN_THEME_FAMILIES.some((item) => item.family === chosenFamily) ||
+    mergedCustom.some((c) => `custom:${c.id}` === chosenFamily);
+
+  const finalFamily = familyExists ? chosenFamily : 'default';
+  const finalMode = preferRemote
+    ? remotePayload.mode === 'system' || remotePayload.mode === 'light' || remotePayload.mode === 'dark'
+      ? remotePayload.mode
+      : local.mode || 'dark'
+    : local.mode || 'dark';
+  const finalSurface = preferRemote
+    ? remotePayload.surfaceStyle === 'flat'
+      ? 'flat'
+      : 'tactile'
+    : local.surfaceStyle === 'flat'
+    ? 'flat'
+    : 'tactile';
+  const finalUpdatedAt = preferRemote ? remotePayload.updatedAt : local.updatedAt || remotePayload.updatedAt || '';
+
+  const customChanged =
+    mergedCustom.length !== localCustom.length ||
+    mergedCustom.some((item, i) => item.id !== localCustom[i]?.id || item.updatedAt !== localCustom[i]?.updatedAt);
+
+  const changed =
+    customChanged ||
+    finalFamily !== local.family ||
+    finalMode !== local.mode ||
+    finalSurface !== local.surfaceStyle;
+
+  return {
+    family: finalFamily,
+    mode: finalMode,
+    surfaceStyle: finalSurface,
+    customThemes: mergedCustom,
+    updatedAt: finalUpdatedAt,
+    changed,
+    needsPush: !preferRemote && (localTs > remoteTs || mergedCustom.length > remoteCustom.length)
+  };
+}
+
+export function loadInitialThemePreferences(customThemes = []) {
+  try {
+    const rawPref = localStorage.getItem(THEME_KEY);
+    const rawMode = localStorage.getItem(THEME_MODE_KEY);
+    const mappedPref = rawPref && LEGACY_PRESET_ALIASES[rawPref] ? LEGACY_PRESET_ALIASES[rawPref] : rawPref;
+
+    if (rawMode === 'system' || rawMode === 'dark' || rawMode === 'light') {
+      const family =
+        !mappedPref || mappedPref === 'system' || mappedPref === 'dark' || mappedPref === 'light'
+          ? 'default'
+          : mappedPref;
+      return { family, mode: rawMode };
+    }
+
+    if (mappedPref === 'system' || mappedPref === 'dark' || mappedPref === 'light') {
+      return { family: 'default', mode: mappedPref };
+    }
+
+    if (mappedPref && mappedPref.startsWith('preset:')) {
+      const preset = BUILT_IN_THEME_FAMILIES.find((item) => item.family === mappedPref);
+      return {
+        family: preset ? preset.family : 'default',
+        mode: preset?.nativeMode || 'dark'
+      };
+    }
+
+    if (mappedPref && mappedPref.startsWith('custom:')) {
+      const customId = mappedPref.slice('custom:'.length);
+      const custom = customThemes.find((item) => item.id === customId);
+      if (custom) {
+        return {
+          family: mappedPref,
+          mode: isColorDark(custom.dark.canvas) ? 'dark' : 'light'
+        };
+      }
+    }
+  } catch {}
+
+  return { family: 'default', mode: 'dark' };
+}
+
+export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, isSignatureDark = false } = {}) {
+  if (isSignatureDark) return { ...OBSIDIAN_PALETTE, isDark: true };
+  if (isSignatureLight) return { ...PORCELAIN_PALETTE, isDark: false };
+
+  const canvas = normalizeHex(rawPalette?.canvas, OBSIDIAN_PALETTE.canvas);
+  const isDark = isColorDark(canvas);
+  const baseDefaults = isDark ? OBSIDIAN_PALETTE : PORCELAIN_PALETTE;
+
+  const surface = normalizeHex(rawPalette?.surface, baseDefaults.surface);
+  const well = normalizeHex(rawPalette?.well, mixHex(canvas, surface, isDark ? 0.35 : 0.42));
+  const accent = normalizeHex(rawPalette?.accent, baseDefaults.accent);
+  const outline = normalizeHex(rawPalette?.outline, isDark ? mixHex(canvas, '#000000', 0.65) : baseDefaults.outline);
+
+  const rawTextPrimary = normalizeHex(rawPalette?.textPrimary, baseDefaults.textPrimary);
+  const primaryOnSurface = ensureAccessibleColor(rawTextPrimary, surface, 4.5, '#0F172A', '#F8FAFC');
+  const textPrimary =
+    getContrastRatio(primaryOnSurface, canvas) >= 4.5
+      ? primaryOnSurface
+      : ensureAccessibleColor(primaryOnSurface, canvas, 4.5, '#0F172A', '#F8FAFC');
+
+  const elevated = normalizeHex(
+    rawPalette?.elevated,
+    isDark ? mixHex(surface, textPrimary, 0.065) : mixHex(surface, '#FFFFFF', 0.5)
+  );
+
+  const rawTextSecondary = rawPalette?.textSecondary
+    ? normalizeHex(rawPalette.textSecondary)
+    : mixHex(textPrimary, surface, isDark ? 0.31 : 0.28);
+  const secOnSurface = ensureAccessibleColor(rawTextSecondary, surface, 4.2, '#0F172A', '#F8FAFC');
+  const textSecondary =
+    getContrastRatio(secOnSurface, well) >= 4.2
+      ? secOnSurface
+      : ensureAccessibleColor(secOnSurface, well, 4.2, '#0F172A', '#F8FAFC');
+
+  const rawTextMuted = rawPalette?.textMuted
+    ? normalizeHex(rawPalette.textMuted)
+    : mixHex(textPrimary, surface, isDark ? 0.44 : 0.42);
+  const mutedOnSurface = ensureAccessibleColor(rawTextMuted, surface, 3.6, '#0F172A', '#F8FAFC');
+  const textMuted =
+    getContrastRatio(mutedOnSurface, well) >= 3.5
+      ? mutedOnSurface
+      : ensureAccessibleColor(mutedOnSurface, well, 3.5, '#0F172A', '#F8FAFC');
+
+  const border = rawPalette?.border
+    ? normalizeHex(rawPalette.border)
+    : isDark
+    ? mixHex(surface, textPrimary, 0.14)
+    : mixHex(surface, outline, 0.14);
+
+  const borderStrong = rawPalette?.borderStrong
+    ? normalizeHex(rawPalette.borderStrong)
+    : isDark
+    ? mixHex(surface, textPrimary, 0.24)
+    : mixHex(surface, outline, 0.35);
+
+  const income = normalizeHex(rawPalette?.income, baseDefaults.income);
+  const expense = normalizeHex(rawPalette?.expense, baseDefaults.expense);
+  const transfer = normalizeHex(rawPalette?.transfer, baseDefaults.transfer);
+  const info = normalizeHex(rawPalette?.info, baseDefaults.info);
+
+  const incomeText = ensureAccessibleColor(income, surface, 4.5, '#065F46', '#6EE7B7');
+  const expenseText = ensureAccessibleColor(expense, surface, 4.5, '#991B1B', '#FCA5A5');
+  const transferText = ensureAccessibleColor(transfer, surface, 4.5, '#92400E', '#FCD34D');
+  const infoText = ensureAccessibleColor(info, surface, 4.5, '#075985', '#7DD3FC');
+
+  const activeSurface = accent;
+  const activeInk = pickBestContrastInk(activeSurface, outline, '#FFFFFF');
+  const accentOnSurface = ensureAccessibleColor(accent, surface, 4.5, outline, '#F8FAFC');
+  const textAccent =
+    getContrastRatio(accentOnSurface, well) >= 4.5
+      ? accentOnSurface
+      : ensureAccessibleColor(accentOnSurface, well, 4.5, outline, '#F8FAFC');
+  const focus = getContrastRatio(accent, canvas) >= 2.2 ? accent : outline;
+  const dockBg = isDark ? mixHex(surface, elevated, 0.65) : surface;
+
+  return {
+    isDark,
+    isSignatureLight: false,
+    canvas,
+    surface,
+    elevated,
+    well,
+    accent,
+    textPrimary,
+    textSecondary,
+    textMuted,
+    outline,
+    border,
+    borderStrong,
+    income,
+    expense,
+    transfer,
+    info,
+    incomeText,
+    expenseText,
+    transferText,
+    infoText,
+    dockBg,
+    activeSurface,
+    activeInk,
+    textAccent,
+    focus
+  };
+}
+
+export function findThemeFamily(themeFamily = 'default', customThemes = []) {
+  const rawKey = String(themeFamily || 'default');
+  const key = LEGACY_PRESET_ALIASES[rawKey] || rawKey;
+
+  if (key === 'default' || key === 'dark' || key === 'light' || key === 'system') {
+    return { ...BUILT_IN_THEME_FAMILIES[0], isCustom: false };
+  }
+
+  if (key.startsWith('preset:')) {
+    const found = BUILT_IN_THEME_FAMILIES.find((item) => item.family === key || item.id === key.slice(7));
+    if (found) return { ...found, isCustom: false };
+  }
+
+  if (key.startsWith('custom:')) {
+    const customId = key.slice('custom:'.length);
+    const found = Array.isArray(customThemes) ? customThemes.find((item) => item.id === customId) : null;
+    if (found) {
+      return {
+        id: found.id,
+        family: `custom:${found.id}`,
+        name: found.name,
+        tagline: 'Custom dual-mode theme',
+        dark: found.dark,
+        light: found.light,
+        isCustom: true
+      };
+    }
+  }
+
+  return { ...BUILT_IN_THEME_FAMILIES[0], isCustom: false };
+}
+
+export function resolveThemeDefinition(
+  themeFamilyOrLegacy = 'default',
+  themeModeOrSystemBool = 'dark',
+  systemPrefersDarkOrCustom = true,
+  maybeCustomThemes = []
+) {
+  let familyInput = themeFamilyOrLegacy;
+  let modeInput = themeModeOrSystemBool;
+  let systemPrefersDark = true;
+  let customThemes = [];
+
+  if (typeof themeModeOrSystemBool === 'boolean') {
+    systemPrefersDark = themeModeOrSystemBool;
+    customThemes = Array.isArray(systemPrefersDarkOrCustom) ? systemPrefersDarkOrCustom : [];
+    if (familyInput === 'system') {
+      familyInput = 'default';
+      modeInput = 'system';
+    } else if (familyInput === 'dark' || familyInput === 'light') {
+      modeInput = familyInput;
+      familyInput = 'default';
+    } else if (String(familyInput || '').startsWith('preset:')) {
+      const found = findThemeFamily(familyInput, customThemes);
+      modeInput = found.nativeMode || 'dark';
+    } else if (String(familyInput || '').startsWith('custom:')) {
+      const found = findThemeFamily(familyInput, customThemes);
+      modeInput = isColorDark(found.dark?.canvas) ? 'dark' : 'light';
+    } else {
+      modeInput = 'dark';
+    }
+  } else {
+    systemPrefersDark = Boolean(systemPrefersDarkOrCustom);
+    customThemes = Array.isArray(maybeCustomThemes) ? maybeCustomThemes : [];
+  }
+
+  const normalizedMode = modeInput === 'system' || modeInput === 'light' || modeInput === 'dark' ? modeInput : 'dark';
+  const effectiveMode = normalizedMode === 'system' ? (systemPrefersDark ? 'dark' : 'light') : normalizedMode;
+  const familyDef = findThemeFamily(familyInput, customThemes);
+  const rawVariant = effectiveMode === 'light' ? familyDef.light : familyDef.dark;
+  const isSignature = familyDef.family === 'default';
+
+  const palette = synthesizeFullPalette(rawVariant, {
+    isSignatureDark: isSignature && effectiveMode === 'dark',
+    isSignatureLight: isSignature && effectiveMode === 'light'
+  });
+
+  const modeLabel = normalizedMode === 'system' ? `Auto (${effectiveMode === 'dark' ? 'Dark' : 'Light'})` : effectiveMode === 'dark' ? 'Dark' : 'Light';
+
+  return {
+    id: familyDef.id,
+    family: familyDef.family,
+    pref: familyDef.family,
+    mode: normalizedMode,
+    resolvedMode: effectiveMode,
+    name: familyDef.name,
+    shortName: familyDef.name,
+    displayName: `${familyDef.name} · ${modeLabel}`,
+    isCustom: Boolean(familyDef.isCustom),
+    palette,
+    darkPalette: synthesizeFullPalette(familyDef.dark, { isSignatureDark: isSignature }),
+    lightPalette: synthesizeFullPalette(familyDef.light, { isSignatureLight: isSignature })
+  };
+}
+
+export function buildCssVarsForPalette(palette) {
+  const p = palette;
+  const isDark = Boolean(p.isDark);
+  const outlineRgb = hexToRgbTriplet(p.outline);
+  const surfaceRgb = hexToRgbTriplet(p.surface);
+  const accentRgb = hexToRgbTriplet(p.accent);
+  const incomeRgb = hexToRgbTriplet(p.income);
+  const expenseRgb = hexToRgbTriplet(p.expense);
+  const transferRgb = hexToRgbTriplet(p.transfer);
+  const infoRgb = hexToRgbTriplet(p.info);
+  const textPrimaryRgb = hexToRgbTriplet(p.textPrimary);
+  const canvasRgb = hexToRgbTriplet(p.canvas);
+
+  const onIncome = pickBestContrastInk(p.income, p.outline, '#FFFFFF');
+  const onExpense = pickBestContrastInk(p.expense, p.outline, '#FFFFFF');
+  const onTransfer = pickBestContrastInk(p.transfer, p.outline, '#FFFFFF');
+  const onInfo = pickBestContrastInk(p.info, p.outline, '#FFFFFF');
+
+  const sheen = isDark
+    ? 'linear-gradient(180deg, rgba(247, 248, 250, 0.05) 0%, rgba(247, 248, 250, 0) 48%)'
+    : 'linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 55%)';
+
+  const cardShadow = isDark
+    ? `inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 ${p.outline}`
+    : `inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 rgba(${outlineRgb}, 0.08)`;
+
+  const elevatedShadow = isDark
+    ? `inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 3px 0 ${p.outline}`
+    : `0 3px 0 rgba(${outlineRgb}, 0.14)`;
+
+  const elevatedShadowActive = isDark
+    ? `0 1px 0 ${p.outline}`
+    : `0 1px 0 rgba(${outlineRgb}, 0.14)`;
+
+  const heroShadow = isDark
+    ? `inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 5px 0 ${p.outline}`
+    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 5px 0 ${p.outline}`;
+
+  const pillIdleShadow = isDark
+    ? `inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 ${p.outline}`
+    : `inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 0 rgba(${outlineRgb}, 0.09)`;
+
+  const darkHighlightAlpha = p.activeInk === '#FFFFFF' ? 0.16 : 0.4;
+
+  const pillActiveShadow = isDark
+    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 3px 0 ${p.outline}`
+    : p.isSignatureLight
+    ? `0 3px 0 rgba(${outlineRgb}, 0.28)`
+    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(${outlineRgb}, 0.26)`;
+
+  const pillActiveShadowPressed = isDark
+    ? `0 1px 0 ${p.outline}`
+    : `0 1px 0 rgba(${outlineRgb}, 0.26)`;
+
+  const numpadShadow = isDark
+    ? `inset 0 1px 0 rgba(247, 248, 250, 0.08), 0 3px 0 ${p.outline}`
+    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 3px 0 ${p.outline}`;
+
+  const primaryBtnShadow = isDark
+    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 4px 0 ${p.outline}`
+    : p.isSignatureLight
+    ? `inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 4px 0 rgba(${outlineRgb}, 0.28)`
+    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 4px 0 ${p.outline}`;
+
+  const primaryBtnShadowActive = isDark
+    ? `0 2px 0 ${p.outline}`
+    : p.isSignatureLight
+    ? `0 2px 0 rgba(${outlineRgb}, 0.28)`
+    : `0 2px 0 ${p.outline}`;
+
+  const dockShadow = isDark
+    ? `inset 0 1.5px 0 rgba(247, 248, 250, 0.1), 0 4px 0 ${p.outline}, 0 14px 32px rgba(0, 0, 0, 0.62)`
+    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 4px 0 ${p.outline}, 0 12px 28px rgba(${outlineRgb}, 0.18)`;
+
+  const lensShadow = isDark
+    ? `inset 0 1.5px 0 rgba(255, 255, 255, ${darkHighlightAlpha}), 0 2px 0 ${p.outline}`
+    : `inset 0 1.5px 0 rgba(255, 255, 255, 0.22), 0 2px 0 rgba(${outlineRgb}, 0.3)`;
+
+  const sheetShadow = isDark
+    ? `0 8px 0 ${p.outline}`
+    : `0 8px 0 rgba(${outlineRgb}, 0.18)`;
+
+  return {
+    '--v-canvas': p.canvas,
+    '--v-canvas-rgb': canvasRgb,
+    '--v-surface': p.surface,
+    '--v-surface-rgb': surfaceRgb,
+    '--v-elevated': p.elevated,
+    '--v-well': p.well,
+    '--v-accent': p.accent,
+    '--v-accent-rgb': accentRgb,
+    '--v-text-primary': p.textPrimary,
+    '--v-text-primary-rgb': textPrimaryRgb,
+    '--v-text-secondary': p.textSecondary,
+    '--v-text-muted': p.textMuted,
+    '--v-text-accent': p.textAccent,
+    '--v-outline': p.outline,
+    '--v-outline-rgb': outlineRgb,
+    '--v-border': p.border,
+    '--v-border-strong': p.borderStrong,
+    '--v-active-surface': p.activeSurface,
+    '--v-active-ink': p.activeInk,
+    '--v-focus': p.focus,
+    '--v-dock-bg': p.dockBg,
+    '--v-lens-bg': p.activeSurface,
+    '--v-lens-ink': p.activeInk,
+    '--v-income': p.income,
+    '--v-income-rgb': incomeRgb,
+    '--v-income-text': p.incomeText,
+    '--v-on-income': onIncome,
+    '--v-expense': p.expense,
+    '--v-expense-rgb': expenseRgb,
+    '--v-expense-text': p.expenseText,
+    '--v-on-expense': onExpense,
+    '--v-transfer': p.transfer,
+    '--v-transfer-rgb': transferRgb,
+    '--v-transfer-text': p.transferText,
+    '--v-on-transfer': onTransfer,
+    '--v-info': p.info,
+    '--v-info-rgb': infoRgb,
+    '--v-info-text': p.infoText,
+    '--v-on-info': onInfo,
+    '--v-on-accent': pickBestContrastInk(p.accent, p.outline, '#FFFFFF'),
+    '--v-sheen': sheen,
+    '--v-card-shadow': cardShadow,
+    '--v-elevated-shadow': elevatedShadow,
+    '--v-elevated-shadow-active': elevatedShadowActive,
+    '--v-hero-shadow': heroShadow,
+    '--v-pill-idle-shadow': pillIdleShadow,
+    '--v-pill-active-shadow': pillActiveShadow,
+    '--v-pill-active-shadow-pressed': pillActiveShadowPressed,
+    '--v-numpad-shadow': numpadShadow,
+    '--v-primary-btn-shadow': primaryBtnShadow,
+    '--v-primary-btn-shadow-active': primaryBtnShadowActive,
+    '--v-dock-shadow': dockShadow,
+    '--v-lens-shadow': lensShadow,
+    '--v-sheet-shadow': sheetShadow,
+    '--v-app-frame-shadow': isDark
+      ? '0 12px 48px rgba(0, 0, 0, 0.65)'
+      : `0 12px 48px rgba(${outlineRgb}, 0.1)`,
+    '--v-input-shadow': isDark ? 'inset 0 2px 0 rgba(0, 0, 0, 0.4)' : 'none',
+    '--v-seg-shadow': isDark
+      ? 'inset 0 2px 0 rgba(0, 0, 0, 0.45)'
+      : `inset 0 1px 2px rgba(${outlineRgb}, 0.08)`,
+    '--v-auth-frame-shadow': isDark
+      ? `0 14px 48px rgba(0, 0, 0, 0.55), 0 6px 0 ${p.outline}`
+      : `0 14px 44px rgba(${outlineRgb}, 0.12), 0 6px 0 ${p.outline}`,
+    '--v-list-hover': isDark ? p.elevated : mixHex(p.surface, p.well, 0.45),
+    '--v-numpad-special-text': isDark
+      ? ensureAccessibleColor(p.textAccent, p.elevated, 4.5, p.outline, p.textPrimary)
+      : p.textPrimary,
+    '--v-numpad-special-bg': isDark ? p.elevated : p.well,
+    '--v-numpad-special-hover': isDark ? mixHex(p.elevated, p.textPrimary, 0.06) : mixHex(p.well, p.outline, 0.07),
+    '--v-numpad-border': isDark ? p.outline : `rgba(${outlineRgb}, 0.85)`,
+    '--v-card-border': isDark ? p.border : `rgba(${outlineRgb}, 0.14)`,
+    '--v-elevated-border': isDark ? p.borderStrong : `rgba(${outlineRgb}, 0.35)`,
+    '--v-input-border': isDark ? p.border : `rgba(${outlineRgb}, 0.22)`,
+    '--v-subtle-border': isDark ? p.border : `rgba(${outlineRgb}, 0.1)`,
+    '--v-dash-border': isDark ? p.borderStrong : `rgba(${outlineRgb}, 0.28)`,
+    '--v-divider': isDark ? p.border : `rgba(${outlineRgb}, 0.14)`,
+    '--v-cta-idle-bg': isDark ? p.surface : p.well,
+    '--v-cta-idle-border': isDark ? p.border : `rgba(${outlineRgb}, 0.22)`,
+    '--v-halo-accent-alpha': isDark ? '0.12' : '0.24',
+    '--v-halo-info-alpha': isDark ? '0.05' : '0.09',
+    '--v-handle-color': isDark ? `rgba(${hexToRgbTriplet(p.textMuted)}, 0.45)` : `rgba(${outlineRgb}, 0.25)`,
+    '--v-nav-lens-border': p.outline,
+    '--v-badge-on-outline': ensureAccessibleColor(p.accent, p.outline, 4.5, '#0F172A', '#FFFFFF'),
+    '--v-edit-idle-bg': isDark ? p.elevated : p.well,
+    '--v-edit-idle-hover': p.isSignatureLight ? p.textPrimary : p.textAccent
+  };
+}
+
+export function applyThemeToDocument(themeDef) {
+  if (typeof document === 'undefined' || !themeDef?.palette) return;
+  const p = themeDef.palette;
+  const isDark = Boolean(p.isDark);
+  const vars = buildCssVarsForPalette(p);
+  const root = document.documentElement;
+
+  Object.entries(vars).forEach(([key, val]) => {
+    root.style.setProperty(key, val);
+  });
+
+  root.style.backgroundColor = p.canvas;
+  root.style.colorScheme = isDark ? 'dark' : 'light';
+  root.dataset.theme = isDark ? 'dark' : 'light';
+  root.dataset.themeId = themeDef.id || (isDark ? 'dark' : 'light');
+
+  if (document.body) document.body.style.backgroundColor = p.canvas;
+  const rootNode = document.getElementById('root');
+  if (rootNode) rootNode.style.backgroundColor = p.canvas;
+
+  // Sync <meta name="theme-color"> in place so Safari updates chrome without removing/re-inserting meta nodes.
+  const themeColorMetas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+  const meta = themeColorMetas[0] || document.createElement('meta');
+  if (!meta.parentNode) {
+    meta.id = 'theme-color-meta';
+    meta.name = 'theme-color';
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute('content', p.canvas);
+  themeColorMetas.slice(1).forEach((extra) => extra.remove());
+
+  const statusBarMeta = document.getElementById('apple-status-bar-meta');
+  if (statusBarMeta) {
+    statusBarMeta.setAttribute('content', 'black-translucent');
+  }
+
+  try {
+    if (themeDef.family && themeDef.family !== 'preview') {
+      const darkPalette = themeDef.darkPalette || p;
+      const lightPalette = themeDef.lightPalette || p;
+      localStorage.setItem(
+        THEME_PAINT_CACHE_KEY,
+        JSON.stringify({
+          family: themeDef.family,
+          mode: themeDef.mode || (isDark ? 'dark' : 'light'),
+          dark: {
+            isDark: Boolean(darkPalette.isDark),
+            canvasHex: darkPalette.canvas,
+            vars: buildCssVarsForPalette(darkPalette)
+          },
+          light: {
+            isDark: Boolean(lightPalette.isDark),
+            canvasHex: lightPalette.canvas,
+            vars: buildCssVarsForPalette(lightPalette)
+          }
+        })
+      );
+    }
+  } catch {}
+}
+
+export function getThemeTokens(themeInput) {
+  let resolved;
+  if (typeof themeInput === 'boolean') {
+    resolved = resolveThemeDefinition('default', themeInput ? 'dark' : 'light', themeInput, []);
+  } else if (themeInput && typeof themeInput === 'object' && themeInput.palette) {
+    resolved = {
+      ...themeInput,
+      palette: themeInput.palette.textSecondary ? themeInput.palette : synthesizeFullPalette(themeInput.palette)
+    };
+  } else if (typeof themeInput === 'string') {
+    resolved = resolveThemeDefinition(themeInput, true, []);
+  } else {
+    resolved = resolveThemeDefinition('default', 'dark', true, []);
+  }
+
+  const p = resolved.palette;
+  const isDark = Boolean(p.isDark);
+
+  return {
+    id: resolved.id,
+    family: resolved.family || 'default',
+    pref: resolved.pref || resolved.family || 'default',
+    mode: resolved.mode || (isDark ? 'dark' : 'light'),
+    resolvedMode: resolved.resolvedMode || (isDark ? 'dark' : 'light'),
+    name: resolved.name,
+    shortName: resolved.shortName,
+    displayName: resolved.displayName || resolved.name,
+    isCustom: Boolean(resolved.isCustom),
+    isDark,
+    palette: p,
+    darkPalette: resolved.darkPalette || p,
+    lightPalette: resolved.lightPalette || p,
+    bg: 'v-bg',
+    appFrame: 'v-app-frame',
+    surfaceHalo: 'v-surface-halo',
+    dockScrim: 'v-dock-scrim',
+    sheetBg: 'v-sheet-bg',
+    sheetHandle: 'v-sheet-handle',
+    heroCard: 'v-hero-card',
+    heroCardExpense: 'v-hero-card-expense',
+    heroCardIncome: 'v-hero-card-income',
+    heroCardTransfer: 'v-hero-card-transfer',
+    heroCardWarning: 'v-hero-card-warning',
+    accountCardHero: 'account-sheen v-account-card-hero',
+    card: 'v-card',
+    cardElevated: 'v-card-elevated',
+    cardSubtle: 'v-card-subtle',
+    well: 'v-well',
+    listRow: 'v-list-row',
+    notePill: 'v-note-pill',
+    input: 'v-input',
+    pillIdle: 'v-pill-idle',
+    pillActive: 'v-pill-active',
+    pillSelectedBorder: 'v-pill-selected-border',
+    chipSoft: 'v-chip-soft',
+    numpadKey: 'v-numpad-key',
+    numpadKeySpecial: 'v-numpad-key-special',
+    numpadKeyDelete: 'v-numpad-key-delete',
+    ctaIdle: 'v-cta-idle',
+    segmentedBg: 'v-segmented-bg',
+    segmentedThumb: 'v-segmented-thumb',
+    segmentedTextActive: 'v-segmented-text-active',
+    outline: 'v-outline-border',
+    badgeBorder: 'v-badge-border',
+    iconBadge: 'v-icon-badge',
+    trackBg: 'v-track-bg',
+    dashBorder: 'v-dash-border',
+    toastBg: 'v-toast-bg',
+    toastUndoBtn: 'v-toast-undo-btn',
+    dangerBtn: 'v-danger-btn',
+    dangerSoftBtn: 'v-danger-soft-btn',
+    warningBanner: 'v-warning-banner',
+    textPrimary: 'v-text-primary',
+    textAccent: 'v-text-accent',
+    textSecondary: 'v-text-secondary',
+    textMuted: 'v-text-muted',
+    incomeText: 'v-income-text',
+    expenseText: 'v-expense-text',
+    transferText: 'v-transfer-text',
+    infoText: 'v-info-text',
+    expenseHoverText: 'v-expense-hover-text',
+    incomeBadge: 'v-income-badge',
+    incomeSoft: 'v-income-soft',
+    incomeSoftBorder: 'v-income-soft-border',
+    expenseBadge: 'v-expense-badge',
+    expenseSoft: 'v-expense-soft',
+    transferBadge: 'v-transfer-badge',
+    transferSoft: 'v-transfer-soft',
+    transferSoftBorder: 'v-transfer-soft-border',
+    infoBadge: 'v-info-badge',
+    infoSoft: 'v-info-soft',
+    infoSoftBorder: 'v-info-soft-border',
+    accentBadge: 'v-accent-badge',
+    incomeBar: 'v-income-bar',
+    expenseBar: 'v-expense-bar',
+    transferBar: 'v-transfer-bar',
+    infoBar: 'v-info-bar',
+    swatchRing: 'v-swatch-ring',
+    incomeHex: p.income,
+    expenseHex: p.expense,
+    transferHex: p.transfer,
+    infoHex: p.info,
+    accentHex: p.accent,
+    inkHex: p.outline,
+    outlineHex: p.outline,
+    surfaceHex: p.surface,
+    elevatedHex: p.elevated,
+    wellHex: p.well,
+    canvasHex: p.canvas,
+    lensBgHex: p.activeSurface,
+    lensInkHex: p.activeInk,
+    textPrimaryHex: p.textPrimary,
+    textAccentHex: p.textAccent,
+    textMutedHex: p.textMuted,
+    mutedStrokeHex: isDark ? p.textMuted : mixHex(p.textMuted, p.surface, 0.35),
+    paceLineHex: isDark ? p.textAccent : p.textPrimary,
+    paceDotHex: p.textPrimary,
+    accentRgb: hexToRgbTriplet(p.accent),
+    incomeRgb: hexToRgbTriplet(p.income),
+    transferRgb: hexToRgbTriplet(p.transfer),
+    expenseRgb: hexToRgbTriplet(p.expense),
+    dockBar: 'v-nav-dock',
+    dockLens: 'v-nav-lens',
+    dockTextActive: 'v-dock-text-active',
+    dockTextIdle: 'v-dock-text-idle',
+    primaryBtnExpense: 'v-primary-btn-expense',
+    primaryBtnIncome: 'v-primary-btn-income',
+    primaryBtnTransfer: 'v-primary-btn-transfer',
+    divider: 'v-divider',
+    stickyHeader: 'v-sticky-header',
+    spinnerBorder: 'v-spinner-border',
+    sidebarTabHover: 'v-sidebar-tab-hover',
+    authFrame: 'v-auth-frame',
+    authLogoBox: 'v-auth-logo-box',
+    authBadgeShadow: 'v-auth-badge-shadow',
+    activeBadgeOnCard: 'v-active-badge-on-card',
+    accountEditBtnActive: 'v-account-edit-active',
+    accountEditBtnIdle: 'v-account-edit-idle',
+    cardSelectedBorder: 'v-card-selected-border',
+    barSelected: 'v-bar-selected',
+    barEmptySelected: 'v-bar-empty-selected',
+    barEmptyIdle: 'v-bar-empty-idle',
+    accentDot: 'v-accent-dot',
+    eqTrackSelected: 'v-eq-track-selected',
+    eqBarSelected: 'v-eq-bar-selected',
+    eqBarNormal: 'v-eq-bar-normal',
+    heatmapLevel1: 'v-heatmap-1',
+    heatmapLevel2: 'v-heatmap-2',
+    heatmapLevel3: 'v-heatmap-3',
+    heatmapLevel4: 'v-heatmap-4',
+    heatmapLegend1: 'v-heatmap-legend-1',
+    heatmapLegend2: 'v-heatmap-legend-2',
+    heatmapLegend3: 'v-heatmap-legend-3',
+    heatmapLegend4: 'v-heatmap-legend-4',
+    heatmapHighText: 'v-heatmap-high-text'
   };
 }
 </file>
@@ -16139,84 +16271,84 @@ export function TransactionModal({
   }
 
   :root {
-    --v-canvas: #0E0F13;
-    --v-canvas-rgb: 14, 15, 19;
-    --v-surface: #171920;
-    --v-surface-rgb: 23, 25, 32;
-    --v-elevated: #20242F;
-    --v-well: #12141A;
-    --v-accent: #C8FF2E;
-    --v-accent-rgb: 200, 255, 46;
-    --v-text-primary: #F7F8FA;
-    --v-text-primary-rgb: 247, 248, 250;
-    --v-text-secondary: #A8B0C2;
-    --v-text-muted: #8B93A7;
-    --v-text-accent: #C8FF2E;
-    --v-outline: #07080B;
-    --v-outline-rgb: 7, 8, 11;
-    --v-border: #262A36;
-    --v-border-strong: #32384A;
-    --v-active-surface: #C8FF2E;
-    --v-active-ink: #0E0F13;
-    --v-focus: #C8FF2E;
-    --v-dock-bg: #1E212B;
-    --v-lens-bg: #C8FF2E;
-    --v-lens-ink: #0E0F13;
-    --v-income: #22D38A;
-    --v-income-rgb: 34, 211, 138;
-    --v-income-text: #22D38A;
-    --v-on-income: #0E0F13;
-    --v-expense: #FF453A;
-    --v-expense-rgb: 255, 69, 58;
-    --v-expense-text: #FF453A;
-    --v-on-expense: #0E0F13;
-    --v-transfer: #FFB800;
-    --v-transfer-rgb: 255, 184, 0;
-    --v-transfer-text: #FFB800;
-    --v-on-transfer: #0E0F13;
+    --v-canvas: #0C0F14;
+    --v-canvas-rgb: 12, 15, 20;
+    --v-surface: #151922;
+    --v-surface-rgb: 21, 25, 34;
+    --v-elevated: #1D2330;
+    --v-well: #10141C;
+    --v-accent: #2DD4BF;
+    --v-accent-rgb: 45, 212, 191;
+    --v-text-primary: #F3F6FA;
+    --v-text-primary-rgb: 243, 246, 250;
+    --v-text-secondary: #A3AEBF;
+    --v-text-muted: #8692A6;
+    --v-text-accent: #2DD4BF;
+    --v-outline: #06080B;
+    --v-outline-rgb: 6, 8, 11;
+    --v-border: #242B38;
+    --v-border-strong: #333C4D;
+    --v-active-surface: #2DD4BF;
+    --v-active-ink: #061514;
+    --v-focus: #2DD4BF;
+    --v-dock-bg: #191E29;
+    --v-lens-bg: #2DD4BF;
+    --v-lens-ink: #061514;
+    --v-income: #34D399;
+    --v-income-rgb: 52, 211, 153;
+    --v-income-text: #34D399;
+    --v-on-income: #06080B;
+    --v-expense: #FB7185;
+    --v-expense-rgb: 251, 113, 133;
+    --v-expense-text: #FB7185;
+    --v-on-expense: #06080B;
+    --v-transfer: #FBBF24;
+    --v-transfer-rgb: 251, 191, 36;
+    --v-transfer-text: #FBBF24;
+    --v-on-transfer: #06080B;
     --v-info: #38BDF8;
     --v-info-rgb: 56, 189, 248;
     --v-info-text: #38BDF8;
-    --v-on-info: #0E0F13;
-    --v-on-accent: #0E0F13;
+    --v-on-info: #06080B;
+    --v-on-accent: #06080B;
     --v-sheen: linear-gradient(180deg, rgba(247, 248, 250, 0.05) 0%, rgba(247, 248, 250, 0) 48%);
-    --v-card-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 #07080B;
-    --v-elevated-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 3px 0 #07080B;
-    --v-elevated-shadow-active: 0 1px 0 #07080B;
-    --v-hero-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 5px 0 #07080B;
-    --v-pill-idle-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 #07080B;
-    --v-pill-active-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.5), 0 3px 0 #07080B;
-    --v-pill-active-shadow-pressed: 0 1px 0 #07080B;
-    --v-numpad-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.08), 0 3px 0 #07080B;
-    --v-primary-btn-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), 0 4px 0 #07080B;
-    --v-primary-btn-shadow-active: 0 2px 0 #07080B;
-    --v-dock-shadow: inset 0 1.5px 0 rgba(247, 248, 250, 0.1), 0 4px 0 #07080B, 0 14px 32px rgba(0, 0, 0, 0.62);
-    --v-lens-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 3px 0 #07080B;
-    --v-sheet-shadow: 0 8px 0 #07080B;
+    --v-card-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 #06080B;
+    --v-elevated-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 3px 0 #06080B;
+    --v-elevated-shadow-active: 0 1px 0 #06080B;
+    --v-hero-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.06), 0 5px 0 #06080B;
+    --v-pill-idle-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.04), 0 2px 0 #06080B;
+    --v-pill-active-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #06080B;
+    --v-pill-active-shadow-pressed: 0 1px 0 #06080B;
+    --v-numpad-shadow: inset 0 1px 0 rgba(247, 248, 250, 0.08), 0 3px 0 #06080B;
+    --v-primary-btn-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 4px 0 #06080B;
+    --v-primary-btn-shadow-active: 0 2px 0 #06080B;
+    --v-dock-shadow: inset 0 1.5px 0 rgba(247, 248, 250, 0.1), 0 4px 0 #06080B, 0 14px 32px rgba(0, 0, 0, 0.62);
+    --v-lens-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 2px 0 #06080B;
+    --v-sheet-shadow: 0 8px 0 #06080B;
     --v-app-frame-shadow: 0 12px 48px rgba(0, 0, 0, 0.65);
     --v-input-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.4);
     --v-seg-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45);
-    --v-auth-frame-shadow: 0 14px 48px rgba(0, 0, 0, 0.55), 0 6px 0 #07080B;
-    --v-list-hover: #20242F;
-    --v-numpad-special-text: #C8FF2E;
-    --v-numpad-special-bg: #20242F;
-    --v-numpad-special-hover: #272C3A;
-    --v-numpad-border: #07080B;
-    --v-card-border: #262A36;
-    --v-elevated-border: #32384A;
-    --v-input-border: #232734;
-    --v-subtle-border: #232734;
-    --v-dash-border: #32384A;
-    --v-divider: #262A36;
-    --v-cta-idle-bg: #171920;
-    --v-cta-idle-border: #262A36;
+    --v-auth-frame-shadow: 0 14px 48px rgba(0, 0, 0, 0.55), 0 6px 0 #06080B;
+    --v-list-hover: #1D2330;
+    --v-numpad-special-text: #2DD4BF;
+    --v-numpad-special-bg: #1D2330;
+    --v-numpad-special-hover: #252C3B;
+    --v-numpad-border: #06080B;
+    --v-card-border: #242B38;
+    --v-elevated-border: #333C4D;
+    --v-input-border: #242B38;
+    --v-subtle-border: #242B38;
+    --v-dash-border: #333C4D;
+    --v-divider: #242B38;
+    --v-cta-idle-bg: #151922;
+    --v-cta-idle-border: #242B38;
     --v-halo-accent-alpha: 0.12;
     --v-halo-info-alpha: 0.05;
-    --v-handle-color: rgba(139, 147, 167, 0.45);
-    --v-nav-lens-border: #07080B;
-    --v-badge-on-outline: #C8FF2E;
-    --v-edit-idle-bg: #20242F;
-    --v-edit-idle-hover: #C8FF2E;
+    --v-handle-color: rgba(134, 146, 166, 0.45);
+    --v-nav-lens-border: #06080B;
+    --v-badge-on-outline: #2DD4BF;
+    --v-edit-idle-bg: #1D2330;
+    --v-edit-idle-hover: #2DD4BF;
     --v-dock-bottom: max(10px, env(safe-area-inset-bottom, 0px));
     --v-lens-top-offset: 1px;
     --v-lens-bottom-offset: 2px;
@@ -16244,7 +16376,7 @@ export function TransactionModal({
     overflow: hidden;
     overscroll-behavior: none;
     overscroll-behavior-x: none;
-    background-color: var(--v-canvas, #0E0F13);
+    background-color: var(--v-canvas, #0C0F14);
   }
 
   @media (display-mode: standalone) {
@@ -16300,7 +16432,7 @@ export function TransactionModal({
   }
 
   :focus-visible {
-    outline: 2px solid var(--v-focus, #C8FF2E);
+    outline: 2px solid var(--v-focus, #2DD4BF);
     outline-offset: 2px;
   }
 }
@@ -17170,7 +17302,7 @@ html[data-surface-style='flat'] .v-list-row {
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="apple-status-bar-meta" />
     <meta name="apple-mobile-web-app-title" content="Velo" />
-    <meta name="theme-color" content="#0E0F13" id="theme-color-meta" />
+    <meta name="theme-color" content="#0C0F14" id="theme-color-meta" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" id="ios-touch-icon" href="/logo.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -17199,7 +17331,7 @@ html[data-surface-style='flat'] .v-list-row {
           }
 
           var isDark = effectiveMode === 'dark';
-          var backgroundHex = isDark ? '#0E0F13' : '#F3F5F8';
+          var backgroundHex = isDark ? '#0C0F14' : '#F4F7F9';
           var normalizedFamily =
             savedFamily === 'system' || savedFamily === 'dark' || savedFamily === 'light' ? 'default' : savedFamily;
 
@@ -17354,7 +17486,7 @@ html[data-surface-style='flat'] .v-list-row {
         overflow: hidden;
         overscroll-behavior: none;
         overscroll-behavior-x: none;
-        background-color: var(--v-canvas, #0E0F13);
+        background-color: var(--v-canvas, #0C0F14);
       }
       @media (display-mode: standalone) {
         :root,
