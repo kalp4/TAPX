@@ -115,12 +115,12 @@ export function isColorDark(hex) {
 export function getContrastInkColor(hex, isDark = true) {
   const clean = String(hex || '').replace('#', '');
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#0C0F14' : '#0F172A';
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#120509' : '#240710';
   const lum = getRelativeLuminance(`#${full}`);
-  return lum > 0.179 ? (isDark ? '#0C0F14' : '#0F172A') : '#F8FAFC';
+  return lum > 0.179 ? (isDark ? '#120509' : '#240710') : '#FFFFFF';
 }
 
-export function pickBestContrastInk(bgHex, darkCandidate = '#0C0F14', lightCandidate = '#FFFFFF') {
+export function pickBestContrastInk(bgHex, darkCandidate = '#120509', lightCandidate = '#FFFFFF') {
   const darkHex = normalizeHex(darkCandidate);
   const lightHex = normalizeHex(lightCandidate);
   const darkRatio = getContrastRatio(bgHex, darkHex);
@@ -156,447 +156,491 @@ export function ensureAccessibleColor(fgHex, bgHex, minRatio = 4.5, darkTarget =
 }
 
 export const OBSIDIAN_PALETTE = {
-  canvas: '#0C0F14',
-  surface: '#151922',
-  elevated: '#1D2330',
-  well: '#10141C',
-  accent: '#2DD4BF',
-  textPrimary: '#F3F6FA',
-  textSecondary: '#A3AEBF',
-  textMuted: '#8692A6',
-  outline: '#06080B',
-  border: '#242B38',
-  borderStrong: '#333C4D',
-  income: '#34D399',
-  expense: '#FB7185',
-  transfer: '#FBBF24',
-  info: '#38BDF8',
-  incomeText: '#34D399',
-  expenseText: '#FB7185',
-  transferText: '#FBBF24',
-  infoText: '#38BDF8',
-  dockBg: '#191E29',
-  activeSurface: '#2DD4BF',
-  activeInk: '#061514',
-  textAccent: '#2DD4BF',
-  focus: '#2DD4BF',
+  canvas: '#120509',
+  surface: '#210A12',
+  elevated: '#2E0F1A',
+  well: '#18070D',
+  accent: '#FF4D79',
+  textPrimary: '#FFF5F7',
+  textSecondary: '#E5BDC8',
+  textMuted: '#C491A0',
+  outline: '#080103',
+  border: '#4D182A',
+  borderStrong: '#70243E',
+  income: '#00E676',
+  expense: '#FF4D6D',
+  transfer: '#FFC42E',
+  info: '#38C8FF',
+  incomeText: '#00E676',
+  expenseText: '#FF6B88',
+  transferText: '#FFD04D',
+  infoText: '#5CD6FF',
+  dockBg: '#270C15',
+  activeSurface: '#FF4D79',
+  activeInk: '#120509',
+  textAccent: '#FF668C',
+  focus: '#FF4D79',
   isSignatureLight: false
 };
 
 export const PORCELAIN_PALETTE = {
-  canvas: '#F4F7F9',
+  canvas: '#FAF0F3',
   surface: '#FFFFFF',
   elevated: '#FFFFFF',
-  well: '#E8EFF4',
-  accent: '#0F766E',
-  textPrimary: '#0F172A',
-  textSecondary: '#475569',
-  textMuted: '#5B687A',
-  outline: '#1E293B',
-  border: '#DDE4EC',
-  borderStrong: '#BCC7D6',
-  income: '#059669',
-  expense: '#E11D48',
-  transfer: '#D97706',
-  info: '#0284C7',
-  incomeText: '#047857',
-  expenseText: '#BE123C',
-  transferText: '#B45309',
-  infoText: '#0369A1',
+  well: '#F2DCE2',
+  accent: '#8C1034',
+  textPrimary: '#240710',
+  textSecondary: '#572434',
+  textMuted: '#6E3B4B',
+  outline: '#240710',
+  border: '#E5C3CD',
+  borderStrong: '#C48E9F',
+  income: '#007A4D',
+  expense: '#C8103B',
+  transfer: '#B54E00',
+  info: '#005EB8',
+  incomeText: '#006B47',
+  expenseText: '#B80D36',
+  transferText: '#9E4400',
+  infoText: '#0052A3',
   dockBg: '#FFFFFF',
-  activeSurface: '#0F766E',
+  activeSurface: '#8C1034',
   activeInk: '#FFFFFF',
-  textAccent: '#0F766E',
-  focus: '#0F766E',
+  textAccent: '#8C1034',
+  focus: '#8C1034',
   isSignatureLight: false
 };
 
 const LEGACY_PRESET_ALIASES = {
-  'preset:midnight-indigo': 'preset:tokyo-night',
-  'preset:amoled-oled': 'default',
-  'preset:cyber-cherry': 'preset:sakura-noir',
-  'preset:espresso-amber': 'preset:gruvbox',
-  'preset:nordic-pine': 'preset:everforest',
-  'preset:dracula-violet': 'preset:linear-violet',
-  'preset:warm-sand': 'preset:flexoki',
-  'preset:matcha-cream': 'preset:everforest',
-  'preset:lavender-cloud': 'preset:catppuccin',
-  'preset:ocean-breeze': 'preset:nord',
-  'preset:crimson-noir': 'preset:rose-pine'
+  'preset:midnight-indigo': 'preset:hyper-cobalt',
+  'preset:amoled-oled': 'preset:swiss-mono',
+  'preset:cyber-cherry': 'preset:hot-magenta',
+  'preset:espresso-amber': 'preset:solar-flare',
+  'preset:nordic-pine': 'preset:acid-emerald',
+  'preset:dracula-violet': 'preset:ultra-violet',
+  'preset:warm-sand': 'preset:golden-noir',
+  'preset:matcha-cream': 'preset:acid-emerald',
+  'preset:lavender-cloud': 'preset:ultra-violet',
+  'preset:ocean-breeze': 'preset:cyber-cyan',
+  'preset:crimson-noir': 'preset:crimson-pulse',
+  'preset:catppuccin': 'preset:ultra-violet',
+  'preset:rose-pine': 'preset:crimson-pulse',
+  'preset:tokyo-night': 'preset:hyper-cobalt',
+  'preset:nord': 'preset:cyber-cyan',
+  'preset:everforest': 'preset:acid-emerald',
+  'preset:gruvbox': 'preset:solar-flare',
+  'preset:linear-violet': 'preset:arctic-indigo',
+  'preset:kanagawa': 'preset:golden-noir',
+  'preset:flexoki': 'preset:inferno-orange',
+  'preset:cupertino': 'preset:swiss-mono',
+  'preset:sakura-noir': 'preset:hot-magenta'
 };
 
 export const BUILT_IN_THEME_FAMILIES = [
   {
     id: 'default',
     family: 'default',
-    name: 'Carbon Mint',
-    tagline: 'Modern graphite & serene teal',
+    name: 'Burgundy Noir',
+    tagline: 'Rich burgundy & crisp rose-crimson',
     nativeMode: 'dark',
     isSignature: true,
     dark: OBSIDIAN_PALETTE,
     light: PORCELAIN_PALETTE
   },
   {
-    id: 'catppuccin',
-    family: 'preset:catppuccin',
-    name: 'Catppuccin',
-    tagline: 'Mocha & Latte soothing pastels',
+    id: 'hyper-cobalt',
+    family: 'preset:hyper-cobalt',
+    name: 'Hyper Cobalt',
+    tagline: 'Pitch navy & electric blue',
     nativeMode: 'dark',
     dark: {
-      canvas: '#1E1E2E',
-      surface: '#26273A',
-      well: '#181825',
-      accent: '#CBA6F7',
-      textPrimary: '#CDD6F4',
-      outline: '#11111B',
-      border: '#313244',
-      income: '#A6E3A1',
-      expense: '#F38BA8',
-      transfer: '#F9E2AF',
-      info: '#89B4FA'
-    },
-    light: {
-      canvas: '#EFF1F5',
-      surface: '#FAFBFD',
-      well: '#E6E9EF',
-      accent: '#8839EF',
-      textPrimary: '#4C4F69',
-      outline: '#4C4F69',
-      border: '#CCD0DA',
-      income: '#40A02B',
-      expense: '#D20F39',
-      transfer: '#DF8E1D',
-      info: '#1E66F5'
-    }
-  },
-  {
-    id: 'rose-pine',
-    family: 'preset:rose-pine',
-    name: 'Rosé Pine',
-    tagline: 'Editorial plum, rose & dawn linen',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#191724',
-      surface: '#232033',
-      well: '#1F1D2E',
-      accent: '#EBBCBA',
-      textPrimary: '#E0DEF4',
-      outline: '#100F18',
-      border: '#332E47',
-      income: '#9CCFD8',
-      expense: '#EB6F92',
-      transfer: '#F6C177',
-      info: '#C4A7E7'
-    },
-    light: {
-      canvas: '#FAF4ED',
-      surface: '#FFFAF3',
-      well: '#F2E9E1',
-      accent: '#B4637A',
-      textPrimary: '#575279',
-      outline: '#464164',
-      border: '#DFDAD9',
-      income: '#286983',
-      expense: '#B4637A',
-      transfer: '#EA9D34',
-      info: '#907AA9'
-    }
-  },
-  {
-    id: 'tokyo-night',
-    family: 'preset:tokyo-night',
-    name: 'Tokyo Night',
-    tagline: 'Midnight cobalt & crisp silver day',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#1A1B26',
-      surface: '#24283B',
-      well: '#16161E',
-      accent: '#7AA2F7',
-      textPrimary: '#C0CAF5',
-      outline: '#0F1017',
-      border: '#323854',
-      income: '#9ECE6A',
-      expense: '#F7768E',
-      transfer: '#E0AF68',
-      info: '#7DCFFF'
-    },
-    light: {
-      canvas: '#E6E7ED',
-      surface: '#F7F8FB',
-      well: '#D9DBE4',
-      accent: '#2E7DE9',
-      textPrimary: '#24293F',
-      outline: '#24293F',
-      border: '#C4C8DA',
-      income: '#387068',
-      expense: '#C64343',
-      transfer: '#8C6C3E',
-      info: '#007197'
-    }
-  },
-  {
-    id: 'nord',
-    family: 'preset:nord',
-    name: 'Nord Frost',
-    tagline: 'Arctic slate & snow storm calm',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#242933',
-      surface: '#2E3440',
-      well: '#1F242D',
-      accent: '#88C0D0',
-      textPrimary: '#ECEFF4',
-      outline: '#181C24',
-      border: '#3B4252',
-      income: '#A3BE8C',
-      expense: '#BF616A',
-      transfer: '#EBCB8B',
-      info: '#81A1C1'
-    },
-    light: {
-      canvas: '#ECEFF4',
-      surface: '#F9FAFC',
-      well: '#E5E9F0',
-      accent: '#4C7699',
-      textPrimary: '#2E3440',
-      outline: '#2E3440',
-      border: '#D8DEE9',
-      income: '#5E8150',
-      expense: '#B3434E',
-      transfer: '#B57D2E',
-      info: '#5E81AC'
-    }
-  },
-  {
-    id: 'everforest',
-    family: 'preset:everforest',
-    name: 'Everforest',
-    tagline: 'Warm botanical moss & parchment',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#232A2E',
-      surface: '#2D353B',
-      well: '#1E2428',
-      accent: '#A7C080',
-      textPrimary: '#D3C6AA',
-      outline: '#171C1F',
-      border: '#3D484D',
-      income: '#83C092',
-      expense: '#E67E80',
-      transfer: '#DBBC7F',
-      info: '#7FBBB3'
-    },
-    light: {
-      canvas: '#F3EAD3',
-      surface: '#FDF6E3',
-      well: '#EAE0C8',
-      accent: '#5B8042',
-      textPrimary: '#3A464C',
-      outline: '#3A464C',
-      border: '#D8CEB8',
-      income: '#35A77C',
-      expense: '#C94E52',
-      transfer: '#B88326',
-      info: '#3A94C5'
-    }
-  },
-  {
-    id: 'gruvbox',
-    family: 'preset:gruvbox',
-    name: 'Gruvbox',
-    tagline: 'Retro espresso & sunlit sand',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#1D2021',
-      surface: '#282828',
-      well: '#181A1B',
-      accent: '#FABD2F',
-      textPrimary: '#EBDBB2',
-      outline: '#111213',
-      border: '#3C3836',
-      income: '#B8BB26',
-      expense: '#FB4934',
-      transfer: '#FE8019',
-      info: '#83A598'
-    },
-    light: {
-      canvas: '#F2E5BC',
-      surface: '#FBF1C7',
-      well: '#EBDBB2',
-      accent: '#AF3A03',
-      textPrimary: '#3C3836',
-      outline: '#3C3836',
-      border: '#D5C4A1',
-      income: '#79740E',
-      expense: '#9D0006',
-      transfer: '#B57614',
-      info: '#076678'
-    }
-  },
-  {
-    id: 'linear-violet',
-    family: 'preset:linear-violet',
-    name: 'Electric Violet',
-    tagline: 'Obsidian studio & crisp indigo',
-    nativeMode: 'dark',
-    dark: {
-      canvas: '#0B0D14',
-      surface: '#141724',
-      well: '#0F111B',
-      accent: '#8B7BFF',
-      textPrimary: '#F4F5FA',
-      outline: '#06070B',
-      border: '#252A3E',
-      income: '#34D399',
-      expense: '#FB7185',
-      transfer: '#FBBF24',
+      canvas: '#050812',
+      surface: '#0E1529',
+      well: '#090E1C',
+      accent: '#3B9EFF',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#203057',
+      income: '#00E676',
+      expense: '#FF4567',
+      transfer: '#FFB800',
       info: '#38BDF8'
     },
     light: {
-      canvas: '#F5F6FB',
+      canvas: '#EAF1FF',
       surface: '#FFFFFF',
-      well: '#EAECEF',
-      accent: '#5B52E6',
-      textPrimary: '#131624',
-      outline: '#1B1F33',
-      border: '#DFE2EE',
-      income: '#059669',
-      expense: '#E11D48',
-      transfer: '#D97706',
-      info: '#0284C7'
+      well: '#D7E4FF',
+      accent: '#004EEB',
+      textPrimary: '#081229',
+      outline: '#081229',
+      border: '#B8CCF5',
+      income: '#007A4D',
+      expense: '#D9043D',
+      transfer: '#B55000',
+      info: '#0056B3'
     }
   },
   {
-    id: 'kanagawa',
-    family: 'preset:kanagawa',
-    name: 'Kanagawa',
-    tagline: 'Sumi ink wave & lotus washi',
+    id: 'crimson-pulse',
+    family: 'preset:crimson-pulse',
+    name: 'Crimson Pulse',
+    tagline: 'Pitch noir & neon crimson',
     nativeMode: 'dark',
     dark: {
-      canvas: '#16161D',
-      surface: '#1F1F28',
-      well: '#121218',
-      accent: '#E6C384',
-      textPrimary: '#DCD7BA',
-      outline: '#0B0B10',
-      border: '#2A2A37',
-      income: '#98BB6C',
-      expense: '#E46876',
-      transfer: '#FFA066',
-      info: '#7E9CD8'
+      canvas: '#090507',
+      surface: '#170D12',
+      well: '#10090C',
+      accent: '#FF3366',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#3A1E2B',
+      income: '#00E676',
+      expense: '#FF4D79',
+      transfer: '#FFB800',
+      info: '#38C6FF'
     },
     light: {
-      canvas: '#F2ECBC',
-      surface: '#FAF6E2',
-      well: '#E7DBA0',
-      accent: '#4D699B',
-      textPrimary: '#2A2736',
-      outline: '#2A2736',
-      border: '#D5CEA3',
-      income: '#5E8046',
-      expense: '#C84053',
-      transfer: '#B36624',
-      info: '#4D699B'
-    }
-  },
-  {
-    id: 'flexoki',
-    family: 'preset:flexoki',
-    name: 'Flexoki Paper',
-    tagline: 'Inky charcoal & warm book paper',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#100F0F',
-      surface: '#1C1B1A',
-      well: '#161514',
-      accent: '#DA702C',
-      textPrimary: '#CECDC3',
-      outline: '#080707',
-      border: '#282726',
-      income: '#879A39',
-      expense: '#D14D41',
-      transfer: '#D0A215',
-      info: '#4385BE'
-    },
-    light: {
-      canvas: '#F2F0E5',
-      surface: '#FFFCF0',
-      well: '#E6E4D9',
-      accent: '#BC5215',
-      textPrimary: '#100F0F',
-      outline: '#1C1B1A',
-      border: '#DAD8CE',
-      income: '#66800B',
-      expense: '#AF3029',
-      transfer: '#AD8301',
-      info: '#205EA6'
-    }
-  },
-  {
-    id: 'cupertino',
-    family: 'preset:cupertino',
-    name: 'Cupertino Sky',
-    tagline: 'Minimal charcoal & pure cloud',
-    nativeMode: 'light',
-    dark: {
-      canvas: '#111214',
-      surface: '#1C1D21',
-      well: '#16171A',
-      accent: '#3B9EFF',
-      textPrimary: '#F5F5F7',
-      outline: '#070809',
-      border: '#2C2E34',
-      income: '#30D158',
-      expense: '#FF453A',
-      transfer: '#FF9F0A',
-      info: '#64D2FF'
-    },
-    light: {
-      canvas: '#F2F2F7',
+      canvas: '#FFF0F3',
       surface: '#FFFFFF',
-      well: '#E5E5EA',
-      accent: '#0066CC',
-      textPrimary: '#1D1D1F',
-      outline: '#1D1D1F',
-      border: '#D1D1D6',
-      income: '#1D8F44',
-      expense: '#D70015',
-      transfer: '#C96A00',
-      info: '#0071A4'
+      well: '#FFE0E7',
+      accent: '#D9043D',
+      textPrimary: '#1A080D',
+      outline: '#1A080D',
+      border: '#F0BCC8',
+      income: '#007A4D',
+      expense: '#C80036',
+      transfer: '#B85200',
+      info: '#005EB8'
     }
   },
   {
-    id: 'sakura-noir',
-    family: 'preset:sakura-noir',
-    name: 'Cyber Rose',
-    tagline: 'Plum twilight & blush porcelain',
-    nativeMode: 'light',
+    id: 'solar-flare',
+    family: 'preset:solar-flare',
+    name: 'Solar Flare',
+    tagline: 'Deep carbon & blazing amber',
+    nativeMode: 'dark',
     dark: {
-      canvas: '#120E14',
-      surface: '#1D1722',
-      well: '#16121A',
-      accent: '#FB7185',
-      textPrimary: '#FAF3F6',
-      outline: '#09060B',
-      border: '#2E2536',
-      income: '#34D399',
-      expense: '#FF5470',
-      transfer: '#FBBF24',
-      info: '#60A5FA'
+      canvas: '#0A0805',
+      surface: '#19140C',
+      well: '#110E08',
+      accent: '#FFB700',
+      textPrimary: '#FFFDF7',
+      outline: '#000000',
+      border: '#3B2F1B',
+      income: '#22E582',
+      expense: '#FF4A5A',
+      transfer: '#FF9900',
+      info: '#38C8FF'
     },
     light: {
-      canvas: '#FDF4F6',
+      canvas: '#FFF6E5',
       surface: '#FFFFFF',
-      well: '#F7E4E9',
-      accent: '#D6285A',
-      textPrimary: '#24131B',
-      outline: '#24131B',
-      border: '#EED2DA',
-      income: '#059669',
-      expense: '#BE123C',
-      transfer: '#C26D0A',
-      info: '#0284C7'
+      well: '#FCEAD0',
+      accent: '#C44500',
+      textPrimary: '#1C1206',
+      outline: '#1C1206',
+      border: '#E6CFA8',
+      income: '#007A4D',
+      expense: '#CC0E33',
+      transfer: '#A84800',
+      info: '#005EB8'
+    }
+  },
+  {
+    id: 'ultra-violet',
+    family: 'preset:ultra-violet',
+    name: 'Ultra Violet',
+    tagline: 'Deep void & electric violet',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#080510',
+      surface: '#140E26',
+      well: '#0E0A1B',
+      accent: '#B366FF',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#2E2052',
+      income: '#00E676',
+      expense: '#FF4778',
+      transfer: '#FFC226',
+      info: '#38C6FF'
+    },
+    light: {
+      canvas: '#F3EEFF',
+      surface: '#FFFFFF',
+      well: '#E4D9FF',
+      accent: '#6D28D9',
+      textPrimary: '#140926',
+      outline: '#140926',
+      border: '#CCB9F5',
+      income: '#007A4D',
+      expense: '#CC0E3B',
+      transfer: '#B04E00',
+      info: '#005EB8'
+    }
+  },
+  {
+    id: 'cyber-cyan',
+    family: 'preset:cyber-cyan',
+    name: 'Cyber Cyan',
+    tagline: 'Abyssal black & laser cyan',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#040B0E',
+      surface: '#0C1A21',
+      well: '#071217',
+      accent: '#00E5FF',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#1B3A47',
+      income: '#00EB85',
+      expense: '#FF4D6D',
+      transfer: '#FFC226',
+      info: '#33D4FF'
+    },
+    light: {
+      canvas: '#E8FAFF',
+      surface: '#FFFFFF',
+      well: '#D1F2FC',
+      accent: '#006B87',
+      textPrimary: '#061B24',
+      outline: '#061B24',
+      border: '#A8DCEB',
+      income: '#007A4D',
+      expense: '#CC0E3B',
+      transfer: '#B04E00',
+      info: '#005A8C'
+    }
+  },
+  {
+    id: 'acid-emerald',
+    family: 'preset:acid-emerald',
+    name: 'Acid Emerald',
+    tagline: 'Pine pitch & neon jade',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#040C08',
+      surface: '#0B1D14',
+      well: '#07140E',
+      accent: '#00F080',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#1B422E',
+      income: '#00F080',
+      expense: '#FF4D6D',
+      transfer: '#FFC226',
+      info: '#38C6FF'
+    },
+    light: {
+      canvas: '#E9FDF2',
+      surface: '#FFFFFF',
+      well: '#D1F7E3',
+      accent: '#007544',
+      textPrimary: '#061F14',
+      outline: '#061F14',
+      border: '#A8E0C2',
+      income: '#007544',
+      expense: '#CC0E3B',
+      transfer: '#B04E00',
+      info: '#005EB8'
+    }
+  },
+  {
+    id: 'hot-magenta',
+    family: 'preset:hot-magenta',
+    name: 'Hot Magenta',
+    tagline: 'Pitch plum & electric pink',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#0B040A',
+      surface: '#1B0B19',
+      well: '#120711',
+      accent: '#FF47D1',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#401C3B',
+      income: '#00E676',
+      expense: '#FF4778',
+      transfer: '#FFC226',
+      info: '#38C6FF'
+    },
+    light: {
+      canvas: '#FFF0FA',
+      surface: '#FFFFFF',
+      well: '#FCDCF2',
+      accent: '#C00C82',
+      textPrimary: '#1F0618',
+      outline: '#1F0618',
+      border: '#EDB8DC',
+      income: '#007A4D',
+      expense: '#CC0E3B',
+      transfer: '#B04E00',
+      info: '#005EB8'
+    }
+  },
+  {
+    id: 'swiss-mono',
+    family: 'preset:swiss-mono',
+    name: 'Swiss Mono',
+    tagline: 'Pure OLED black & gallery white',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#000000',
+      surface: '#111113',
+      well: '#09090B',
+      accent: '#FFFFFF',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#2A2A30',
+      income: '#00E676',
+      expense: '#FF4557',
+      transfer: '#FFB800',
+      info: '#38BDF8'
+    },
+    light: {
+      canvas: '#EFEFF2',
+      surface: '#FFFFFF',
+      well: '#E0E0E6',
+      accent: '#09090B',
+      textPrimary: '#09090B',
+      outline: '#09090B',
+      border: '#C4C4CE',
+      income: '#007A4D',
+      expense: '#D90429',
+      transfer: '#B55000',
+      info: '#0056B3'
+    }
+  },
+  {
+    id: 'inferno-orange',
+    family: 'preset:inferno-orange',
+    name: 'Inferno Orange',
+    tagline: 'Volcanic black & neon orange',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#0B0604',
+      surface: '#1C100B',
+      well: '#130B07',
+      accent: '#FF6B2B',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#42261A',
+      income: '#00E676',
+      expense: '#FF4557',
+      transfer: '#FFB800',
+      info: '#38C6FF'
+    },
+    light: {
+      canvas: '#FFF2EB',
+      surface: '#FFFFFF',
+      well: '#FFE0D1',
+      accent: '#C93800',
+      textPrimary: '#1F0D06',
+      outline: '#1F0D06',
+      border: '#F0C0A8',
+      income: '#007A4D',
+      expense: '#CC0E33',
+      transfer: '#A84800',
+      info: '#005EB8'
+    }
+  },
+  {
+    id: 'golden-noir',
+    family: 'preset:golden-noir',
+    name: 'Golden Noir',
+    tagline: 'Rich onyx & molten gold',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#090806',
+      surface: '#17150F',
+      well: '#100E0A',
+      accent: '#FFD026',
+      textPrimary: '#FFFDF5',
+      outline: '#000000',
+      border: '#383121',
+      income: '#00E676',
+      expense: '#FF4D6D',
+      transfer: '#FFAA00',
+      info: '#38C6FF'
+    },
+    light: {
+      canvas: '#FAF4E1',
+      surface: '#FFFFFF',
+      well: '#F0E6C8',
+      accent: '#8F5B00',
+      textPrimary: '#1A1405',
+      outline: '#1A1405',
+      border: '#DECFA6',
+      income: '#007A4D',
+      expense: '#CC0E33',
+      transfer: '#8F5B00',
+      info: '#005EB8'
+    }
+  },
+  {
+    id: 'arctic-indigo',
+    family: 'preset:arctic-indigo',
+    name: 'Arctic Indigo',
+    tagline: 'Deep indigo & electric periwinkle',
+    nativeMode: 'light',
+    dark: {
+      canvas: '#060712',
+      surface: '#101329',
+      well: '#0B0D1D',
+      accent: '#7A7DFF',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#242954',
+      income: '#00E676',
+      expense: '#FF4D79',
+      transfer: '#FFC226',
+      info: '#38C6FF'
+    },
+    light: {
+      canvas: '#EEF0FF',
+      surface: '#FFFFFF',
+      well: '#DCE0FF',
+      accent: '#3730D8',
+      textPrimary: '#0B0E29',
+      outline: '#0B0E29',
+      border: '#BEC4F5',
+      income: '#007A4D',
+      expense: '#CC0E3B',
+      transfer: '#B04E00',
+      info: '#005EB8'
+    }
+  },
+  {
+    id: 'max-verstappen',
+    family: 'preset:max-verstappen',
+    name: 'Max Verstappen',
+    tagline: 'Red Bull navy, Dutch orange & gold',
+    nativeMode: 'dark',
+    dark: {
+      canvas: '#050918',
+      surface: '#0D1736',
+      well: '#080F24',
+      accent: '#FF6A00',
+      textPrimary: '#FFFFFF',
+      outline: '#000000',
+      border: '#20336B',
+      income: '#00E676',
+      expense: '#FF2A3C',
+      transfer: '#FFD100',
+      info: '#29B6FF'
+    },
+    light: {
+      canvas: '#ECF2FF',
+      surface: '#FFFFFF',
+      well: '#DAE5FF',
+      accent: '#C44700',
+      textPrimary: '#081230',
+      outline: '#081230',
+      border: '#B8CBF5',
+      income: '#007A4D',
+      expense: '#D90429',
+      transfer: '#9E6200',
+      info: '#0056B3'
     }
   }
 ];
@@ -610,7 +654,7 @@ export function createStarterPalette(mode = 'dark') {
     canvas: base.canvas,
     surface: base.surface,
     well: base.well,
-    accent: mode === 'light' ? '#0F766E' : '#2DD4BF',
+    accent: mode === 'light' ? '#8C1034' : '#FF4D79',
     textPrimary: base.textPrimary,
     outline: base.outline,
     textMuted: null,
@@ -625,7 +669,7 @@ export function createStarterPalette(mode = 'dark') {
 export function deriveOppositePalette(sourcePalette, targetMode = 'light') {
   const src = sourcePalette || OBSIDIAN_PALETTE;
   const accentHsl = hexToHsl(src.accent || '#38BDF8');
-  const canvasHsl = hexToHsl(src.canvas || '#0C0F14');
+  const canvasHsl = hexToHsl(src.canvas || '#120509');
   const baseHue = canvasHsl.s > 8 ? canvasHsl.h : accentHsl.h;
 
   const preserveOptionals = {
@@ -758,7 +802,7 @@ function ensureTextContrastOnPair(rawText, surface, canvas, minRatio = 5.2) {
     text = ensureAccessibleColor(text, canvas, minRatio, '#0F172A', '#F8FAFC');
   }
   if (getContrastRatio(text, surface) < minRatio || getContrastRatio(text, canvas) < minRatio) {
-    const darkTry = '#0C0F14';
+    const darkTry = '#120509';
     const lightTry = '#F8FAFC';
     const darkMin = Math.min(getContrastRatio(darkTry, surface), getContrastRatio(darkTry, canvas));
     const lightMin = Math.min(getContrastRatio(lightTry, surface), getContrastRatio(lightTry, canvas));
@@ -985,7 +1029,7 @@ function sanitizeSinglePalette(rawPalette, targetMode) {
     canvas: normalizeHex(p.canvas, fallback.canvas),
     surface: normalizeHex(p.surface, fallback.surface),
     well: normalizeHex(p.well, fallback.well),
-    accent: normalizeHex(p.accent, targetMode === 'light' ? '#0F766E' : '#2DD4BF'),
+    accent: normalizeHex(p.accent, targetMode === 'light' ? '#8C1034' : '#FF4D79'),
     textPrimary: normalizeHex(p.textPrimary, fallback.textPrimary),
     outline: normalizeHex(p.outline, fallback.outline),
     textMuted: sanitizeOptional(p.textMuted),
@@ -1248,7 +1292,7 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
 
   const rawTextSecondary = rawPalette?.textSecondary
     ? normalizeHex(rawPalette.textSecondary)
-    : mixHex(textPrimary, surface, isDark ? 0.31 : 0.28);
+    : mixHex(textPrimary, surface, isDark ? 0.24 : 0.24);
   const secOnSurface = ensureAccessibleColor(rawTextSecondary, surface, 4.2, '#0F172A', '#F8FAFC');
   const textSecondary =
     getContrastRatio(secOnSurface, well) >= 4.2
@@ -1257,7 +1301,7 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
 
   const rawTextMuted = rawPalette?.textMuted
     ? normalizeHex(rawPalette.textMuted)
-    : mixHex(textPrimary, surface, isDark ? 0.44 : 0.42);
+    : mixHex(textPrimary, surface, isDark ? 0.38 : 0.36);
   const mutedOnSurface = ensureAccessibleColor(rawTextMuted, surface, 3.6, '#0F172A', '#F8FAFC');
   const textMuted =
     getContrastRatio(mutedOnSurface, well) >= 3.5
@@ -1267,14 +1311,14 @@ export function synthesizeFullPalette(rawPalette, { isSignatureLight = false, is
   const border = rawPalette?.border
     ? normalizeHex(rawPalette.border)
     : isDark
-    ? mixHex(surface, textPrimary, 0.14)
-    : mixHex(surface, outline, 0.14);
+    ? mixHex(surface, textPrimary, 0.18)
+    : mixHex(surface, outline, 0.20);
 
   const borderStrong = rawPalette?.borderStrong
     ? normalizeHex(rawPalette.borderStrong)
     : isDark
-    ? mixHex(surface, textPrimary, 0.24)
-    : mixHex(surface, outline, 0.35);
+    ? mixHex(surface, textPrimary, 0.30)
+    : mixHex(surface, outline, 0.42);
 
   const income = normalizeHex(rawPalette?.income, baseDefaults.income);
   const expense = normalizeHex(rawPalette?.expense, baseDefaults.expense);
@@ -1575,12 +1619,12 @@ export function buildCssVarsForPalette(palette) {
     '--v-numpad-special-bg': isDark ? p.elevated : p.well,
     '--v-numpad-special-hover': isDark ? mixHex(p.elevated, p.textPrimary, 0.06) : mixHex(p.well, p.outline, 0.07),
     '--v-numpad-border': isDark ? p.outline : `rgba(${outlineRgb}, 0.85)`,
-    '--v-card-border': isDark ? p.border : `rgba(${outlineRgb}, 0.14)`,
-    '--v-elevated-border': isDark ? p.borderStrong : `rgba(${outlineRgb}, 0.35)`,
-    '--v-input-border': isDark ? p.border : `rgba(${outlineRgb}, 0.22)`,
-    '--v-subtle-border': isDark ? p.border : `rgba(${outlineRgb}, 0.1)`,
+    '--v-card-border': isDark ? p.border : `rgba(${outlineRgb}, 0.18)`,
+    '--v-elevated-border': isDark ? p.borderStrong : `rgba(${outlineRgb}, 0.40)`,
+    '--v-input-border': isDark ? p.border : `rgba(${outlineRgb}, 0.26)`,
+    '--v-subtle-border': isDark ? p.border : `rgba(${outlineRgb}, 0.14)`,
     '--v-dash-border': isDark ? p.borderStrong : `rgba(${outlineRgb}, 0.28)`,
-    '--v-divider': isDark ? p.border : `rgba(${outlineRgb}, 0.14)`,
+    '--v-divider': isDark ? p.border : `rgba(${outlineRgb}, 0.18)`,
     '--v-cta-idle-bg': isDark ? p.surface : p.well,
     '--v-cta-idle-border': isDark ? p.border : `rgba(${outlineRgb}, 0.22)`,
     '--v-halo-accent-alpha': isDark ? '0.12' : '0.24',

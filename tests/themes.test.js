@@ -43,9 +43,9 @@ function withMockLocalStorage(fn) {
     });
 }
 
-test('all 12 built-in theme families provide both dark and light modes meeting WCAG AA contrast', () => {
-  assert.equal(BUILT_IN_THEME_FAMILIES.length, 12, 'Expected 12 dual-mode theme families');
-  assert.equal(CURATED_THEMES.length, 11, 'Expected 11 curated theme families');
+test('all 13 built-in theme families provide both dark and light modes meeting WCAG AA contrast', () => {
+  assert.equal(BUILT_IN_THEME_FAMILIES.length, 13, 'Expected 13 dual-mode theme families');
+  assert.equal(CURATED_THEMES.length, 12, 'Expected 12 curated theme families');
 
   for (const family of BUILT_IN_THEME_FAMILIES) {
     assert.ok(family.dark && family.light, `${family.name}: must define both dark and light palettes`);
@@ -138,21 +138,21 @@ test('resolveThemeDefinition resolves dual-mode families across system, dark, li
   ];
 
   // Preset family respects dark, light, and system Auto switching
-  const catDark = resolveThemeDefinition('preset:catppuccin', 'dark', false, customList);
-  assert.equal(catDark.id, 'catppuccin');
+  const catDark = resolveThemeDefinition('preset:ultra-violet', 'dark', false, customList);
+  assert.equal(catDark.id, 'ultra-violet');
   assert.equal(catDark.palette.isDark, true);
 
-  const catLight = resolveThemeDefinition('preset:catppuccin', 'light', true, customList);
-  assert.equal(catLight.id, 'catppuccin');
+  const catLight = resolveThemeDefinition('preset:ultra-violet', 'light', true, customList);
+  assert.equal(catLight.id, 'ultra-violet');
   assert.equal(catLight.palette.isDark, false);
 
-  const catAutoLight = resolveThemeDefinition('preset:catppuccin', 'system', false, customList);
+  const catAutoLight = resolveThemeDefinition('preset:ultra-violet', 'system', false, customList);
   assert.equal(catAutoLight.resolvedMode, 'light');
   assert.equal(catAutoLight.palette.isDark, false);
 
   // Legacy preset IDs map cleanly to the updated theme packs
   const legacyIndigo = resolveThemeDefinition('preset:midnight-indigo', 'dark', true, customList);
-  assert.equal(legacyIndigo.id, 'tokyo-night');
+  assert.equal(legacyIndigo.id, 'hyper-cobalt');
 
   // Custom family resolves both dark and light modes
   const customDark = resolveThemeDefinition('custom:custom-mint', 'dark', false, customList);
@@ -173,14 +173,14 @@ test('resolveThemeDefinition resolves dual-mode families across system, dark, li
 test('loadInitialThemePreferences migrates legacy storage keys into family + mode seamlessly', async () => {
   await withMockLocalStorage((store) => {
     store.set(THEME_KEY, 'preset:warm-sand');
-    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:flexoki', mode: 'light' });
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:golden-noir', mode: 'light' });
 
     store.set(THEME_KEY, 'system');
     assert.deepEqual(loadInitialThemePreferences([]), { family: 'default', mode: 'system' });
 
-    store.set(THEME_KEY, 'preset:sakura-noir');
+    store.set(THEME_KEY, 'preset:hot-magenta');
     store.set(THEME_MODE_KEY, 'light');
-    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:sakura-noir', mode: 'light' });
+    assert.deepEqual(loadInitialThemePreferences([]), { family: 'preset:hot-magenta', mode: 'light' });
   });
 });
 
@@ -281,13 +281,13 @@ test('deriveOppositePalette and generateHarmoniousPalettePair always produce acc
 test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars and token classes', () => {
   const darkTokens = getThemeTokens(true);
   const lightTokens = getThemeTokens(false);
-  const presetTokens = getThemeTokens(resolveThemeDefinition('preset:catppuccin', 'light', false, []));
+  const presetTokens = getThemeTokens(resolveThemeDefinition('preset:ultra-violet', 'light', false, []));
 
   assert.equal(darkTokens.isDark, true);
   assert.equal(lightTokens.isDark, false);
-  assert.equal(presetTokens.id, 'catppuccin');
+  assert.equal(presetTokens.id, 'ultra-violet');
   assert.equal(presetTokens.isDark, false);
-  assert.equal(presetTokens.accentHex, '#8839EF');
+  assert.equal(presetTokens.accentHex, '#6D28D9');
 
   for (const tokens of [darkTokens, lightTokens, presetTokens]) {
     for (const key of [
@@ -312,25 +312,25 @@ test('getThemeTokens and buildCssVarsForPalette expose full semantic CSS vars an
 
   const darkVars = buildCssVarsForPalette(darkTokens.palette);
   const lightVars = buildCssVarsForPalette(lightTokens.palette);
-  assert.equal(darkVars['--v-expense-text'], '#FB7185');
-  assert.equal(lightVars['--v-expense-text'], '#BE123C');
+  assert.equal(darkVars['--v-expense-text'], '#FF6B88');
+  assert.equal(lightVars['--v-expense-text'], '#B80D36');
   assert.ok(darkVars['--v-income-text'] && lightVars['--v-income-text']);
   assert.ok(darkVars['--v-transfer-text'] && lightVars['--v-transfer-text']);
   assert.ok(darkVars['--v-info-text'] && lightVars['--v-info-text']);
 
   const vars = buildCssVarsForPalette(presetTokens.palette);
-  assert.equal(vars['--v-canvas'], '#EFF1F5');
-  assert.equal(vars['--v-accent'], '#8839EF');
-  assert.equal(vars['--v-accent-rgb'], '136, 57, 239');
+  assert.equal(vars['--v-canvas'], '#F3EEFF');
+  assert.equal(vars['--v-accent'], '#6D28D9');
+  assert.equal(vars['--v-accent-rgb'], '109, 40, 217');
 });
 
 test('hex helpers and contrast ink behave reliably', () => {
   assert.equal(normalizeHex('abc'), '#AABBCC');
   assert.equal(normalizeHex('invalid', '#123'), '#112233');
-  assert.equal(isColorDark('#0C0F14'), true);
-  assert.equal(isColorDark('#F4F7F9'), false);
-  assert.equal(getContrastInkColor('#FFFFFF', false), '#0F172A');
-  assert.equal(getContrastInkColor('#0C0F14', true), '#F8FAFC');
+  assert.equal(isColorDark('#120509'), true);
+  assert.equal(isColorDark('#FAF0F3'), false);
+  assert.equal(getContrastInkColor('#FFFFFF', false), '#240710');
+  assert.equal(getContrastInkColor('#120509', true), '#FFFFFF');
   assert.ok(getContrastRatio(ensureAccessibleColor('#2DD4BF', '#FFFFFF', 4.5), '#FFFFFF') >= 4.5);
 });
 
@@ -386,7 +386,7 @@ test('cloud theme payload builder and merge logic reconcile cross-device prefere
   // Local is newer -> local prefs win and needsPush is flagged
   const mergedLocalWins = mergeCloudThemePayload(
     {
-      family: 'preset:sakura-noir',
+      family: 'preset:hot-magenta',
       mode: 'system',
       surfaceStyle: 'tactile',
       customThemes: [customA],
@@ -395,7 +395,7 @@ test('cloud theme payload builder and merge logic reconcile cross-device prefere
     remotePayload
   );
 
-  assert.equal(mergedLocalWins.family, 'preset:sakura-noir');
+  assert.equal(mergedLocalWins.family, 'preset:hot-magenta');
   assert.equal(mergedLocalWins.mode, 'system');
   assert.equal(mergedLocalWins.surfaceStyle, 'tactile');
   assert.equal(mergedLocalWins.needsPush, true);
